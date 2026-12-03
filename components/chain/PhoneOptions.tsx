@@ -50,7 +50,7 @@ export default function PhoneOptions() {
           data-testid="chain-expiry-select"
           value={chain.expiry}
           onChange={(e) => setExpiryFor((m) => ({ ...m, [selected]: e.target.value }))}
-          className="h-11 w-[132px] shrink-0 rounded-xl border-0 bg-slate-100 px-2 text-[16px] text-slate-900"
+          className="h-11 shrink-0 rounded-xl border-0 bg-slate-100 px-2 text-[16px] text-slate-900"
         >
           {chain.expiries.map((e) => (
             <option key={e} value={e}>

@@ -35,7 +35,7 @@ function loadPrefs(): Prefs {
 }
 
 /** the text buttons at the right of the controls row: no boxes, a 36px row whose tap area is still 44px */
-const tool = "flex h-9 shrink-0 items-center whitespace-nowrap px-2 text-[13px] font-medium text-slate-700 ";
+const tool = "flex h-9 shrink-0 items-center whitespace-nowrap px-2 text-[13px] font-medium text-slate-700 max-[340px]:px-1 ";
 
 /**
  * The chain itself, for a phone: a controls row (the OI / Greeks switch, Columns, the kind of change, and Spot), the Summary and Levels lines,
@@ -112,7 +112,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
       <div className={landscape ? "flex shrink-0 items-center border-b border-slate-200" : "contents"}>
       <div className={landscape ? "min-w-0 flex-1" : "contents"}>{top}</div>
       <div data-testid="chain-controls" className={"relative z-40 flex shrink-0 items-center justify-between gap-2 px-3 " + (landscape ? "" : "mt-3")}>
-        <div role="radiogroup" aria-label="Chain view" className="flex gap-5">
+        <div role="radiogroup" aria-label="Chain view" className="flex gap-5 max-[340px]:gap-3">
           {(
             [
               ["oi", "OI"],
@@ -180,7 +180,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
         <div data-testid="chain-folds" className={"flex shrink-0 flex-wrap px-3 " + (landscape ? "" : "mt-1")}>
           <button type="button" data-compact aria-expanded={prefs.summaryOpen} data-testid="chain-summary-toggle" onClick={() => save({ ...prefs, summaryOpen: !prefs.summaryOpen })} className={fold + (landscape ? " order-1 w-1/2 pr-3" : " order-1 w-full")}>
             <span className="shrink-0 text-[13px] font-bold text-slate-900">Summary</span>
-            <span data-testid="chain-summary-line" title="PCR, Max Pain, ATM IV and India VIX" className="min-w-0 flex-1 truncate text-[11px] text-chain-quiet">
+            <span data-testid="chain-summary-line" title="PCR, Max Pain, ATM IV and India VIX" className="min-w-0 flex-1 text-[11px] leading-tight text-chain-quiet">
               {oneLine}
             </span>
             {chev(prefs.summaryOpen)}
@@ -200,7 +200,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
           <div className={"flex items-center " + (landscape ? "order-2 w-1/2 border-l border-slate-200 pl-3" : "order-3 w-full")}>
             <button type="button" data-compact aria-expanded={prefs.levelsOpen} data-testid="chain-levels-toggle" onClick={() => save({ ...prefs, levelsOpen: !prefs.levelsOpen })} className={fold + " min-w-0 flex-1"}>
               <span className="shrink-0 text-[13px] font-bold text-slate-900">Levels</span>
-              <span data-testid="chain-levels-line" className="min-w-0 flex-1 truncate text-[11px] text-chain-quiet">
+              <span data-testid="chain-levels-line" className="min-w-0 flex-1 text-[11px] leading-tight text-chain-quiet">
                 {levelsLine}
               </span>
               {chev(prefs.levelsOpen)}

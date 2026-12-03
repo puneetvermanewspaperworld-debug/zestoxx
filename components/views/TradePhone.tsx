@@ -168,7 +168,7 @@ export default function TradePhone(p: TradePhoneProps) {
                 </span>
               )}
             </span>
-            <select aria-label="Expiry" data-testid="chain-expiry-select" value={chain.expiry} onChange={(e) => setExpiryFor((m) => ({ ...m, [p.selected]: e.target.value }))} className="h-11 w-[132px] rounded-xl border-0 bg-slate-100 px-2 text-[16px] text-slate-900">
+            <select aria-label="Expiry" data-testid="chain-expiry-select" value={chain.expiry} onChange={(e) => setExpiryFor((m) => ({ ...m, [p.selected]: e.target.value }))} className="h-11 shrink-0 rounded-xl border-0 bg-slate-100 px-2 text-[16px] text-slate-900">
               {chain.expiries.map((e) => (
                 <option key={e} value={e}>
                   {fmtIsoDate(e, false)} · {daysLabel(daysToExpiry(e, istDateString()))}
