@@ -1,7 +1,7 @@
-import { OPTION_UNDERLYINGS, fetchIndiaVixQuote, fetchLastTradeTimes, fetchOptionChain, fetchOptionExpiries, fetchQuotesBatch, underlyingKey, upstoxToken } from "./upstox";
+import { OPTION_UNDERLYINGS, fetchIndiaVixQuote, fetchLastTradeTimes, fetchOptionChain, fetchOptionExpiries, underlyingKey, upstoxToken } from "./upstox";
 import { chainStats } from "./options";
 import { getUniverse } from "./upstox-movers";
-import { mostTradedStocks, type AtmReading, type IvSource } from "./iv-history";
+import type { AtmReading, IvSource } from "./iv-history";
 
 const NIFTY_KEY = OPTION_UNDERLYINGS.NIFTY;
 const VIX_KEY = "NSE_INDEX|India VIX";
@@ -19,12 +19,6 @@ export function upstoxIvSource(): IvSource | null {
     async vix() {
       const [q, t] = await Promise.all([fetchIndiaVixQuote(token), fetchLastTradeTimes(token, [VIX_KEY])]);
       return q ? { value: q.ltp, trade: t[VIX_KEY] ?? null } : null;
-    },
-
-    async mostTraded(n) {
-      const u = await getUniverse();
-      const quotes = await fetchQuotesBatch(token, u.fnoStocks.map((s) => s.key));
-      return mostTradedStocks(u.fnoStocks, quotes, n);
     },
 
     async atm(symbol): Promise<AtmReading | null> {

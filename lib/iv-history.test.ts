@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { INDEX_UNDERLYINGS, TOP_STOCKS, VIX_SYMBOL, atmRow, ingestIv, istDateOf, istMinutesOf, mostTradedStocks, type AtmReading, type IvIngestDeps, type IvRow, type IvSource, type IvStore } from "./iv-history";
+import { INDEX_UNDERLYINGS, STOCKS, VIX_SYMBOL, atmRow, ingestIv, istDateOf, istMinutesOf, type AtmReading, type IvIngestDeps, type IvRow, type IvSource, type IvStore } from "./iv-history";
 import { makeIvStore, type IvDb } from "./iv-store";
 import { ivStatsFor } from "./iv-rank";
 
@@ -29,9 +29,10 @@ const read = (o: Partial<AtmReading> = {}): AtmReading => ({ expiry: "2026-12-08
 interface Script {
   clock?: string | null;
   vix?: { value: number; trade: string | null } | null | Error;
-  stocks?: string[] | Error;
   atm?: Record<string, AtmReading | null | Error>;
 }
+/** every symbol the ingest wants: the VIX, the indices and the fixed stocks */
+const ALL = 1 + INDEX_UNDERLYINGS.length + STOCKS.length;
 function source(s: Script = {}) {
   const asked: string[] = [];
   const src: IvSource = {
@@ -42,11 +43,6 @@ function source(s: Script = {}) {
       const v = s.vix === undefined ? { value: 15.31, trade: NIFTY_LAST } : s.vix;
       if (v instanceof Error) throw v;
       return v;
-    },
-    async mostTraded() {
-      const l = s.stocks ?? ["RELIANCE", "ICICIBANK"];
-      if (l instanceof Error) throw l;
-      return l;
     },
     async atm(symbol) {
       asked.push(symbol);
@@ -80,23 +76,26 @@ describe("the IST day and minute of an instant", () => {
   });
 });
 
-describe("the most traded stocks", () => {
-  const stocks = ["A", "B", "C", "D", "E"].map((symbol) => ({ symbol, key: `K${symbol}` }));
-  const q = (ltp: number, volume: number, cp = ltp) => ({ ltp, cp, volume });
-  it("by traded value (price times volume), most first, n of them: a cheap share with a huge volume does not beat an expensive one", () => {
-    const quotes = new Map([["KA", q(10, 1_000_000)], ["KB", q(2000, 100_000)], ["KC", q(500, 100_000)], ["KD", q(100, 1)], ["KE", q(1, 5_000_000)]]);
-    assert.deepEqual(mostTradedStocks(stocks, quotes, 3), ["B", "C", "A"]); // 2e8, 5e7, 1e7; E is 5e6
-    assert.equal(mostTradedStocks(stocks, quotes, 20).length, 5);
+describe("the fixed list of stocks", () => {
+  it("is the 20 most traded F&O stocks of the session of 3 December 2026, most traded first, each once", () => {
+    assert.equal(STOCKS.length, 20);
+    assert.equal(new Set(STOCKS).size, 20);
+    assert.deepEqual(STOCKS.slice(0, 5), ["RELIANCE", "ICICIBANK", "HDFCBANK", "BSE", "BHARTIARTL"]);
+    assert.equal(STOCKS[19], "APLAPOLLO");
   });
-  it("a stock that has not traded (no price, no previous close, no volume, no quote) is left out, not ranked last", () => {
-    const quotes = new Map([["KA", q(10, 100)], ["KB", q(0, 100)], ["KC", q(10, 0)], ["KD", { ltp: 10, cp: 0, volume: 100 }]]);
-    assert.deepEqual(mostTradedStocks(stocks, quotes, 20), ["A"]); // B, C, D are not live and E has no quote
+  it("holds stocks only: no index, no VIX, nothing that is not a plain NSE trading symbol", () => {
+    for (const s of STOCKS) {
+      assert.match(s, /^[A-Z0-9&-]{1,20}$/);
+      assert.ok(!(INDEX_UNDERLYINGS as readonly string[]).includes(s) && (s as string) !== VIX_SYMBOL, s);
+    }
   });
-  it("equal values are ordered by symbol, so the list does not change between the two runs of a day", () => {
-    const quotes = new Map([["KB", q(10, 100)], ["KA", q(10, 100)]]);
-    assert.deepEqual(mostTradedStocks(stocks, quotes, 20), ["A", "B"]);
+  it("is what the ingest reads every day: the VIX, the five indices and these 20, and nothing else", async () => {
+    const store = new MemoryStore();
+    const { src, asked } = source();
+    await ingestIv(deps(store, src).d);
+    assert.deepEqual([...asked].sort(), [...INDEX_UNDERLYINGS, ...STOCKS].sort());
+    assert.equal(store.rows.size, ALL);
   });
-  it("the day's list is 20", () => assert.equal(TOP_STOCKS, 20));
 });
 
 /* ---------------------------------------------------------------- one reading --- */
@@ -139,9 +138,9 @@ describe("storing the day", () => {
     const { src } = source();
     const { d } = deps(store, src);
     const out = await ingestIv(d);
-    assert.deepEqual(out, { status: "stored", date: SESSION, stored: 1 + INDEX_UNDERLYINGS.length + 2, skipped: [] });
+    assert.deepEqual(out, { status: "stored", date: SESSION, stored: ALL, skipped: [] });
     const symbols = [...store.rows.values()].map((r) => r.symbol).sort();
-    assert.deepEqual(symbols, [VIX_SYMBOL, ...INDEX_UNDERLYINGS, "RELIANCE", "ICICIBANK"].sort());
+    assert.deepEqual(symbols, [VIX_SYMBOL, ...INDEX_UNDERLYINGS, ...STOCKS].sort());
     assert.deepEqual(store.rows.get(`${VIX_SYMBOL}|${SESSION}`), { symbol: VIX_SYMBOL, date: SESSION, kind: "vix", iv: 15.31, expiry: null, atmStrike: null, spot: null });
     assert.equal(store.rows.get(`NIFTY|${SESSION}`)!.kind, "atm-iv");
     assert.equal(store.rows.get(`NIFTY|${SESSION}`)!.expiry, "2026-12-08");
@@ -177,7 +176,7 @@ describe("storing the day", () => {
     const o2 = await ingestIv(deps(store, second.src, "2026-12-03T21:00:00+05:30").d);
     assert.equal(o2.status, "stored");
     assert.deepEqual(second.asked.sort(), ["BANKNIFTY", "ICICIBANK"]); // not Nifty, not the VIX, not RELIANCE again
-    assert.equal(store.rows.size, 1 + INDEX_UNDERLYINGS.length + 2);
+    assert.equal(store.rows.size, ALL);
     assert.deepEqual(await ingestIv(deps(store, source().src, "2026-12-03T21:05:00+05:30").d), { status: "already-stored", date: SESSION });
   });
 
@@ -227,7 +226,7 @@ describe("a day or a figure that is missing is skipped, and nothing is invented 
     assert.equal(out.status, "stored");
   });
   it("a symbol that did not trade in the session is skipped while the others are stored: the day before's IV is not carried forward", async () => {
-    const { out, store } = await nothing(source({ stocks: ["APLAPOLLO", "RELIANCE"], atm: { APLAPOLLO: read({ putTrade: YESTERDAY }) } }).src);
+    const { out, store } = await nothing(source({ atm: { APLAPOLLO: read({ putTrade: YESTERDAY }) } }).src);
     assert.equal(out.status, "stored");
     assert.deepEqual(out.status === "stored" && out.skipped, [{ symbol: "APLAPOLLO", reason: "the put last traded on 2026-12-02, not 2026-12-03" }]);
     assert.ok(!store.rows.has(`APLAPOLLO|${SESSION}`));
@@ -240,21 +239,31 @@ describe("a day or a figure that is missing is skipped, and nothing is invented 
       assert.equal(out.status, "stored");
       assert.ok(!store.rows.has(`${VIX_SYMBOL}|${SESSION}`), JSON.stringify(vix));
       assert.equal(out.status === "stored" && out.skipped.some((s) => s.symbol === VIX_SYMBOL), true);
-      assert.equal(store.rows.size, INDEX_UNDERLYINGS.length + 2);
+      assert.equal(store.rows.size, ALL - 1);
     }
   });
   it("a chain that is missing, or a feed that fails for one underlying, skips that one only", async () => {
     const { out, store } = await nothing(source({ atm: { FINNIFTY: null, SENSEX: new Error("429") } }).src);
     assert.deepEqual(out.status === "stored" && out.skipped.map((s) => [s.symbol, s.reason]), [["FINNIFTY", "no option chain"], ["SENSEX", "the feed failed: 429"]]);
-    assert.equal(store.rows.size, 1 + INDEX_UNDERLYINGS.length + 2 - 2);
+    assert.equal(store.rows.size, ALL - 2);
   });
-  it("the list of most traded stocks failing still stores the VIX and the indices", async () => {
-    const { out, store } = await nothing(source({ stocks: new Error("universe") }).src);
-    assert.equal(out.status, "stored");
-    assert.equal(store.rows.size, 1 + INDEX_UNDERLYINGS.length);
+  it("a stock that has no option chain any more (it left the exchange's F&O list) is skipped, and the others are stored", async () => {
+    const { out, store } = await nothing(source({ atm: { KAYNES: null } }).src);
+    assert.deepEqual(out.status === "stored" && out.skipped, [{ symbol: "KAYNES", reason: "no option chain" }]);
+    assert.equal(store.rows.size, ALL - 1);
+  });
+  it("a stock that did not trade in the session is skipped for that day and stored again the next day it trades", async () => {
+    const store = new MemoryStore();
+    await ingestIv(deps(store, source({ atm: { IDEA: read({ callTrade: YESTERDAY }) } }).src).d);
+    assert.ok(!store.rows.has(`IDEA|${SESSION}`));
+    const next = "2026-12-04T15:39:58+05:30";
+    const nextDay = source({ clock: "2026-12-04T16:00:00+05:30", vix: { value: 15, trade: "2026-12-04T16:00:00+05:30" }, atm: Object.fromEntries([...INDEX_UNDERLYINGS, ...STOCKS].map((sym) => [sym, read({ underlyingTrade: "2026-12-04T16:00:00+05:30", callTrade: next, putTrade: next })])) });
+    await ingestIv(deps(store, nextDay.src, "2026-12-04T19:30:00+05:30").d);
+    assert.ok(store.rows.has("IDEA|2026-12-04"));
+    assert.ok(!store.rows.has(`IDEA|${SESSION}`)); // the missed day stays missing: nothing was carried forward into it
   });
   it("every figure missing: nothing is stored, and the store is not even written to", async () => {
-    const all = Object.fromEntries([...INDEX_UNDERLYINGS, "RELIANCE", "ICICIBANK"].map((s) => [s, null]));
+    const all = Object.fromEntries([...INDEX_UNDERLYINGS, ...STOCKS].map((s) => [s, null]));
     const { out, store } = await nothing(source({ vix: null, atm: all }).src);
     assert.equal(out.status, "nothing-stored");
     assert.equal(store.rows.size, 0);

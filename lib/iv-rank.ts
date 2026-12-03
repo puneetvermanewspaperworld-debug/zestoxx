@@ -5,15 +5,18 @@
  *                 When every day in the window has the same IV there is no range to place it in, and the rank is 0.
  *   IV percentile the share of the window's other days whose IV was lower than today's, in per cent (a day with the same IV does not count).
  *
- * The window is the most recent stored days (252 by default, about a trading year); the latest of them is "today". Until at least 20 days are
- * stored the answer is "not enough data": a rank over a handful of days says nothing. Days are the days that were really stored: a day with no
- * figure is not in the window and nothing stands in for it.
+ * The window is the most recent stored days (252 by default, about a trading year); the latest of them is "today". Days whose option expiry was fewer
+ * than 5 days away are left out by default (see `minDte`): an option close to expiry has almost no time value left, so its IV jumps about and would
+ * distort the high, the low and the percentile. Until at least 20 days are left the answer is "not enough data": a rank over a handful of days says
+ * nothing. Days are the days that were really stored: a day with no figure is not in the window and nothing stands in for it.
  */
 
 /** the fewest stored days a rank or a percentile is worked out from */
 export const MIN_DAYS = 20;
 /** about a trading year */
 export const DEFAULT_WINDOW = 252;
+/** days with fewer days than this between the day and its option expiry are left out; a day exactly this far from expiry is kept */
+export const DEFAULT_MIN_DTE = 5;
 
 export interface IvPoint {
   /** YYYY-MM-DD */
@@ -30,7 +33,10 @@ export type IvStats =
 export interface IvStatsOptions {
   /** how many of the most recent stored days to look at; default 252 */
   window?: number;
-  /** leave out days whose expiry was fewer than this many days away: an option expiring that day has almost no time value left, so its IV is noisy (default 0: every day counts) */
+  /**
+   * leave out days whose option expiry was fewer than this many days after the day (default 5; 0 keeps every day). A day exactly `minDte` days from its
+   * expiry is kept. Days with no expiry (the VIX) are always kept.
+   */
   minDte?: number;
 }
 
@@ -39,7 +45,7 @@ const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
 /** IV rank and IV percentile of the latest point among the points given (in any order), or "not enough data". */
 export function ivStats(points: IvPoint[], opts: IvStatsOptions = {}): IvStats {
   const window = Math.max(1, Math.floor(opts.window ?? DEFAULT_WINDOW));
-  const minDte = opts.minDte ?? 0;
+  const minDte = opts.minDte ?? DEFAULT_MIN_DTE;
   const usable = points
     .filter((p) => Number.isFinite(p.iv) && p.iv > 0 && /^\d{4}-\d{2}-\d{2}$/.test(p.date))
     .filter((p) => minDte <= 0 || !p.expiry || dayNumber(p.expiry) - dayNumber(p.date) >= minDte);
@@ -75,6 +81,6 @@ export interface IvHistoryReader {
 /** IV rank and percentile of a symbol from what is stored for it. */
 export async function ivStatsFor(store: IvHistoryReader, symbol: string, opts: IvStatsOptions = {}): Promise<IvStats> {
   const window = Math.max(1, Math.floor(opts.window ?? DEFAULT_WINDOW));
-  // a few more than the window, in case a minimum days-to-expiry leaves some out
-  return ivStats(await store.history(symbol, window + (opts.minDte ? 30 : 0)), opts);
+  // twice the window: the days left out for being near their expiry are about one in five, and the window is counted after they are gone
+  return ivStats(await store.history(symbol, (opts.minDte ?? DEFAULT_MIN_DTE) > 0 ? window * 2 : window), opts);
 }

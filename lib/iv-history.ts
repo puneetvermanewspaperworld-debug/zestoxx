@@ -2,8 +2,8 @@
  * The daily implied-volatility ingest. Nothing in the app keeps IV from earlier days, so the IV rank and IV percentile were left out of the chain;
  * this collects the history they need. Once a trading day, after the close, it stores (table IvDay, upserted by symbol and date):
  *   - India VIX's close;
- *   - for each index with options and for the day's 20 most traded F&O stocks, the at-the-money IV of the nearest expiry's chain (the mean of the
- *     call's and the put's, which is how the chain's own ATM IV is worked out).
+ *   - for each index with options and for a fixed list of 20 F&O stocks (STOCKS below), the at-the-money IV of the nearest expiry's chain (the mean of
+ *     the call's and the put's, which is how the chain's own ATM IV is worked out).
  *
  * The date of a figure is never taken from the clock. It is the IST day on which the instruments last traded, as the exchange feed says, and a
  * figure is stored only when it really belongs to that session:
@@ -21,8 +21,34 @@
 export const VIX_SYMBOL = "INDIAVIX";
 /** the indices that have options, by the ids the option chain uses */
 export const INDEX_UNDERLYINGS = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX"] as const;
-/** how many of the most traded stocks that have options are kept each day */
-export const TOP_STOCKS = 20;
+/**
+ * The stocks that have options whose IV is kept: the 20 most traded F&O stocks by price times volume in the session of Thursday 3 December 2026, most
+ * traded first, frozen here so that each symbol builds one clean daily history (a list that changed from day to day would give most stocks a few
+ * scattered days). A stock that did not trade in a session is skipped for that day, as any other figure is. To change the list, change it here: the
+ * stored history of a symbol that leaves it stays where it is.
+ */
+export const STOCKS = [
+  "RELIANCE",
+  "ICICIBANK",
+  "HDFCBANK",
+  "BSE",
+  "BHARTIARTL",
+  "KAYNES",
+  "BAJFINANCE",
+  "MCX",
+  "DIVISLAB",
+  "SBIN",
+  "INFY",
+  "BEL",
+  "AXISBANK",
+  "KALYANKJIL",
+  "CIPLA",
+  "LT",
+  "ETERNAL",
+  "TCS",
+  "IDEA",
+  "APLAPOLLO",
+] as const;
 /** the session is over when the Nifty 50 last traded at or after this many minutes past IST midnight (15:29) */
 export const SESSION_OVER_MINUTES = 15 * 60 + 29;
 /** an ATM IV outside this range (per cent) is a broken figure, not a volatility */
@@ -59,8 +85,6 @@ export interface IvSource {
   sessionClock(): Promise<string | null>;
   /** India VIX's last value and when it last traded */
   vix(): Promise<{ value: number; trade: string | null } | null>;
-  /** the stocks with options, most traded first (by traded value) */
-  mostTraded(n: number): Promise<string[]>;
   /** the nearest expiry's chain at the money; null when the underlying has none */
   atm(symbol: string): Promise<AtmReading | null>;
 }
@@ -109,16 +133,6 @@ export function istMinutesOf(iso: string | null | undefined): number | null {
   return d.getUTCHours() * 60 + d.getUTCMinutes();
 }
 
-/** The stocks by traded value (last price times volume), most traded first, `n` of them. A stock with no price, no previous close or no volume has not traded and is left out. */
-export function mostTradedStocks(stocks: { symbol: string; key: string }[], quotes: Map<string, { ltp: number; cp: number; volume: number }>, n: number): string[] {
-  return stocks
-    .map((s) => ({ symbol: s.symbol, value: (quotes.get(s.key)?.ltp ?? 0) * (quotes.get(s.key)?.volume ?? 0), live: (quotes.get(s.key)?.ltp ?? 0) > 0 && (quotes.get(s.key)?.cp ?? 0) > 0 && (quotes.get(s.key)?.volume ?? 0) > 0 }))
-    .filter((s) => s.live && Number.isFinite(s.value) && s.value > 0)
-    .sort((a, b) => b.value - a.value || (a.symbol < b.symbol ? -1 : 1))
-    .slice(0, n)
-    .map((s) => s.symbol);
-}
-
 const plausible = (iv: number) => Number.isFinite(iv) && iv >= IV_RANGE.min && iv <= IV_RANGE.max;
 
 /** One underlying's reading as a row for `date`, or why it was skipped. */
@@ -165,11 +179,7 @@ export async function ingestIv(deps: IvIngestDeps): Promise<IvOutcome> {
     }
 
     const have = await store.storedSymbols(date);
-    const stocks = await source.mostTraded(TOP_STOCKS).catch((e: unknown) => {
-      log("error", "the most traded stocks could not be listed", { reason: e instanceof Error ? e.message : "error" });
-      return [] as string[];
-    });
-    const wanted = [VIX_SYMBOL, ...INDEX_UNDERLYINGS, ...stocks];
+    const wanted: string[] = [VIX_SYMBOL, ...INDEX_UNDERLYINGS, ...STOCKS];
     const todo = wanted.filter((s) => !have.has(s));
     if (todo.length === 0) return { status: "already-stored", date };
 
