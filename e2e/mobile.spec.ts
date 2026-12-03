@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { hydrated } from "./hydrate";
 import { ROUTES, measure } from "../scripts/mobile-audit";
 import { bsm } from "../lib/fno/pricing";
@@ -99,8 +99,15 @@ test("touching or scrolling past the payoff chart does not move the exit", async
   expect(await keep()).toBe(before);
 });
 
+/** The analyzer's folded sections (Greeks, the profit grid, the strike comparison, the costs, the notes on the prices) open with a tap on a phone. */
+const openFolds = async (page: Page) => {
+  for (const b of await page.locator('button[data-fold][aria-expanded="false"]').all()) if (await b.isVisible()) await b.click();
+  await page.waitForTimeout(200);
+};
+
 test("the strike comparison shows at least three strikes at once", async ({ page }) => {
   await open(page, "/app/fno", "#fno-und");
+  await openFolds(page);
   const visible = await page.evaluate(() => {
     const t = document.querySelector('[aria-label="Strike comparison"] table') as HTMLElement;
     const heads = Array.from(t.querySelectorAll("thead th")).slice(1) as HTMLElement[];
@@ -111,6 +118,7 @@ test("the strike comparison shows at least three strikes at once", async ({ page
 
 test("strike comparison has implied volatility, gamma and vega rows; the per-leg Greeks table fits with a pinned first column", async ({ page }) => {
   await open(page, "/app/fno", "#fno-und");
+  await openFolds(page);
   // rows in the strike comparison
   const labels = await page.evaluate(() => Array.from(document.querySelectorAll('[aria-label="Strike comparison"] tbody tr td:first-child')).map((td) => (td as HTMLElement).innerText.trim()));
   for (const want of ["Implied vol", "Gamma", "Vega / vol pt"]) expect(labels, `row ${want}`).toContain(want);
@@ -360,6 +368,7 @@ test("one spot: the index quote is the only spot shown; the chain's level only a
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
   await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('[data-testid="spot-note"]', { timeout: 30_000 });
+  await openFolds(page);
   const read = () =>
     page.evaluate(() => {
       const txt = (sel: string) => (document.querySelector(sel) as HTMLElement).innerText;

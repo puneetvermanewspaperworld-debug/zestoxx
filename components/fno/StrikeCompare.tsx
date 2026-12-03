@@ -6,6 +6,7 @@ import type { Market } from "@/lib/fno/engine";
 import { CMP_MOVES, type Comparison, type Hold } from "@/lib/fno/strikes";
 import { argBest, columnLabel, compareInsights } from "@/lib/fno/explain";
 import { compact, gammaStr, nf, pct, rs } from "@/lib/fno/format";
+import Fold from "./Fold";
 
 export type CmpMode = "lot" | "risk" | "budget";
 export interface CmpState {
@@ -126,8 +127,7 @@ export default function StrikeCompare({
   );
 
   return (
-    <section aria-label="Strike comparison" className="rounded-xl border border-slate-200 bg-white p-3 md:p-4">
-      <h2 className="font-display text-[15px] font-semibold text-slate-900">Which strike? In-the-money, at-the-money or out-of-the-money</h2>
+    <Fold label="Strike comparison" title="Which strike? In-the-money, at-the-money or out-of-the-money" headingClass="font-display text-[15px] font-semibold text-slate-900" className="rounded-xl border border-slate-200 bg-white p-3 md:p-4 max-md:rounded-none max-md:border-0 max-md:border-t max-md:px-0 max-md:py-3">
       <p className="mt-1 text-[12.5px] font-semibold text-slate-900">Comparing {state.dir === "PE" ? "puts" : "calls"}</p>
       <p className="mt-1 text-[11.5px] leading-snug text-slate-500">
         {name} at {nf(m.spot, 2)}, {nf(m.dte, m.dte % 1 ? 1 : 0)} day{m.dte === 1 ? "" : "s"} to expiry. Exit {holdTxt}.{" "}
@@ -149,9 +149,9 @@ export default function StrikeCompare({
         </label>
       </div>
 
-      <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200">
-        <table className="w-full border-collapse md:min-w-[640px]">
-          <thead className="bg-slate-50">{head}</thead>
+      <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200 max-md:rounded-none max-md:border-0">
+        <table className="w-full border-collapse max-md:[--row-pad-y:5px] md:min-w-[640px]">
+          <thead className="bg-slate-50 max-md:bg-transparent">{head}</thead>
           <tbody>
             {row("Premium", "Premium per unit", (c) => rs(c.entry, 2))}
             {row("Cost / lot", "Cost for 1 lot", (c) => <b>{rs(c.cost)}</b>)}
@@ -192,13 +192,13 @@ export default function StrikeCompare({
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 max-md:mt-4">
         <h3 className="text-[13px] font-semibold text-slate-900">{tableTitle}, exit {holdTxt}</h3>
         <Seg label="Show as" value={state.mode} onChange={(mode) => onChange({ ...state, mode })} options={[{ id: "lot", text: "₹ per lot" }, { id: "risk", text: "% of risk" }, { id: "budget", text: "Within my limit" }]} />
       </div>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
-        <table className="w-full border-collapse md:min-w-[640px]">
-          <thead className="bg-slate-50">{head}</thead>
+      <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 max-md:rounded-none max-md:border-0">
+        <table className="w-full border-collapse max-md:[--row-pad-y:5px] md:min-w-[640px]">
+          <thead className="bg-slate-50 max-md:bg-transparent">{head}</thead>
           <tbody>
             {CMP_MOVES.map((mv, mi) => (
               <tr key={mv} className="border-t border-slate-100">
@@ -217,7 +217,7 @@ export default function StrikeCompare({
                 })}
               </tr>
             ))}
-            <tr className="border-t border-slate-200 bg-slate-50">
+            <tr className="border-t border-slate-200 bg-slate-50 max-md:bg-transparent">
               <td className={labelCell + " font-medium"}>
                 <span className="md:hidden">Best in</span>
                 <span className="hidden md:inline">Best when a strike makes money</span>
@@ -228,12 +228,12 @@ export default function StrikeCompare({
         </table>
       </div>
 
-      <h3 className="mt-5 text-[13px] font-semibold text-slate-900">What the numbers say</h3>
-      <ul className="mt-2 space-y-2">
+      <h3 className="mt-5 text-[13px] font-semibold text-slate-900 max-md:mt-4">What the numbers say</h3>
+      <ul className="mt-2 space-y-2 max-md:space-y-1">
         {insights.map((l, i) => (
           <li
             key={i}
-            className={"rounded-lg border-l-2 bg-slate-50 px-3 py-2 text-[12.5px] leading-relaxed text-slate-700 " + (l.kind === "warn" ? "border-amber-400" : l.kind === "bad" ? "border-rose-400" : l.kind === "good" ? "border-emerald-400" : "border-slate-200")}
+            className={"rounded-lg border-l-2 bg-slate-50 px-3 py-2 text-[12.5px] leading-relaxed text-slate-700 max-md:rounded-none max-md:bg-transparent max-md:px-2 max-md:py-1 max-md:leading-snug " + (l.kind === "warn" ? "border-amber-400" : l.kind === "bad" ? "border-rose-400" : l.kind === "good" ? "border-emerald-400" : "border-slate-200")}
             dangerouslySetInnerHTML={{ __html: l.html }}
           />
         ))}
@@ -241,19 +241,19 @@ export default function StrikeCompare({
 
       <div className="mt-4">
         <div className="text-[11px] font-medium text-slate-500">Load a strike into your trade</div>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-1.5 flex flex-wrap gap-1.5 max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-1">
           {cols.map((c) => (
             <button
               key={c.K}
               type="button"
               onClick={() => onLoad(c.K, Math.max(1, c.lots))}
-              className="rounded-full border border-slate-200 px-3 py-1 text-[12px] text-slate-600 hover:border-blue-300 hover:text-blue-600"
+              className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 px-3 py-1 text-[12px] text-slate-600 hover:border-blue-300 hover:text-blue-600"
             >
               {columnLabel(c)} {nf(c.K)}
             </button>
           ))}
         </div>
       </div>
-    </section>
+    </Fold>
   );
 }

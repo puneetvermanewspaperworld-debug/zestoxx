@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef } from "react";
 import { useElementWidth } from "@/lib/useElementWidth";
+import { useScreenMode } from "@/lib/useScreenMode";
 import { evaluate, type Market, type Outcome, type PreparedLeg, type StaticResult } from "@/lib/fno/engine";
 import { compact, nf } from "@/lib/fno/format";
 
@@ -40,7 +41,9 @@ export function chartRange(P: PreparedLeg[], m: Market): { lo: number; hi: numbe
 export default function PayoffChart({ P, m, st, sc, exitSpot, days, dIV, onPick }: PayoffChartProps) {
   const ref = useRef<SVGSVGElement>(null);
   const [boxRef, W] = useElementWidth<HTMLDivElement>(640);
-  const H = W < 640 ? 260 : 290;
+  // compact on a phone held upright: the chart is a glance, the sliders under it do the work; every other screen has its chart as it was
+  const upright = useScreenMode() === "portrait";
+  const H = upright ? 190 : W < 640 ? 260 : 290;
   const dragging = useRef(false);
   const start = useRef<{ x: number; y: number; scrub: boolean } | null>(null);
   const { lo, hi } = useMemo(() => chartRange(P, m), [P, m]);

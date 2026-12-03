@@ -3,6 +3,7 @@
 import React, { useMemo, useReducer, useState } from "react";
 import PayoffChart, { chartRange } from "@/components/fno/PayoffChart";
 import LegGreeks from "@/components/fno/LegGreeks";
+import Fold from "@/components/fno/Fold";
 import StrikeCompare, { type CmpState } from "@/components/fno/StrikeCompare";
 import { RATES } from "@/lib/fno/charges";
 import {
@@ -38,9 +39,15 @@ import { useFnoSnapshot } from "@/lib/useFnoSnapshot";
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const round2 = (x: number) => Math.round(x * 100) / 100;
-const card = "rounded-xl border border-slate-200 bg-white p-3 md:p-4";
+// On a phone (max-md) a section is not a card: no box, no fill, a thin rule above it. A wide screen keeps its cards.
+const card = "rounded-xl border border-slate-200 bg-white p-3 md:p-4 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-3";
 const inputCls =
   "mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400";
+/** A field in the Market section: a label with its hint on the left and the control on the right, one thin rule under each (phone); stacked (wide). */
+const row = "max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:border-b max-md:border-slate-100 max-md:py-1";
+const rowLabel = "text-[11px] text-slate-500 max-md:col-start-1 max-md:row-start-1";
+const rowControl = " max-md:col-start-2 max-md:row-start-1 max-md:row-span-2 max-md:mt-0 max-md:w-[9.5rem] max-md:text-right";
+const rowHint = "mt-0.5 text-[10.5px] text-slate-500 max-md:col-start-1 max-md:row-start-2 max-md:mt-0";
 
 /* ------------------------------------------------------------ small parts ---- */
 
@@ -52,8 +59,8 @@ function Num({ label, value, onChange, min, step, hint, id }: { label: string; v
   const parsed = text == null ? NaN : parseFloat(text);
   const shown = text !== null && (!isFinite(parsed) || parsed === value) ? text : String(round2(value));
   return (
-    <div>
-      <label htmlFor={id} className="text-[11px] text-slate-500">{label}</label>
+    <div className={row}>
+      <label htmlFor={id} className={rowLabel}>{label}</label>
       <input
         id={id}
         type="number"
@@ -68,9 +75,9 @@ function Num({ label, value, onChange, min, step, hint, id }: { label: string; v
           const v = parseFloat(e.target.value);
           if (isFinite(v)) onChange(v);
         }}
-        className={inputCls}
+        className={inputCls + rowControl}
       />
-      {hint && <p className="mt-0.5 text-[10.5px] text-slate-500">{hint}</p>}
+      {hint && <p className={rowHint}>{hint}</p>}
     </div>
   );
 }
@@ -102,10 +109,10 @@ const BADGE: Record<FnoSource | "manual", { text: string; cls: string; dot: stri
 
 function Stat({ k, v, s, cls = "" }: { k: string; v: string; s?: string; cls?: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-2">
       <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">{k}</div>
-      <div className={"mt-1 font-mono text-[17px] font-semibold leading-none " + (cls || "text-slate-900")}>{v}</div>
-      <div className="mt-1.5 min-h-[14px] text-[10.5px] text-slate-500">{s}</div>
+      <div className={"mt-1 font-mono text-[17px] font-semibold leading-none max-md:mt-0.5 " + (cls || "text-slate-900")}>{v}</div>
+      <div className="mt-1.5 min-h-[14px] text-[10.5px] text-slate-500 max-md:mt-0.5 max-md:min-h-0">{s}</div>
     </div>
   );
 }
@@ -115,23 +122,23 @@ function Stat({ k, v, s, cls = "" }: { k: string; v: string; s?: string; cls?: s
  * Instead of one huge number it gives the slope, what the side is worth at sensible distances, and a labelled stress case.
  */
 function OpenStat({ k, kind, view, cls }: { k: string; kind: "best" | "worst"; view: SideView; cls: string }) {
-  const row = "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5";
+  const rowCls = "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5";
   const val = (v: number) => <b className={"font-mono " + (v >= 0 ? "text-emerald-600" : "text-rose-500")}>{rs(v)}</b>;
   return (
-    <div className="col-span-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+    <div className="col-span-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-2">
       <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">{k}</div>
-      <div className={"mt-1 text-[14px] font-semibold leading-snug " + cls}>{slopeText(view.open, kind)}</div>
-      <div className="mt-2 space-y-1 text-[12px] leading-snug text-slate-600">
-        <div className={row}>
+      <div className={"mt-1 text-[14px] font-semibold leading-snug max-md:mt-0.5 " + cls}>{slopeText(view.open, kind)}</div>
+      <div className="mt-2 space-y-1 text-[12px] leading-snug text-slate-600 max-md:mt-1">
+        <div className={rowCls}>
           <span>Inside the expected range ({nf(view.inRange.lo)}–{nf(view.inRange.hi)})</span>
           {val(view.inRange.value)}
         </div>
-        <div className={row}>
+        <div className={rowCls}>
           <span>At 3 standard deviations ({nf(view.at3.lo)}–{nf(view.at3.hi)})</span>
           {val(view.at3.value)}
         </div>
         {view.stress.map((s) => (
-          <div key={s.dir} className={row + " rounded bg-slate-50 px-1.5 py-1"}>
+          <div key={s.dir} className={rowCls + " rounded bg-slate-50 px-1.5 py-1 max-md:rounded-none max-md:bg-transparent max-md:px-0"}>
             <span>
               <b>Stress case</b>, index 20% {s.dir === "down" ? "lower" : "higher"} ({nf(s.spot)})
               {kind === "worst" && <span className="block text-slate-500">The loss is open-ended.</span>}
@@ -216,6 +223,9 @@ export default function FnoView() {
   const [dIV, setDIV] = useState(0);
 
   const [cmp, setCmp] = useState<CmpState>({ dir: "CE", risk: 15000, hold: "half", mode: "lot" });
+  // phone: the costs and assumptions and the notes about the feed are behind a tap
+  const [costsOpen, setCostsOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [ctx, setCtx] = useState<CtxInputs>({ bond: 6.5 });
 
   // Chain prices only describe the market the feed saw, so they're dropped once the user overrides it.
@@ -263,13 +273,13 @@ export default function FnoView() {
           : "The market is shut, so spot, VIX and option prices are the last values from the previous session.";
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3">
+    <div className="mx-auto max-w-6xl space-y-3 max-md:-mx-3 max-md:-mt-3 max-md:space-y-0 max-md:bg-white max-md:px-3 max-md:pt-3">
       {/* header */}
-      <div className={card}>
+      <div className={card + " max-md:border-t-0 max-md:pt-0"}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-[17px] font-semibold text-slate-900">F&amp;O Analyzer</h1>
-            <p className="mt-0.5 text-[12px] text-slate-500">Test an options or futures trade: what it can make or lose, where it breaks even, and what the charges do to it.</p>
+            <h1 className="font-display text-[17px] font-semibold text-slate-900 max-md:text-[15px]">F&amp;O Analyzer</h1>
+            <p className="mt-0.5 text-[12px] text-slate-500 max-md:text-[11px]">Test an options or futures trade: what it can make or lose, where it breaks even, and what the charges do to it.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={"flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold " + badge.cls}>
@@ -318,7 +328,13 @@ export default function FnoView() {
           </div>
         )}
         {live && (
-          <p className="mt-2 text-[11px] text-slate-500">
+          <button type="button" data-fold="About these prices" aria-expanded={aboutOpen} onClick={() => setAboutOpen((v) => !v)} className="mt-1 hidden min-h-[32px] items-center gap-1 text-[12px] font-medium text-blue-700 max-md:flex">
+            About these prices
+            <span aria-hidden className={"inline-block transition-transform " + (aboutOpen ? "rotate-180" : "")}>⌄</span>
+          </button>
+        )}
+        {live && (
+          <p className={"mt-2 text-[11px] text-slate-500 " + (aboutOpen ? "" : "max-md:hidden")}>
             {live.source === "simulated"
               ? "Upstox isn’t answering, so every number here is generated — treat it as a demonstration, not a market."
               : live.source === "delayed"
@@ -340,20 +356,20 @@ export default function FnoView() {
         <>
           {/* market + costs */}
           <section aria-label="Market" className={card}>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <div>
-                <label htmlFor="fno-und" className="text-[11px] text-slate-500">Underlying</label>
-                <select id="fno-und" value={und} onChange={(e) => changeUnderlying(e.target.value)} className={inputCls + " font-sans"}>
+            <div className="grid grid-cols-2 gap-3 max-md:flex max-md:flex-col max-md:gap-0 md:grid-cols-4">
+              <div className={row}>
+                <label htmlFor="fno-und" className={rowLabel}>Underlying</label>
+                <select id="fno-und" value={und} onChange={(e) => changeUnderlying(e.target.value)} className={inputCls + " font-sans" + rowControl}>
                   {UNDERLYING_IDS.map((u) => <option key={u} value={u}>{UNDERLYINGS[u].name}</option>)}
                 </select>
               </div>
-              <div>
-                <label htmlFor="fno-exp" className="text-[11px] text-slate-500">Expiry</label>
+              <div className={row}>
+                <label htmlFor="fno-exp" className={rowLabel}>Expiry</label>
                 <select
                   id="fno-exp"
                   value={live.expiry}
                   onChange={(e) => { setExpiry(e.target.value); setOv({ dte: undefined }); }}
-                  className={inputCls + " font-sans"}
+                  className={inputCls + " font-sans" + rowControl}
                 >
                   {live.expiries.map((e) => <option key={e} value={e}>{fmtIsoDate(e)}</option>)}
                 </select>
@@ -361,20 +377,29 @@ export default function FnoView() {
               <Num id="fno-spot" label={`${name} price`} value={market.spot} onChange={(v) => setOv({ spot: v })} min={0} hint={ov.spot != null ? "typed by you" : "from the feed"} />
               <Num id="fno-dte" label="Days to expiry" value={market.dte} onChange={(v) => setOv({ dte: v })} min={0} hint={ov.dte != null ? "typed by you" : live.source === "delayed" ? "from the feed’s last update to 15:30 IST on expiry day" : "to 15:30 IST on expiry day"} />
               <Num id="fno-iv" label={info.kind === "index" ? "VIX" : "Volatility (ATM IV)"} value={market.iv} onChange={(v) => setOv({ iv: v })} min={0} hint={ov.iv != null ? "typed by you" : info.kind === "index" ? "India VIX" : "at-the-money implied volatility"} />
+              {/* the exit style, then (phone) the costs and assumptions behind a tap; a wide screen shows every field in one grid, in the order below */}
+              <div className="hidden max-md:order-2 max-md:block">
+                <button type="button" data-fold="Costs and assumptions" aria-expanded={costsOpen} onClick={() => setCostsOpen((v) => !v)} className="flex min-h-[32px] w-full items-center justify-between py-1 text-left text-[12px] font-medium text-blue-700">
+                  Lot size, strike gap, charges, rates
+                  <span aria-hidden className={"inline-block transition-transform " + (costsOpen ? "rotate-180" : "")}>⌄</span>
+                </button>
+              </div>
+              <div className={"md:contents max-md:order-3 " + (costsOpen ? "" : "max-md:hidden")}>
               <Num id="fno-lot" label="Lot size" value={market.lot} onChange={(v) => setOv({ lot: v })} min={1} hint={ov.lot != null ? "typed by you" : "from the exchange contract list"} />
               <Num id="fno-step" label="Strike gap" value={market.step} onChange={(v) => setOv({ step: v })} min={0} />
               <Num id="fno-brok" label="Brokerage per order (₹)" value={costs.brokerage} onChange={(v) => setCosts((c) => ({ ...c, brokerage: Math.max(0, v) }))} min={0} />
-              <div>
-                <label htmlFor="fno-slab" className="text-[11px] text-slate-500">Income-tax slab</label>
-                <select id="fno-slab" value={String(costs.slab)} onChange={(e) => setCosts((c) => ({ ...c, slab: Number(e.target.value) }))} className={inputCls + " font-sans"}>
+              <div className={row}>
+                <label htmlFor="fno-slab" className={rowLabel}>Income-tax slab</label>
+                <select id="fno-slab" value={String(costs.slab)} onChange={(e) => setCosts((c) => ({ ...c, slab: Number(e.target.value) }))} className={inputCls + " font-sans" + rowControl}>
                   {[0, 5, 10, 15, 20, 25, 30].map((s) => <option key={s} value={s}>{s}%</option>)}
                 </select>
               </div>
               <Num id="fno-r" label="Risk-free rate (%)" value={costs.r} onChange={(v) => setCosts((c) => ({ ...c, r: v }))} hint="What a safe government bond pays a year; used to price options." />
               <Num id="fno-q" label="Dividend yield (%)" value={costs.q} onChange={(v) => setCosts((c) => ({ ...c, q: v }))} hint="Dividends the index pays out in a year, as a share of its price." />
-              <div>
+              </div>
+              <div className="max-md:order-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:border-b max-md:border-slate-100 max-md:py-1">
                 <span className="text-[11px] text-slate-500">If you hold to expiry</span>
-                <div className="mt-0.5">
+                <div className="mt-0.5 max-md:mt-0">
                   <Seg label="Exit style" value={exitStyle} onChange={setExitStyle} options={[{ id: "square", text: "Square off" }, { id: "expire", text: "Hold to expiry" }]} />
                 </div>
               </div>
@@ -385,7 +410,7 @@ export default function FnoView() {
               </p>
             )}
             {expiresToday(live.expiry, new Date(live.feedAsOf ?? live.asOf)) && (
-              <p role="note" className="mt-3 rounded-lg border-l-2 border-amber-400 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-800">
+              <p role="note" className="mt-3 rounded-lg border-l-2 border-amber-400 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-800 max-md:mt-2 max-md:rounded-none max-md:bg-transparent max-md:px-2 max-md:py-0">
                 This expiry is today ({fmtIsoDate(live.expiry)}, 15:30 IST). Prices move very fast on expiry day and almost no time value is left; the next expiry is in the list above.
               </p>
             )}
@@ -397,32 +422,34 @@ export default function FnoView() {
 
           {/* strategy */}
           <section aria-label="Your trade" className={card}>
-            <h2 className="font-display text-[14px] font-semibold text-slate-900">Your trade</h2>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <h2 className="font-display text-[14px] font-semibold text-slate-900 max-md:text-[13px]">Your trade</h2>
+            <div className="mt-2 flex flex-wrap gap-1.5 max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-1">
               {PRESETS.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   aria-pressed={preset === p.id}
                   onClick={() => { setPreset(p.id); setLegsFor(""); setCmpSide(null); dispatch({ type: "tradeEdit", feed }); setExitSpotRaw(null); }}
-                  className={"rounded-full border px-3 py-1 text-[12px] " + (preset === p.id ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-600 hover:border-blue-300")}
+                  className={"shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] " + (preset === p.id ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-600 hover:border-blue-300")}
                 >
                   {p.label}
                 </button>
               ))}
             </div>
 
-            <div className="mt-3 space-y-2">
+            <div className="mt-3 space-y-2 max-md:mt-2 max-md:space-y-0">
               {legs.length === 0 && <p className="py-3 text-center text-[12px] text-slate-500">No legs yet. Pick a strategy above or add a leg.</p>}
               {legs.map((L) => {
                 const pl = P.find((x) => x.id === L.id);
                 const fut = L.type === "FUT";
                 const upd = (patch: Partial<LegInput>) => editLegs((ls) => ls.map((x) => (x.id === L.id ? { ...x, ...patch } : x)));
                 return (
-                  <div key={L.id} className="rounded-lg border border-slate-200 p-3">
-                    <div className="grid grid-cols-2 items-end gap-2 md:grid-cols-[auto_1fr_1fr_1fr_1.2fr_auto]">
-                      <Seg label="Action" value={L.side} onChange={(side) => upd({ side })} options={[{ id: "B", text: "Buy", tone: "bg-emerald-500" }, { id: "S", text: "Sell", tone: "bg-rose-500" }]} />
-                      <div>
+                  <div key={L.id} className="rounded-lg border border-slate-200 p-3 max-md:rounded-none max-md:border-0 max-md:border-t max-md:border-slate-100 max-md:px-0 max-md:py-2.5">
+                    <div className="grid grid-cols-2 items-end gap-2 max-md:grid-cols-6 md:grid-cols-[auto_1fr_1fr_1fr_1.2fr_auto]">
+                      <div className="max-md:col-span-2">
+                        <Seg label="Action" value={L.side} onChange={(side) => upd({ side })} options={[{ id: "B", text: "Buy", tone: "bg-emerald-500" }, { id: "S", text: "Sell", tone: "bg-rose-500" }]} />
+                      </div>
+                      <div className="max-md:col-span-2">
                         <label className="text-[11px] text-slate-500">Type</label>
                         <select
                           value={L.type}
@@ -432,15 +459,15 @@ export default function FnoView() {
                           <option value="CE">Call</option><option value="PE">Put</option><option value="FUT">Future</option>
                         </select>
                       </div>
-                      <div>
+                      <div className="max-md:col-span-2">
                         <label className="text-[11px] text-slate-500">Strike</label>
                         <input type="number" step="any" disabled={fut} placeholder={fut ? "Not needed" : ""} value={fut ? "" : L.strike} onChange={(e) => { const v = parseFloat(e.target.value); if (isFinite(v)) upd({ strike: v }); }} className={inputCls} />
                       </div>
-                      <div>
+                      <div className="max-md:col-span-2">
                         <label className="text-[11px] text-slate-500">Lots</label>
                         <input type="number" min={1} step={1} value={L.lots} onChange={(e) => { const v = parseFloat(e.target.value); if (isFinite(v) && v >= 1) upd({ lots: Math.round(v) }); }} className={inputCls} />
                       </div>
-                      <div>
+                      <div className="max-md:col-span-3">
                         <label className="text-[11px] text-slate-500">Entry price in ₹ (optional)</label>
                         <input
                           type="number" step="any" min={0}
@@ -450,7 +477,7 @@ export default function FnoView() {
                           className={inputCls}
                         />
                       </div>
-                      <button type="button" aria-label="Remove this leg" onClick={() => editLegs((ls) => ls.filter((x) => x.id !== L.id))} className="h-8 rounded-md px-2 text-[18px] leading-none text-slate-300 hover:text-rose-500">×</button>
+                      <button type="button" aria-label="Remove this leg" onClick={() => editLegs((ls) => ls.filter((x) => x.id !== L.id))} className="h-8 rounded-md px-2 text-[18px] leading-none text-slate-300 hover:text-rose-500 max-md:col-span-1 max-md:justify-self-end">×</button>
                     </div>
                     {pl && (
                       <p className="mt-1.5 text-[11px] text-slate-500">
@@ -470,7 +497,7 @@ export default function FnoView() {
               <button
                 type="button"
                 onClick={() => editLegs((ls) => [...ls, { id: nextId(ls), side: "B", type: "CE", strike: atmStrike(market.spot, market.step), lots: 1, price: null }])}
-                className="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-[12px] font-medium text-slate-500 hover:border-blue-300 hover:text-blue-600"
+                className="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-[12px] font-medium text-slate-500 hover:border-blue-300 hover:text-blue-600 max-md:mt-1 max-md:border-0 max-md:px-0 max-md:text-blue-700"
               >
                 + Add a leg
               </button>
@@ -509,7 +536,7 @@ export default function FnoView() {
 
           <Context iv={market.iv} percentile={manual ? null : live.vixPercentile} vixPrev={live.vixPrevClose} vix={live.vix} ctx={ctx} setCtx={setCtx} indexPE={live.indexPE} />
 
-          <footer className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-[11.5px] leading-relaxed text-slate-500">
+          <footer className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-[11.5px] leading-relaxed text-slate-500 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-3">
             <p>
               These are model estimates for learning, not advice. Margin isn’t included, and Zestoxx does not place orders — check everything in
               your broker before you trade. Charges use rates verified on <b>{fmtIsoDate(RATES.verifiedOn)}</b> (STT, exchange fees, SEBI fee,
@@ -552,53 +579,58 @@ function Analysis({
   const heat = useMemo(() => profitGrid(P, m, dIV), [P, m, dIV]);
   const ex = useMemo(() => computeExtremes(P, m, st), [P, m, st]);
 
+  // a slider: the label on the left and its value on the right of one line, the track under both (phone)
+  const slider = "max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-baseline max-md:gap-x-3";
+  const sliderLabel = "text-[11px] text-slate-500 max-md:col-start-1 max-md:row-start-1";
+  const sliderInput = " max-md:col-span-2 max-md:row-start-2";
+  const sliderValue = " max-md:col-start-2 max-md:row-start-1";
   const be = st.beNet.length ? st.beNet.map((x) => nf(x)).join(" / ") : "None in range";
   const n = gk.net;
   const kind = (k: string) => (k === "warn" ? "border-amber-400" : k === "bad" ? "border-rose-400" : k === "good" ? "border-emerald-400" : "border-slate-200");
-  const row = (label: string, v: number, text: string, strong = false) => (
-    <tr className={"border-t border-slate-100 " + (strong ? "bg-slate-50 font-semibold" : "")}>
-      <td className="px-3 py-1.5 text-[12.5px] text-slate-600">{label}</td>
-      <td className={"px-3 py-1.5 text-right font-mono text-[12.5px] " + TONE_CLASS[tone(v)]}>{text}</td>
+  const keep = (label: string, v: number, text: string, strong = false) => (
+    <tr className={"border-t border-slate-100 " + (strong ? "bg-slate-50 font-semibold max-md:border-slate-300 max-md:bg-transparent" : "")}>
+      <td className="px-3 py-1.5 text-[12.5px] text-slate-600 max-md:px-0 max-md:py-0.5">{label}</td>
+      <td className={"px-3 py-1.5 text-right font-mono text-[12.5px] max-md:px-0 max-md:py-0.5 " + TONE_CLASS[tone(v)]}>{text}</td>
     </tr>
   );
 
   return (
     <>
-      <section aria-label="Result" className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <section aria-label="Result" className="grid grid-cols-2 gap-2 max-md:gap-x-4 max-md:gap-y-0 md:grid-cols-4">
         {ex.best.open.length ? <OpenStat k="Best case" kind="best" view={ex.best} cls="text-emerald-600" /> : <Stat k="Best case" v={rs(ex.best.cap)} s="at expiry, after charges" cls="text-emerald-600" />}
         {ex.worst.open.length ? <OpenStat k="Worst case" kind="worst" view={ex.worst} cls="text-rose-500" /> : <Stat k="Worst case" v={rs(ex.worst.cap)} s="at expiry, after charges" cls="text-rose-500" />}
         <Stat k="Breakeven" v={be} s={st.beNet.length ? `${st.beNet.map((x) => pct((x / m.spot - 1) * 100)).join(" / ")} from spot` : ""} />
         <Stat k="Chance of profit" v={`${Math.round(st.pop * 100)}%`} s="model estimate" />
       </section>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-3 max-md:gap-0 lg:grid-cols-[3fr_2fr]">
         <section aria-label="Profit and loss chart" className={card + " min-w-0"}>
-          <h2 className="font-display text-[14px] font-semibold text-slate-900">Profit or loss at different index levels</h2>
+          <h2 className="font-display text-[14px] font-semibold text-slate-900 max-md:text-[13px]">Profit or loss at different index levels</h2>
           <PayoffChart P={P} m={m} st={st} sc={sc} exitSpot={exitSpot} days={d} dIV={dIV} onPick={setExitSpotRaw} />
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <div>
-              <label htmlFor="fno-exs" className="text-[11px] text-slate-500">{name} at exit</label>
-              <input id="fno-exs" type="range" min={lo} max={hi} step={Math.max(0.05, m.step / 10)} value={clamp(exitSpot, lo, hi)} onChange={(e) => setExitSpotRaw(parseFloat(e.target.value))} className="w-full accent-blue-600" />
-              <div className="font-mono text-[11.5px] text-slate-600">{nf(exitSpot, 2)} ({pct((exitSpot / m.spot - 1) * 100)})</div>
+          <div className="mt-3 grid gap-3 max-md:mt-1 max-md:gap-1 sm:grid-cols-3">
+            <div className={slider}>
+              <label htmlFor="fno-exs" className={sliderLabel}>{name} at exit</label>
+              <input id="fno-exs" type="range" min={lo} max={hi} step={Math.max(0.05, m.step / 10)} value={clamp(exitSpot, lo, hi)} onChange={(e) => setExitSpotRaw(parseFloat(e.target.value))} className={"w-full accent-blue-600" + sliderInput} />
+              <div className={"font-mono text-[11.5px] text-slate-600" + sliderValue}>{nf(exitSpot, 2)} ({pct((exitSpot / m.spot - 1) * 100)})</div>
             </div>
-            <div>
-              <label htmlFor="fno-days" className="text-[11px] text-slate-500">Days held</label>
-              <input id="fno-days" type="range" min={0} max={m.dte} step={m.dte <= 5 ? 0.25 : 1} disabled={m.exitStyle === "expire"} value={d} onChange={(e) => setDays(parseFloat(e.target.value))} className="w-full accent-blue-600" />
-              <div className="font-mono text-[11.5px] text-slate-600">
+            <div className={slider}>
+              <label htmlFor="fno-days" className={sliderLabel}>Days held</label>
+              <input id="fno-days" type="range" min={0} max={m.dte} step={m.dte <= 5 ? 0.25 : 1} disabled={m.exitStyle === "expire"} value={d} onChange={(e) => setDays(parseFloat(e.target.value))} className={"w-full accent-blue-600" + sliderInput} />
+              <div className={"font-mono text-[11.5px] text-slate-600" + sliderValue}>
                 {m.exitStyle === "expire" ? "Held to expiry" : d >= m.dte - 1e-9 ? "At expiry" : `${nf(d, d % 1 ? 2 : 0)} of ${nf(m.dte, m.dte % 1 ? 1 : 0)} days`}
               </div>
             </div>
-            <div>
-              <label htmlFor="fno-div" className="text-[11px] text-slate-500">Volatility change</label>
-              <input id="fno-div" type="range" min={-10} max={10} step={0.5} value={dIV} onChange={(e) => setDIV(parseFloat(e.target.value))} className="w-full accent-blue-600" />
-              <div className="font-mono text-[11.5px] text-slate-600">{(m.iv + dIV).toFixed(1)} ({dIV >= 0 ? "+" : "−"}{Math.abs(dIV).toFixed(1)})</div>
+            <div className={slider}>
+              <label htmlFor="fno-div" className={sliderLabel}>Volatility change</label>
+              <input id="fno-div" type="range" min={-10} max={10} step={0.5} value={dIV} onChange={(e) => setDIV(parseFloat(e.target.value))} className={"w-full accent-blue-600" + sliderInput} />
+              <div className={"font-mono text-[11.5px] text-slate-600" + sliderValue}>{(m.iv + dIV).toFixed(1)} ({dIV >= 0 ? "+" : "−"}{Math.abs(dIV).toFixed(1)})</div>
             </div>
           </div>
           <button type="button" onClick={resetExit} className="mt-2 text-[11.5px] font-medium text-blue-600 hover:underline">Reset exit</button>
         </section>
 
         <section aria-label="What you keep" className={card + " min-w-0"}>
-          <h2 className="font-display text-[14px] font-semibold text-slate-900">What you keep</h2>
+          <h2 className="font-display text-[14px] font-semibold text-slate-900 max-md:text-[13px]">What you keep</h2>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[12.5px] leading-snug text-slate-700">
             <span>
               <b>Exit scenario:</b> {name} at {nf(exitSpot, 2)} ({pct((exitSpot / m.spot - 1) * 100)}), {m.exitStyle === "expire" ? "held to expiry" : d >= m.dte - 1e-9 ? "squared off at expiry" : `squared off after ${nf(d, d % 1 ? 2 : 0)} day${d === 1 ? "" : "s"}`}
@@ -606,36 +638,35 @@ function Analysis({
             </span>
             <button type="button" onClick={resetExit} className="min-h-[44px] text-[12px] font-medium text-blue-600 hover:underline md:min-h-0">Reset exit</button>
           </p>
-          <table className="mt-2 w-full">
+          <table className="mt-2 w-full max-md:[--row-pad-y:4px]">
             <tbody>
-              {row("Profit or loss on the trade", sc.gross, rsS(sc.gross))}
-              {row(`Brokerage (${sc.orders} order${sc.orders === 1 ? "" : "s"})`, -sc.brokerage, rsS(-sc.brokerage))}
-              {row(`STT${sc.sttEx > 0 ? " (includes exercise STT)" : ""}`, -sc.stt, rsS(-sc.stt))}
-              {row("Exchange charges", -sc.txn, rsS(-sc.txn))}
-              {row("SEBI fee", -sc.sebi, rsS(-sc.sebi, 2))}
-              {row("Stamp duty", -sc.stamp, rsS(-sc.stamp))}
-              {row("GST on brokerage and fees", -sc.gst, rsS(-sc.gst))}
-              {row("Result after charges", sc.pre, rsS(sc.pre), true)}
-              {row(`Estimated income tax (${nf(m.slab * 1.04, 1)}%)`, -sc.tax, rsS(-sc.tax))}
-              {row("Reaches your pocket", sc.net, rsS(sc.net), true)}
+              {keep("Profit or loss on the trade", sc.gross, rsS(sc.gross))}
+              {keep(`Brokerage (${sc.orders} order${sc.orders === 1 ? "" : "s"})`, -sc.brokerage, rsS(-sc.brokerage))}
+              {keep(`STT${sc.sttEx > 0 ? " (includes exercise STT)" : ""}`, -sc.stt, rsS(-sc.stt))}
+              {keep("Exchange charges", -sc.txn, rsS(-sc.txn))}
+              {keep("SEBI fee", -sc.sebi, rsS(-sc.sebi, 2))}
+              {keep("Stamp duty", -sc.stamp, rsS(-sc.stamp))}
+              {keep("GST on brokerage and fees", -sc.gst, rsS(-sc.gst))}
+              {keep("Result after charges", sc.pre, rsS(sc.pre), true)}
+              {keep(`Estimated income tax (${nf(m.slab * 1.04, 1)}%)`, -sc.tax, rsS(-sc.tax))}
+              {keep("Reaches your pocket", sc.net, rsS(sc.net), true)}
             </tbody>
           </table>
         </section>
       </div>
 
       <section aria-label="In plain words" className={card}>
-        <h2 className="font-display text-[14px] font-semibold text-slate-900">In plain words</h2>
-        <ul className="mt-2 space-y-2">
+        <h2 className="font-display text-[14px] font-semibold text-slate-900 max-md:text-[13px]">In plain words</h2>
+        <ul className="mt-2 space-y-2 max-md:space-y-1">
           {lines.map((l, i) => (
-            <li key={i} className={"rounded-lg border-l-2 bg-slate-50 px-3 py-2 text-[12.5px] leading-relaxed text-slate-700 " + kind(l.kind)} dangerouslySetInnerHTML={{ __html: l.html }} />
+            <li key={i} className={"rounded-lg border-l-2 bg-slate-50 px-3 py-2 text-[12.5px] leading-relaxed text-slate-700 max-md:rounded-none max-md:bg-transparent max-md:px-2 max-md:py-1 max-md:leading-snug " + kind(l.kind)} dangerouslySetInnerHTML={{ __html: l.html }} />
           ))}
         </ul>
       </section>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <section aria-label="Greeks" className={card + " min-w-0"}>
-          <h2 className="font-display text-[14px] font-semibold text-slate-900">How the position behaves</h2>
-          <table className="no-sticky-col mt-2 w-full text-[12.5px]">
+      <div className="grid grid-cols-1 gap-3 max-md:gap-0 lg:grid-cols-2">
+        <Fold label="Greeks" title="How the position behaves" className={card + " min-w-0"}>
+          <table className="no-sticky-col mt-2 w-full text-[12.5px] max-md:[--row-pad-y:5px]">
             <thead>
               <tr className="text-left text-[11px] text-slate-500">
                 <th className="py-1 font-medium">Measure</th>
@@ -664,13 +695,12 @@ function Analysis({
             </tbody>
           </table>
           <LegGreeks rows={gk.rows} net={n} />
-        </section>
+        </Fold>
 
-        <section aria-label="Profit grid" className={card + " min-w-0"}>
-          <h2 className="font-display text-[14px] font-semibold text-slate-900">Profit or loss by index move and day</h2>
+        <Fold label="Profit grid" title="Profit or loss by index move and day" className={card + " min-w-0"}>
           <p className="mt-0.5 text-[11px] text-slate-500">After charges, before tax.</p>
           <div className="mt-2 overflow-x-auto">
-            <table className="no-sticky-col w-full border-collapse text-[12px] md:min-w-[380px]">
+            <table className="no-sticky-col w-full border-collapse text-[12px] max-md:[--row-pad-y:5px] md:min-w-[380px]">
               <thead>
                 <tr className="text-[11px] text-slate-500">
                   <th className="px-1 py-1 text-left font-medium md:px-2">Move</th>
@@ -690,7 +720,7 @@ function Analysis({
               </tbody>
             </table>
           </div>
-        </section>
+        </Fold>
       </div>
     </>
   );
@@ -738,9 +768,9 @@ function Context({
   const typedOverNse = (ctx.pe != null || ctx.peAvg != null) && !whyManual(indexPE);
 
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 max-md:gap-0 md:grid-cols-2">
       <section aria-label="Volatility context" className={card}>
-        <h2 className="font-display text-[14px] font-semibold text-slate-900">Is volatility high or low?</h2>
+        <h2 className="font-display text-[14px] font-semibold text-slate-900 max-md:text-[13px]">Is volatility high or low?</h2>
         <p className="mt-2 text-[12.5px] leading-relaxed text-slate-600">
           <b>Volatility {iv.toFixed(2)} is {band}.</b> {txt}
         </p>
@@ -753,7 +783,7 @@ function Context({
         )}
       </section>
       <section aria-label="Valuation context" className={card}>
-        <h2 className="font-display text-[14px] font-semibold text-slate-900">Is the market cheap or expensive?</h2>
+        <h2 className="font-display text-[14px] font-semibold text-slate-900 max-md:text-[13px]">Is the market cheap or expensive?</h2>
         <div className="mt-2 grid grid-cols-3 gap-2">
           <div><label className="block min-h-[2.6em] text-[11px] text-slate-500 md:min-h-0" htmlFor="ctx-pe">Index PE</label><input id="ctx-pe" type="number" step="any" value={Number(val.pe.value.toFixed(2))} onChange={setNum("pe")} className={field} />{badge(val.pe)}</div>
           <div><label className="block min-h-[2.6em] text-[11px] text-slate-500 md:min-h-0" htmlFor="ctx-avg">Long-run avg PE</label><input id="ctx-avg" type="number" step="any" value={Number(val.peAvg.value.toFixed(2))} onChange={setNum("peAvg")} className={field} />{badge(val.peAvg)}</div>

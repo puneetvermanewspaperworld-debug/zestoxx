@@ -33,9 +33,9 @@ export default function LegGreeks({ rows, net }: { rows: GreekRow[]; net: Net })
   return (
     <div className="mt-3">
       <h3 className="text-[13px] font-semibold text-slate-900">Leg by leg</h3>
-      <div className="mt-1.5 overflow-x-auto rounded-lg border border-slate-200">
-        <table aria-label="Greeks for each leg" className="w-full border-collapse md:min-w-0">
-          <thead className="bg-slate-50">
+      <div className="mt-1.5 overflow-x-auto rounded-lg border border-slate-200 max-md:rounded-none max-md:border-0">
+        <table aria-label="Greeks for each leg" className="w-full border-collapse max-md:[--row-pad-y:5px] md:min-w-0">
+          <thead className="bg-slate-50 max-md:bg-transparent">
             <tr>
               <th className="w-[76px] min-w-[76px] bg-slate-50 px-1.5 py-1.5 md:w-auto md:px-2.5" />
               <th className={th + " text-slate-900"}>Total</th>
