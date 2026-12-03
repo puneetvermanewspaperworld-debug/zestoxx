@@ -29,7 +29,7 @@ async function open(page: Page, portfolio: Record<string, unknown>) {
   await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
   await page.getByTestId("app-content").waitFor();
   const x = page.getByTestId("guest-notice-dismiss");
-  if (await x.count()) await x.click();
+  if (await x.isVisible()) await x.click();
   await page.waitForTimeout(1000);
   return { puts, px };
 }

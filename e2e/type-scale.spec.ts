@@ -106,7 +106,7 @@ test.describe("the row sheet needs little scrolling", () => {
     await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
     await page.getByTestId("app-content").waitFor();
     const x = page.getByTestId("guest-notice-dismiss");
-    if (await x.count()) await x.click();
+    if (await x.isVisible()) await x.click();
     await page.getByTestId("wl-open-RELIANCE").click(); // the GTT and order forms are full screens now, so the sheet holds no form
     await page.waitForTimeout(500);
   }

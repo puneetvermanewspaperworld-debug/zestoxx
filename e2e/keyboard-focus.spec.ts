@@ -20,7 +20,7 @@ async function setup(page: Page, path: string) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await page.getByTestId("app-content").waitFor();
   const x = page.getByTestId("guest-notice-dismiss");
-  if (await x.count()) await x.click();
+  if (await x.isVisible()) await x.click();
 }
 
 const isFocused = (el: Locator) => el.evaluate((e) => e === document.activeElement);
@@ -100,7 +100,7 @@ test.describe("the other order forms and fields", () => {
     await setup(page, "/app/trade/RELIANCE");
     await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
     const studies = page.getByRole("button", { name: /Indicators/i }).first();
-    if (await studies.count()) {
+    if (await studies.isVisible()) {
       await studies.click();
       const search = page.getByTestId("studies-search");
       if (await search.count()) expect(await typeKeepingFocus(page, search, "rsi")).toBe("rsi");

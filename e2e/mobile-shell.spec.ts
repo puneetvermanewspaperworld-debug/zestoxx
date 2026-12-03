@@ -82,7 +82,7 @@ async function go(page: Page, path: string, o: Opts = {}) {
 
 const dismissNotice = async (page: Page) => {
   const x = page.getByTestId("guest-notice-dismiss");
-  if (await x.count()) await x.click();
+  if (await x.isVisible()) await x.click();
 };
 const noSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 

@@ -25,7 +25,7 @@ async function open(page: Page, path = "/app/watchlist", dismiss = true) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await page.getByTestId("app-content").waitFor();
   const x = page.getByTestId("guest-notice-dismiss");
-  if (dismiss && (await x.count())) await x.click();
+  if (dismiss && (await x.isVisible())) await x.click();
   await page.waitForTimeout(1200);
 }
 
@@ -200,7 +200,7 @@ test.describe("the screens for any NSE symbol (not only the twelve built in)", (
     await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
     await page.getByTestId("app-content").waitFor();
     const x = page.getByTestId("guest-notice-dismiss");
-    if (await x.count()) await x.click();
+    if (await x.isVisible()) await x.click();
     await page.getByTestId("wl-tab-Z").click();
     await page.getByTestId(`wl-open-${symbol}`).click();
     await expect(page.getByTestId("symbol-sheet")).toBeVisible();
