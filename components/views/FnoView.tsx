@@ -638,7 +638,7 @@ function Analysis({
             </span>
             <button type="button" onClick={resetExit} className="min-h-[44px] text-[12px] font-medium text-blue-600 hover:underline md:min-h-0">Reset exit</button>
           </p>
-          <table className="mt-2 w-full max-md:[--row-pad-y:4px]">
+          <table className="mt-2 w-full">
             <tbody>
               {keep("Profit or loss on the trade", sc.gross, rsS(sc.gross))}
               {keep(`Brokerage (${sc.orders} order${sc.orders === 1 ? "" : "s"})`, -sc.brokerage, rsS(-sc.brokerage))}
@@ -666,7 +666,7 @@ function Analysis({
 
       <div className="grid grid-cols-1 gap-3 max-md:gap-0 lg:grid-cols-2">
         <Fold label="Greeks" title="How the position behaves" className={card + " min-w-0"}>
-          <table className="no-sticky-col mt-2 w-full text-[12.5px] max-md:[--row-pad-y:5px]">
+          <table className="no-sticky-col mt-2 w-full text-[12.5px]">
             <thead>
               <tr className="text-left text-[11px] text-slate-500">
                 <th className="py-1 font-medium">Measure</th>
@@ -700,7 +700,7 @@ function Analysis({
         <Fold label="Profit grid" title="Profit or loss by index move and day" className={card + " min-w-0"}>
           <p className="mt-0.5 text-[11px] text-slate-500">After charges, before tax.</p>
           <div className="mt-2 overflow-x-auto">
-            <table className="no-sticky-col w-full border-collapse text-[12px] max-md:[--row-pad-y:5px] md:min-w-[380px]">
+            <table className="no-sticky-col w-full border-collapse text-[12px] md:min-w-[380px]">
               <thead>
                 <tr className="text-[11px] text-slate-500">
                   <th className="px-1 py-1 text-left font-medium md:px-2">Move</th>

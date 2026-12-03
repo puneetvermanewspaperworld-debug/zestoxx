@@ -150,7 +150,7 @@ export default function StrikeCompare({
       </div>
 
       <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200 max-md:rounded-none max-md:border-0">
-        <table className="w-full border-collapse max-md:[--row-pad-y:5px] md:min-w-[640px]">
+        <table className="w-full border-collapse md:min-w-[640px]">
           <thead className="bg-slate-50 max-md:bg-transparent">{head}</thead>
           <tbody>
             {row("Premium", "Premium per unit", (c) => rs(c.entry, 2))}
@@ -197,7 +197,7 @@ export default function StrikeCompare({
         <Seg label="Show as" value={state.mode} onChange={(mode) => onChange({ ...state, mode })} options={[{ id: "lot", text: "₹ per lot" }, { id: "risk", text: "% of risk" }, { id: "budget", text: "Within my limit" }]} />
       </div>
       <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 max-md:rounded-none max-md:border-0">
-        <table className="w-full border-collapse max-md:[--row-pad-y:5px] md:min-w-[640px]">
+        <table className="w-full border-collapse md:min-w-[640px]">
           <thead className="bg-slate-50 max-md:bg-transparent">{head}</thead>
           <tbody>
             {CMP_MOVES.map((mv, mi) => (
