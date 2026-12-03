@@ -192,3 +192,30 @@ model IndexValuation {
   @@id([indexName, date])
   @@index([date])
 }
+
+/// One row per symbol per trading day of implied volatility, kept so that an IV rank and an IV percentile can be worked out once there is history
+/// (nothing in the app keeps IV from earlier days). Two kinds of row, both written once a day by the daily cron (lib/iv-history.ts) and upserted
+/// by (symbol, date):
+///   "atm-iv": the at-the-money implied volatility of the nearest expiry's option chain (the mean of the call's and the put's, as the chain's own
+///             ATM IV is), for an index or one of the day's 20 most traded stocks that have options;
+///   "vix":    India VIX's close (symbol "INDIAVIX").
+/// A day with no figure is simply not stored: nothing is estimated and nothing is carried forward from another day.
+model IvDay {
+  /// the underlying as the app names it ("NIFTY", "RELIANCE"), or "INDIAVIX"
+  symbol    String
+  /// YYYY-MM-DD, the IST trading day the figure is for: the day the instruments last traded, as the exchange feed says
+  date      String
+  /// "atm-iv" | "vix"
+  kind      String
+  /// implied volatility in per cent (for "vix", the VIX close)
+  iv        Float
+  /// the option expiry the ATM IV is of (YYYY-MM-DD); null for the VIX
+  expiry    String?
+  /// the at-the-money strike and the underlying's price it was read at; null for the VIX
+  atmStrike Float?
+  spot      Float?
+  fetchedAt DateTime @default(now())
+
+  @@id([symbol, date])
+  @@index([date])
+}
