@@ -9,8 +9,8 @@ import type { OptionChain, OptionLeg } from "@/lib/options";
 
 /** The table's side padding: nothing, not even the right-most tag column or the "Calls" and "Puts" labels, touches the edge of the screen. */
 const SIDE = 12;
-/** the space inside a cell, both sides together, around its figure: roomy in the OI and Greeks views, tight in Buildup, whose three columns have to fit beside the pinned centre */
-const padFor = (tab: ChainTab) => (tab === "buildup" ? 4 : 8);
+/** the space inside a cell, both sides together, around its figure: roomy in the OI and Greeks views; in Buildup, whose three columns have to fit beside the pinned centre, as roomy as the screen's width allows (8, then 6, then 4) */
+const PADS = { roomy: 8, buildup: [8, 6, 4] } as const;
 const MIN_LTP = 50;
 const MIN_STRIKE = 42;
 
@@ -59,18 +59,26 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const putSide = cols;
 
   // every column is as wide as the widest figure (or the longest word of its label) in view: the table is as narrow as it can be without cutting a figure
-  const widths = useMemo(() => {
+  const figureW = useMemo(() => {
     const w = {} as Record<ColId, number>;
     for (const c of cols) {
       let m = c === "buPx" ? textWidth("Price", 11) : textWidth(COL_META[c].label, 11);
       for (const r of rows) for (const leg of [r.call, r.put]) m = Math.max(m, textWidth(textOf(c, leg, mode).text, sizeOf(c)));
-      w[c] = m + padFor(tab);
+      w[c] = m;
     }
     return w;
-  }, [cols, rows, mode, tab]);
+  }, [cols, rows, mode]);
   const ltpW = useMemo(() => Math.max(MIN_LTP, ...rows.flatMap((r) => [r.call.ltp, r.put.ltp]).map((x) => (x > 0 ? textWidth(x.toFixed(2), 14) + 6 : 0))), [rows]);
   const strikeW = useMemo(() => Math.max(MIN_STRIKE, ...rows.map((r) => textWidth(String(r.strike), 14) + 6)), [rows]);
   const centreW = ltpW * 2 + strikeW;
+  const figuresW = cols.reduce((n, c) => n + figureW[c], 0);
+  // the space round each figure: Buildup takes as much as fits on the screen without a column scrolling away
+  const pad = tab === "buildup" ? (PADS.buildup.find((p) => cw > 0 && SIDE * 2 + centreW + 2 * (figuresW + cols.length * p) <= cw) ?? 4) : PADS.roomy;
+  const widths = useMemo(() => {
+    const w = {} as Record<ColId, number>;
+    for (const c of cols) w[c] = figureW[c] + pad;
+    return w;
+  }, [cols, figureW, pad]);
   // the two sides have the same columns, so each is as wide as the other
   const sideW = cols.reduce((n, c) => n + widths[c], 0);
   const leftW = sideW;
@@ -165,7 +173,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const head = "sticky top-0 z-20 flex tabular-nums h-[var(--chain-head)] items-center justify-end border-b border-slate-200 bg-white text-right text-[11px] font-medium leading-[12px] text-chain-quiet";
   const cell = "relative flex tabular-nums h-[var(--chain-row)] items-center justify-end border-b border-slate-100 bg-white text-right";
 
-  const px = { paddingInline: padFor(tab) / 2 };
+  const px = { paddingInline: pad / 2 };
   // the pinned centre has the same padding in every view, so its figures do not move when the view changes
   const pxc = { paddingInline: 3 };
   const tone = change == null || change === 0 ? "flat" : change > 0 ? "up" : "down";
@@ -200,7 +208,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   return (
     <>
       {sides && (
-        <div data-testid="chain-sides" className="flex h-7 shrink-0 items-end justify-between px-3 text-[12px] font-medium text-slate-700">
+        <div data-testid="chain-sides" className="flex h-6 shrink-0 items-end justify-between px-3 text-[12px] font-medium text-slate-700">
           <span>Calls</span>
           {badge}
           <span>Puts</span>

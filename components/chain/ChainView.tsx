@@ -8,6 +8,7 @@ import { BUILDUP_META, chainStats, type OptionChain } from "@/lib/options";
 import { TOP_ORDER, anyBuildup, buildupMarkClass, buildupNote, topPerCategory, type TopPerCategory } from "@/lib/chain-buildup";
 import { COL_META, DEFAULT_COLS, TAB_COLS, availableCols, hasGreeks, oiShare, shownCols, signed, windowRows, type ChainTab, type ChangeMode, type ColId } from "@/lib/chain-view";
 import { fmtOi, fmtOiChange } from "@/lib/helpers";
+import { useIvPercentile, type IvPercentile } from "@/lib/useIvRank";
 import { unavailableNote } from "@/lib/closed-notes";
 import PhoneChainTable, { type ChainTableHandle } from "./PhoneChainTable";
 
@@ -15,12 +16,9 @@ interface Prefs {
   tab: ChainTab;
   cols: Partial<Record<ChainTab, ColId[]>>;
   mode: ChangeMode;
-  /** the two folded lines: closed until opened, then as they were left */
-  summaryOpen: boolean;
-  levelsOpen: boolean;
 }
 const PREFS_KEY = "zx-chain-prefs";
-const DEFAULT_PREFS: Prefs = { tab: "oi", cols: {}, mode: "abs", summaryOpen: false, levelsOpen: false };
+const DEFAULT_PREFS: Prefs = { tab: "oi", cols: {}, mode: "abs" };
 
 function loadPrefs(): Prefs {
   try {
@@ -28,7 +26,7 @@ function loadPrefs(): Prefs {
     if (!p) return DEFAULT_PREFS;
     const known = new Set<string>([...TAB_COLS.oi, ...TAB_COLS.greeks]);
     const clean = (a: unknown): ColId[] | undefined => (Array.isArray(a) ? (a.filter((c) => typeof c === "string" && known.has(c)) as ColId[]) : undefined);
-    return { tab: p.tab === "greeks" ? "greeks" : p.tab === "buildup" ? "buildup" : "oi", mode: p.mode === "pct" ? "pct" : "abs", summaryOpen: p.summaryOpen === true, levelsOpen: p.levelsOpen === true, cols: { oi: clean(p.cols?.oi), greeks: clean(p.cols?.greeks) } };
+    return { tab: p.tab === "greeks" ? "greeks" : p.tab === "buildup" ? "buildup" : "oi", mode: p.mode === "pct" ? "pct" : "abs", cols: { oi: clean(p.cols?.oi), greeks: clean(p.cols?.greeks) } };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -57,6 +55,9 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
     }
   };
   const [picking, setPicking] = useState(false);
+  // Summary and Levels are closed on every visit: opening one lasts until the screen is left, and is not kept on this device
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [levelsOpen, setLevelsOpen] = useState(false);
   const table = useRef<ChainTableHandle | null>(null);
 
   const greeks = chain ? hasGreeks(chain) : false;
@@ -92,11 +93,16 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
             ? { text: "Live", why: "Live option prices from the exchange feed.", tone: "live" }
             : null;
 
-  const oneLine = stats && chain ? `PCR ${stats.pcr != null ? stats.pcr.toFixed(2) : "--"} · Pain ${stats.maxPain ?? "--"} · IV ${stats.atmIv != null ? stats.atmIv.toFixed(2) : "--"} · VIX ${chain.vix != null ? chain.vix.toFixed(2) : "--"}` : "";
-  const levelsLine = stats ? `Support ${stats.topPuts[1]?.strike ?? "--"} · Resistance ${stats.topCalls[1]?.strike ?? "--"}` : "";
   const split = chain ? oiShare(chain.rows) : null;
   const splitText = split ? `Open interest: calls ${Math.round(split.call * 100)}%, puts ${Math.round(split.put * 100)}%` : "";
-  const fold = "relative flex h-10 items-center gap-3 text-left";
+  // the closed Summary line: who holds the open interest, and the VIX (PCR, Max Pain and ATM IV are in the bar at the bottom)
+  const oneLine = stats && chain ? `${split ? `OI calls ${Math.round(split.call * 100)}% · puts ${Math.round(split.put * 100)}% · ` : ""}VIX ${chain.vix != null ? chain.vix.toFixed(2) : "--"}` : "";
+  const levelsLine = stats ? `Support ${stats.topPuts[1]?.strike ?? "--"} · Resistance ${stats.topCalls[1]?.strike ?? "--"}` : "";
+  // the IV percentile, from the stored history: only when it is really there (20 days or more), never for a simulated chain
+  const ivPct = useIvPercentile(chain?.underlying ?? null, !!chain && chain.source !== "simulated");
+  // a change in the chart's amounts or per cent matters only while a column of changes is showing
+  const changeShown = tab === "oi" && (cols.includes("oiChg") || cols.includes("ltpChg"));
+  const fold = "relative flex h-9 items-center gap-3 text-left";
   const chev = (open: boolean) => (open ? <ChevronUp size={16} aria-hidden className="shrink-0 text-chain-quiet" /> : <ChevronDown size={16} aria-hidden className="shrink-0 text-chain-quiet" />);
   // the small tag for where the numbers come from: in the line above the table, between "Calls" and "Puts" (sideways, with no such line, it is at the end of Levels)
   const tagEl = tag && (
@@ -111,7 +117,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
       {/* the header row, and the controls (sideways: on the header's own line) */}
       <div className={landscape ? "flex shrink-0 items-center border-b border-slate-200" : "contents"}>
       <div className={landscape ? "min-w-0 flex-1" : "contents"}>{top}</div>
-      <div data-testid="chain-controls" className={"relative z-40 flex shrink-0 items-center justify-between gap-2 px-3 " + (landscape ? "" : "mt-3")}>
+      <div data-testid="chain-controls" className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-3">
         <div role="radiogroup" aria-label="Chain view" className="flex gap-5 max-[340px]:gap-3">
           {(
             [
@@ -132,9 +138,9 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
               <button type="button" data-compact aria-expanded={picking} aria-haspopup="true" data-testid="chain-columns" onClick={() => setPicking((v) => !v)} className={tool}>
                 Columns
               </button>
-              <button type="button" data-compact data-testid="chain-change" aria-label={prefs.mode === "abs" ? "Changes are shown as amounts: show percentages" : "Changes are shown as percentages: show amounts"} onClick={() => save({ ...prefs, mode: prefs.mode === "abs" ? "pct" : "abs" })} className={tool}>
+              {changeShown && <button type="button" data-compact data-testid="chain-change" aria-label={prefs.mode === "abs" ? "Changes are shown as amounts: show percentages" : "Changes are shown as percentages: show amounts"} onClick={() => save({ ...prefs, mode: prefs.mode === "abs" ? "pct" : "abs" })} className={tool}>
                 Chg <span className="ml-1 font-bold text-blue-700">{prefs.mode === "abs" ? "₹" : "%"}</span>
-              </button>
+              </button>}
             </>
           )}
           <button type="button" data-compact data-testid="chain-spot-jump" aria-label="Jump to the live spot" onClick={() => table.current?.jumpToSpot()} className={tool + "text-blue-700"}>
@@ -158,7 +164,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
 
       {tab === "buildup" && chain && (
         <div data-testid="chain-buildup-help" className="shrink-0 px-3 pt-2.5">
-          <div data-testid="chain-legend" className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] leading-[16px] text-chain-quiet">
+          <div data-testid="chain-legend" className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] leading-[16px] text-chain-quiet">
             {TOP_ORDER.map((k) => (
               <span key={k} data-testid={`legend-${BUILDUP_META[k].code}`} title={BUILDUP_META[k].meaning} className="flex items-center gap-1.5 whitespace-nowrap">
                 <span className={"text-[12px] " + buildupMarkClass(k)}>{BUILDUP_META[k].code}</span>
@@ -177,13 +183,13 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
 
       {/* Summary and Levels: one line each, opened by a tap */}
       {chain && stats && (
-        <div data-testid="chain-folds" className={"flex shrink-0 flex-wrap px-3 " + (landscape ? "" : "mt-1")}>
-          <button type="button" data-compact aria-expanded={prefs.summaryOpen} data-testid="chain-summary-toggle" onClick={() => save({ ...prefs, summaryOpen: !prefs.summaryOpen })} className={fold + (landscape ? " order-1 w-1/2 pr-3" : " order-1 w-full")}>
+        <div data-testid="chain-folds" className="flex shrink-0 flex-wrap px-3">
+          <button type="button" data-compact aria-expanded={summaryOpen} data-testid="chain-summary-toggle" onClick={() => setSummaryOpen((v) => !v)} className={fold + (landscape ? " order-1 w-1/2 pr-3" : " order-1 w-full")}>
             <span className="shrink-0 text-[13px] font-bold text-slate-900">Summary</span>
-            <span data-testid="chain-summary-line" title="PCR, Max Pain, ATM IV and India VIX" className="min-w-0 flex-1 text-[11px] leading-tight text-chain-quiet">
+            <span data-testid="chain-summary-line" title="Who holds the open interest, and India VIX. PCR, Max Pain and ATM IV are in the bar at the bottom." className="min-w-0 flex-1 text-[11px] leading-tight text-chain-quiet">
               {oneLine}
             </span>
-            {chev(prefs.summaryOpen)}
+            {chev(summaryOpen)}
             {/* the thin bar: calls' share of the open interest against puts' (the same totals as the PCR) */}
             {split && (
               <span role="img" aria-label={splitText} title={splitText} data-testid="chain-oi-split" className="absolute inset-x-0 bottom-0 flex h-[3px] overflow-hidden rounded-full bg-slate-200">
@@ -191,23 +197,23 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
               </span>
             )}
           </button>
-          {prefs.summaryOpen && (
+          {summaryOpen && (
             <div className={"max-h-[48dvh] w-full overflow-y-auto " + (landscape ? "order-3" : "order-2")}>
               <Summary chain={chain} stats={stats} open={open} splitText={splitText} />
               <TopStrikes tops={tops} note={buildupAny ? buildupNote(chain.source, open) : "No strike has both a change in open interest and a change in premium to tag yet."} onGo={(strike) => table.current?.goToStrike(strike)} />
             </div>
           )}
           <div className={"flex items-center " + (landscape ? "order-2 w-1/2 border-l border-slate-200 pl-3" : "order-3 w-full")}>
-            <button type="button" data-compact aria-expanded={prefs.levelsOpen} data-testid="chain-levels-toggle" onClick={() => save({ ...prefs, levelsOpen: !prefs.levelsOpen })} className={fold + " min-w-0 flex-1"}>
+            <button type="button" data-compact aria-expanded={levelsOpen} data-testid="chain-levels-toggle" onClick={() => setLevelsOpen((v) => !v)} className={fold + " min-w-0 flex-1"}>
               <span className="shrink-0 text-[13px] font-bold text-slate-900">Levels</span>
               <span data-testid="chain-levels-line" className="min-w-0 flex-1 text-[11px] leading-tight text-chain-quiet">
                 {levelsLine}
               </span>
-              {chev(prefs.levelsOpen)}
+              {chev(levelsOpen)}
             </button>
             {landscape && tagEl && <span className="ml-3 shrink-0">{tagEl}</span>}
           </div>
-          {prefs.levelsOpen && (
+          {levelsOpen && (
             <div data-testid="chain-levels" className="order-4 grid w-full grid-cols-2 gap-6 pb-2 pt-1">
               <Level title="Resistance" sub="2nd highest call OI" level={stats.topCalls[1]} top={stats.topCalls[0]} />
               <Level title="Support" sub="2nd highest put OI" level={stats.topPuts[1]} top={stats.topPuts[0]} />
@@ -217,6 +223,9 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
       )}
 
       {chain ? <PhoneChainTable chain={chain} atm={stats?.atmStrike} spot={price > 0 ? price : chain.spot} change={change} pct={pct} cols={cols} mode={prefs.mode} tab={tab} handle={table} onPick={onPick} sides={!landscape} badge={tagEl} /> : <div data-testid="chain-loading" className="min-h-0 flex-1 animate-pulse bg-slate-50" aria-busy="true" />}
+
+      {/* PCR, Max Pain and ATM IV (and the IV percentile, once there are 20 days of history to rank it against): always in view, at the bottom of the chain */}
+      {chain && stats && <StatBar chain={chain} stats={stats} open={open} ivPct={ivPct} landscape={landscape} />}
     </div>
   );
 }
@@ -231,25 +240,44 @@ function Level({ title, sub, level, top }: { title: string; sub: string; level?:
   );
 }
 
-/** PCR, Max Pain, ATM IV and India VIX, worked out from this chain or sent with it. IV percentile is not here: the app keeps no history of IV to rank it against. */
-function Summary({ chain, stats, open, splitText }: { chain: OptionChain; stats: NonNullable<ReturnType<typeof chainStats>>; open: boolean | null; splitText: string }) {
-  const items: { id: string; label: string; value: string; note?: string | null }[] = [
-    { id: "pcr", label: "PCR", value: stats.pcr != null ? stats.pcr.toFixed(2) : "--", note: unavailableNote(open, stats.pcr) },
-    { id: "maxpain", label: "Max Pain", value: stats.maxPain != null ? String(stats.maxPain) : "--", note: unavailableNote(open, stats.maxPain) },
-    { id: "atmiv", label: "ATM IV", value: stats.atmIv != null ? stats.atmIv.toFixed(2) : "--", note: unavailableNote(open, stats.atmIv) },
-    { id: "vix", label: "India VIX", value: chain.vix != null ? chain.vix.toFixed(2) : "--", note: chain.source === "simulated" ? "simulated" : unavailableNote(open, chain.vix) },
+/**
+ * PCR, Max Pain and ATM IV, worked out from this chain, in a slim bar at the bottom of the chain, always in view. The IV percentile joins them only when
+ * the stored history can rank it (`ivPct` is null before 20 days, with no database, and for a simulated chain), so a missing figure is never shown as one.
+ * A figure the feed does not give is "--", with the reason as its title.
+ */
+function StatBar({ chain, stats, open, ivPct, landscape }: { chain: OptionChain; stats: NonNullable<ReturnType<typeof chainStats>>; open: boolean | null; ivPct: IvPercentile | null; landscape: boolean }) {
+  const items: { id: string; label: string; value: string; title?: string | null }[] = [
+    { id: "pcr", label: "PCR", value: stats.pcr != null ? stats.pcr.toFixed(2) : "--", title: unavailableNote(open, stats.pcr) ?? "Put-call ratio: the puts' open interest over the calls'" },
+    { id: "maxpain", label: "Max Pain", value: stats.maxPain != null ? String(stats.maxPain) : "--", title: unavailableNote(open, stats.maxPain) ?? "The strike at which option buyers lose the most" },
+    { id: "atmiv", label: "ATM IV", value: stats.atmIv != null ? stats.atmIv.toFixed(2) : "--", title: unavailableNote(open, stats.atmIv) ?? "Implied volatility at the at-the-money strike" },
+    ...(ivPct ? [{ id: "ivpct", label: "IV %ile", value: String(Math.round(ivPct.percentile)), title: `IV percentile: the nearest expiry's at-the-money IV of ${ivPct.date} was higher than ${Math.round(ivPct.percentile)}% of the ${ivPct.days} days stored` }] : []),
   ];
+  void chain;
+  return (
+    <div data-testid="chain-statbar" role="group" aria-label="PCR, Max Pain and ATM IV" className={"flex shrink-0 items-center justify-between gap-x-3 border-t border-slate-200 bg-white px-3 pb-[env(safe-area-inset-bottom)] max-[340px]:flex-wrap max-[340px]:gap-y-0 " + (landscape ? "min-h-6" : "min-h-8")}>
+      {items.map((i) => (
+        <span key={i.id} title={i.title ?? undefined} className="flex items-baseline gap-1 whitespace-nowrap">
+          <span className="text-[11px] text-chain-quiet">{i.label}</span>
+          <span data-testid={`chain-stat-${i.id}`} className="text-[13px] font-semibold tabular-nums text-slate-900">
+            {i.value}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** India VIX and the open-interest split: the Summary's opened view (PCR, Max Pain and ATM IV are in the bar at the bottom). */
+function Summary({ chain, stats, open, splitText }: { chain: OptionChain; stats: NonNullable<ReturnType<typeof chainStats>>; open: boolean | null; splitText: string }) {
+  void stats;
+  const vix = { value: chain.vix != null ? chain.vix.toFixed(2) : "--", note: chain.source === "simulated" ? "simulated" : unavailableNote(open, chain.vix) };
   return (
     <div data-testid="chain-summary" className="pb-2 pt-1">
-      <div data-testid="chain-summary-stats" className="grid grid-cols-4 gap-2">
-        {items.map((i) => (
-          <div key={i.id} title={i.note ?? undefined}>
-            <div className="text-[11px] text-chain-quiet">{i.label}</div>
-            <div data-testid={`chain-stat-${i.id}`} className="text-[14px] font-medium text-slate-900">
-              {i.value}
-            </div>
-          </div>
-        ))}
+      <div title={vix.note ?? undefined} className="flex items-baseline gap-2">
+        <span className="text-[11px] text-chain-quiet">India VIX</span>
+        <span data-testid="chain-stat-vix" className="text-[14px] font-medium text-slate-900">
+          {vix.value}
+        </span>
       </div>
       {splitText && (
         <p data-testid="chain-split-text" className="mt-1.5 text-[11px] text-chain-quiet">

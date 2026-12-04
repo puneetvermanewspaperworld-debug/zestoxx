@@ -43,6 +43,13 @@ const view = async (page: Page, id: "oi" | "greeks" | "buildup") => {
   await page.getByTestId(`chain-view-${id}`).click();
   await page.waitForTimeout(350);
 };
+/** the OI view shows OI and LTP until the changes are added with Columns: this adds the OI change and the LTP change */
+const withChanges = async (page: Page) => {
+  await page.getByTestId("chain-columns").click();
+  for (const c of ["oiChg", "ltpChg"]) if ((await page.getByTestId(`chain-col-${c}`).getAttribute("aria-pressed")) !== "true") await page.getByTestId(`chain-col-${c}`).click();
+  await page.getByTestId("chain-columns").click();
+  await page.waitForTimeout(350);
+};
 const pageSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 for (const [w, h] of [[360, 800], [390, 844]] as const) {
@@ -100,6 +107,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         expect(dashes, `${id}: no cell reads --`).toEqual([]);
       }
       await view(page, "oi");
+      await withChanges(page);
       // the strike with no figures at all: its call cells are empty, its put cells are not
       for (const c of ["oi", "oiChg"]) await expect(page.locator(`[data-col="${c}"][data-k="1300"][data-t="CE"]`)).toHaveText("");
       await expect(page.locator('[data-col="oi"][data-k="1300"][data-t="PE"]')).not.toHaveText("");
@@ -110,6 +118,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       await open(page, w, h);
       for (const id of ["oi", "buildup"] as const) {
         await view(page, id);
+        if (id === "oi") await withChanges(page);
         await page.getByTestId("chain-scroll").evaluate((e) => (e.scrollLeft = 0));
         const cols = id === "oi" ? ["oi", "oiChg", "ltp"] : ["buPx", "buOi", "buTag", "ltp"];
         for (const c of cols) {
@@ -169,6 +178,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
 
     test("44px tap areas on the controls, the Summary and Levels lines, the info icon and the top strikes", async ({ page }) => {
       await open(page, w, h);
+      await withChanges(page); // the ₹/% switch is there once a column of changes is
       const hit = (id: string) => page.getByTestId(id).evaluate((b) => { const cs = getComputedStyle(b, "::after"); return [parseFloat(cs.width), parseFloat(cs.height)]; });
       for (const id of ["chain-view-oi", "chain-view-buildup", "chain-columns", "chain-change", "chain-spot-jump", "chain-summary-toggle", "chain-levels-toggle"]) {
         const [bw, bh] = await hit(id);

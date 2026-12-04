@@ -30,7 +30,7 @@ test.describe("on a phone", () => {
     await expect(tab.getByTestId("chain-view")).toBeVisible();
     await expect(tab.locator("table")).toHaveCount(0);
     await expect(tab.getByTestId("chain-scroll")).toBeVisible();
-    for (const id of ["chain-view-oi", "chain-columns", "chain-change", "chain-spot-jump", "chain-summary-toggle", "chain-levels-toggle"]) await expect(tab.getByTestId(id)).toBeVisible();
+    for (const id of ["chain-view-oi", "chain-columns", "chain-spot-jump", "chain-summary-toggle", "chain-levels-toggle", "chain-statbar"]) await expect(tab.getByTestId(id)).toBeVisible();
     await expect(tab.getByText(/2nd highest/i)).toHaveCount(0); // the six stat cards are gone
     // the pinned centre: Call LTP, Strike and Put LTP in the middle of the screen
     const s = (await page.getByTestId("chain-strike-25250").boundingBox())!;

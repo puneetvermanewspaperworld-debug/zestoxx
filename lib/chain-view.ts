@@ -18,8 +18,8 @@ export const TAB_COLS: Record<ChainTab, ColId[]> = {
   buildup: ["buPx", "buOi", "buTag"],
 };
 
-/** The fewest useful columns per side: what is shown until a choice is made. */
-export const DEFAULT_COLS: Record<ChainTab, ColId[]> = { oi: ["oi", "oiChg"], greeks: ["iv", "delta"], buildup: ["buPx", "buOi", "buTag"] };
+/** The fewest useful columns per side: what is shown until a choice is made (the OI tab: the OI, and the LTP that is always there; the changes are added with Columns). */
+export const DEFAULT_COLS: Record<ChainTab, ColId[]> = { oi: ["oi"], greeks: ["iv", "delta"], buildup: ["buPx", "buOi", "buTag"] };
 
 export const COL_META: Record<ColId, { label: string; hint: string }> = {
   oiChg: { label: "OI chg", hint: "Change in open interest since the previous session" },

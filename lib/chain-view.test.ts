@@ -22,10 +22,10 @@ test("a column is offered only when the chain really has it", () => {
 
 test("what is shown is the choice that the chain has, in the order offered, and the default is the fewest useful", () => {
   const have = new Set(["oiChg", "oi", "iv"] as const);
-  assert.deepEqual(shownCols("oi", undefined, have as never), ["oiChg", "oi"]); // the default is the OI and its change, the change beside the LTP
+  assert.deepEqual(shownCols("oi", undefined, have as never), ["oi"]); // the default is the OI (and the LTP, which is always there); the changes are chosen with Columns
   assert.deepEqual(shownCols("oi", ["volume", "oi", "oiChg"], have as never), ["oiChg", "oi"]); // volume is not in this chain
   assert.deepEqual(shownCols("greeks", undefined, have as never), ["iv"]); // delta is not in this chain
-  assert.deepEqual(DEFAULT_COLS.oi, ["oi", "oiChg"]); // the OI and its change, as in the design
+  assert.deepEqual(DEFAULT_COLS.oi, ["oi"]); // the OI, and the LTP that is always there: the changes are added with Columns
   // the Buildup view is always its three columns: the price change beside the LTP, the OI change, the tag at the outer edge
   assert.deepEqual(shownCols("buildup", undefined, new Set()), ["buPx", "buOi", "buTag"]);
   assert.deepEqual(shownCols("buildup", ["buTag"], new Set()), ["buPx", "buOi", "buTag"]);

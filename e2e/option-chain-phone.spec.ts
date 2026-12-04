@@ -73,7 +73,10 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       expect(head.height).toBeLessThanOrEqual(57);
       const t = await rect(page, "chain-scroll");
       expect(t.y, "the table starts high up").toBeLessThan(h * 0.31);
-      expect(t.y + t.height, "and runs to the bottom of the screen").toBeGreaterThanOrEqual(h - 1);
+      // it runs down to the slim bar of PCR, Max Pain and ATM IV, which is the bottom edge of the screen
+      const bar = await rect(page, "chain-statbar");
+      expect(bar.y + bar.height, "the bar is the bottom of the screen").toBeGreaterThanOrEqual(h - 1);
+      expect(t.y + t.height, "and the table runs down to it").toBeGreaterThanOrEqual(bar.y - 1);
       expect(t.height).toBeGreaterThan(h * 0.7);
       await expect(page.getByTestId("chain-bar")).toHaveCount(0);
       await expect(page.getByTestId("chain-back")).toBeVisible();
@@ -382,9 +385,16 @@ test.describe("the contents", () => {
     await expect(page.getByTestId("chain-col-oi")).toBeVisible();
     await expect(page.getByTestId("chain-col-volume")).toHaveCount(0);
     await expect(page.getByTestId("chain-col-ltpChg")).toBeVisible();
-    // OI and OI chg are shown to begin with; OI chg is taken off
+    // OI is shown to begin with, and OI chg is not: it is added, kept after a reload, and taken off again
     await expect(page.locator('[data-head="1"]', { hasText: /^OI$/ })).toHaveCount(2);
+    await expect(page.locator('[data-head="1"]', { hasText: /^OI chg$/ })).toHaveCount(0);
+    await page.getByTestId("chain-col-oiChg").click();
+    await page.getByTestId("chain-columns").click();
     await expect(page.locator('[data-head="1"]', { hasText: /^OI chg$/ })).toHaveCount(2);
+    await page.reload();
+    await page.getByTestId("chain-spot-row").waitFor();
+    await expect(page.locator('[data-head="1"]', { hasText: /^OI chg$/ })).toHaveCount(2); // still on after a reload
+    await page.getByTestId("chain-columns").click();
     await page.getByTestId("chain-col-oiChg").click();
     await page.getByTestId("chain-columns").click();
     await expect(page.locator('[data-head="1"]', { hasText: /^OI chg$/ })).toHaveCount(0);
@@ -403,6 +413,11 @@ test.describe("the contents", () => {
     await open(page, 390, 844);
     const c = base();
     const r = c.rows.find((x) => x.strike === 25300)!;
+    // the OI change is added with Columns (the OI view shows OI and LTP to begin with), and then the ₹/% switch is there
+    await expect(page.getByTestId("chain-change")).toHaveCount(0);
+    await page.getByTestId("chain-columns").click();
+    await page.getByTestId("chain-col-oiChg").click();
+    await page.getByTestId("chain-columns").click();
     const oiChg = page.locator('[data-col="oiChg"][data-k="25300"][data-t="CE"]');
     const abs = (await oiChg.innerText()).trim();
     expect(abs).toMatch(/[kLC]r?$|^[+−]?\d/);
@@ -428,7 +443,7 @@ test.describe("the contents", () => {
     await expect(page.getByTestId("chain-view-greeks")).toHaveCount(0);
   });
 
-  test("Summary is one line until tapped, then PCR, Max Pain, ATM IV and India VIX worked out from the chain; there is no IV percentile", async ({ page }) => {
+  test("Summary is one line until tapped (the OI split and the VIX), PCR, Max Pain and ATM IV are worked out from the chain in the bar at the bottom; there is no IV percentile before 20 days", async ({ page }) => {
     await open(page, 390, 844);
     const c = base();
     const s = chainStats(c.rows, c.spot)!;
@@ -436,24 +451,23 @@ test.describe("the contents", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false"); // closed to begin with
     await expect(page.getByTestId("chain-summary-stats")).toHaveCount(0);
     const line = page.getByTestId("chain-summary-line");
-    await expect(line).toContainText(`PCR ${s.pcr!.toFixed(2)}`);
-    await expect(line).toContainText(String(s.maxPain));
-    await expect(line).toContainText(s.atmIv!.toFixed(2));
-    await expect(line).toContainText(c.vix!.toFixed(2));
+    await expect(line).toContainText(/OI calls \d+% · puts \d+%/);
+    await expect(line).toContainText(`VIX ${c.vix!.toFixed(2)}`);
+    await expect(page.getByTestId("chain-stat-pcr")).toHaveText(s.pcr!.toFixed(2));
+    await expect(page.getByTestId("chain-stat-maxpain")).toHaveText(String(s.maxPain));
+    await expect(page.getByTestId("chain-stat-atmiv")).toHaveText(s.atmIv!.toFixed(2));
+    await expect(page.getByTestId("chain-stat-ivpct")).toHaveCount(0);
     expect((await rect(page, "chain-summary-toggle")).height, "one line").toBeLessThanOrEqual(44);
     expect(await line.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "the whole line fits, not cut").toBe(true);
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("chain-stat-pcr")).toHaveText(s.pcr!.toFixed(2));
-    await expect(page.getByTestId("chain-stat-maxpain")).toHaveText(String(s.maxPain));
-    await expect(page.getByTestId("chain-stat-atmiv")).toHaveText(s.atmIv!.toFixed(2));
     await expect(page.getByTestId("chain-stat-vix")).toHaveText(String(c.vix!.toFixed(2)));
     await expect(page.getByTestId("chain-summary")).not.toContainText(/percentile/i);
-    await expect(page.getByTestId("chain-summary").locator("[data-testid^=chain-stat-]")).toHaveCount(4);
+    await expect(page.getByTestId("chain-summary").locator("[data-testid^=chain-stat-]")).toHaveCount(1); // the VIX: the other three are in the bar
     expect((await rect(page, "chain-summary")).y, "above the table").toBeLessThan((await rect(page, "chain-scroll")).y);
   });
 
-  test("Summary and Levels are closed by default, open on a tap, and stay as they were left", async ({ page }) => {
+  test("Summary and Levels are closed by default, open on a tap, and are closed again on the next visit", async ({ page }) => {
     await open(page, 390, 844);
     for (const id of ["chain-summary-toggle", "chain-levels-toggle"]) await expect(page.getByTestId(id)).toHaveAttribute("aria-expanded", "false");
     const closedTop = (await rect(page, "chain-scroll")).y;
@@ -461,12 +475,8 @@ test.describe("the contents", () => {
     expect((await rect(page, "chain-scroll")).y, "opening it takes room from the table").toBeGreaterThan(closedTop + 20);
     await page.reload();
     await page.getByTestId("chain-spot-row").waitFor();
-    await expect(page.getByTestId("chain-summary-toggle")).toHaveAttribute("aria-expanded", "true"); // remembered
+    await expect(page.getByTestId("chain-summary-toggle")).toHaveAttribute("aria-expanded", "false"); // not remembered across visits
     await expect(page.getByTestId("chain-levels-toggle")).toHaveAttribute("aria-expanded", "false");
-    await page.getByTestId("chain-summary-toggle").click();
-    await page.reload();
-    await page.getByTestId("chain-spot-row").waitFor();
-    await expect(page.getByTestId("chain-summary-toggle")).toHaveAttribute("aria-expanded", "false");
   });
 
   test("the OI and Greeks views are a segmented control in the chain's header", async ({ page }) => {
@@ -521,7 +531,9 @@ test.describe("sideways", () => {
     expect(await sideways(page)).toEqual({ page: 0, content: 0 });
     const t = await rect(page, "chain-scroll");
     expect(t.y).toBeGreaterThanOrEqual(0);
-    expect(t.y + t.height).toBeGreaterThanOrEqual(389);
+    const bar = await rect(page, "chain-statbar");
+    expect(bar.y + bar.height, "the slim bar is the bottom edge").toBeGreaterThanOrEqual(389);
+    expect(t.y + t.height, "the table runs down to it").toBeGreaterThanOrEqual(bar.y - 1);
     expect(t.width).toBeGreaterThan(800);
     // strikes on screen, whole or part of one (the spot is in the middle, so the first and last are cut by the header and the edge)
     const rowsInView = await page.evaluate(() => { const sc = document.querySelector('[data-testid="chain-scroll"]')!.getBoundingClientRect(); return [...document.querySelectorAll('[data-testid^="chain-strike-"]')].filter((e) => { const b = e.getBoundingClientRect(); return b.bottom > sc.top + 32 + 4 && b.top < sc.bottom - 4; }).length; });
