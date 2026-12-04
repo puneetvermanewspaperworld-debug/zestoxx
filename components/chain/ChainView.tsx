@@ -162,14 +162,6 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
       </div>
       {!landscape && <div aria-hidden className="mx-3 border-b border-slate-200" />}
 
-      {tab === "greeks" && chain && cols.includes("iv") && (
-        <div data-testid="chain-greeks-help" className="shrink-0 px-3 pt-1">
-          <p data-testid="chain-iv-note" className="text-[11px] leading-[16px] text-chain-quiet">
-            IV from the out-of-the-money side
-          </p>
-        </div>
-      )}
-
       {tab === "buildup" && chain && (
         <div data-testid="chain-buildup-help" className="shrink-0 px-3 pt-2.5">
           <div data-testid="chain-legend" className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] leading-[16px] text-chain-quiet">
@@ -290,6 +282,11 @@ function Summary({ chain, stats, open, splitText }: { chain: OptionChain; stats:
       {splitText && (
         <p data-testid="chain-split-text" className="mt-1.5 text-[11px] text-chain-quiet">
           {splitText} (the bar under the Summary line)
+        </p>
+      )}
+      {chain.rows.some((r) => r.call.iv > 0 || r.put.iv > 0) && (
+        <p data-testid="chain-iv-note" className="mt-1.5 text-[11px] text-chain-quiet">
+          IV from the out-of-the-money side
         </p>
       )}
     </div>

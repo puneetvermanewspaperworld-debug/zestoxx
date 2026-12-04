@@ -63,13 +63,19 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       expect(strikeIv(ATM, ATM.strike)).toBe(chainStats(c0.rows, c0.spot)!.atmIv);
     });
 
-    test("the Greeks view says where the IV is from, in one line; the other Greeks are the feed's own, leg by leg", async ({ page }) => {
+    test("the IV column header says where the IV is from, and so does the opened Summary: the first screen keeps its rows", async ({ page }) => {
       await open(page, w, h);
-      const note = page.getByTestId("chain-iv-note");
-      await expect(note).toHaveText("IV from the out-of-the-money side");
-      const box = (await note.boundingBox())!;
-      expect(box.height, "one line").toBeLessThanOrEqual(18);
+      // the header of both IV columns is titled with the note
+      const heads = page.locator('[data-head="1"]', { hasText: /^IV$/ });
+      await expect(heads).toHaveCount(2);
+      for (let i = 0; i < 2; i++) await expect(heads.nth(i)).toHaveAttribute("title", "IV from the out-of-the-money side");
+      // nothing is added to the first screen: the note is in the opened Summary
+      await expect(page.getByTestId("chain-iv-note")).toHaveCount(0);
+      await page.getByTestId("chain-summary-toggle").click();
+      await expect(page.getByTestId("chain-iv-note")).toHaveText("IV from the out-of-the-money side");
+      expect((await page.getByTestId("chain-iv-note").boundingBox())!.height, "one line").toBeLessThanOrEqual(18);
       // delta is each leg's own: the call's and the put's differ at a strike
+      await page.getByTestId("chain-summary-toggle").click();
       await page.getByTestId("chain-columns").click();
       await expect(page.getByTestId("chain-col-delta")).toHaveAttribute("aria-pressed", "true");
       const d = (t: "CE" | "PE") => page.locator(`[data-col="delta"][data-k="${BELOW.strike}"][data-t="${t}"]`).textContent();
@@ -77,13 +83,16 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       expect(await d("PE")).toBe(BELOW.put.delta == null ? "" : BELOW.put.delta.toFixed(2));
     });
 
-    test("the note is not on the other views", async ({ page }) => {
+    test("the Greeks view keeps as many strike rows as before the note: 14 at 390, 12 at 360", async ({ page }) => {
       await open(page, w, h);
-      for (const id of ["oi", "buildup"]) {
-        await page.getByTestId(`chain-view-${id}`).click();
-        await page.waitForTimeout(250);
-        await expect(page.getByTestId("chain-iv-note")).toHaveCount(0);
-      }
+      const n = await page.evaluate(() => {
+        const sc = document.querySelector('[data-testid="chain-scroll"]') as HTMLElement;
+        const top = sc.getBoundingClientRect();
+        const head = sc.querySelector('[data-head="1"]') as HTMLElement;
+        const floor = head.getBoundingClientRect().bottom;
+        return Array.from(sc.querySelectorAll('[data-testid^="chain-strike-"]')).filter((e) => { const r = e.getBoundingClientRect(); return r.top >= floor - 1 && r.bottom <= top.bottom + 1; }).length;
+      });
+      expect(n).toBeGreaterThanOrEqual(w === 390 ? 14 : 12);
     });
 
     test("the contract sheet shows the same one IV for the call and for the put of a strike", async ({ page }) => {

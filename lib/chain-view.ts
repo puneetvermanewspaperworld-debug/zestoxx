@@ -31,7 +31,7 @@ export const COL_META: Record<ColId, { label: string; hint: string }> = {
   buTag: { label: "Tag", hint: "Long buildup, short buildup, short covering or long unwinding, from the change in open interest and in the premium" },
   buOi: { label: "OI chg", hint: "Change in open interest since the previous session" },
   buPx: { label: "Price %", hint: "Change in the premium since the previous close, in per cent" },
-  iv: { label: "IV", hint: "Implied volatility" },
+  iv: { label: "IV", hint: "IV from the out-of-the-money side" },
   delta: { label: "Delta", hint: "Change in premium for a ₹1 move in the underlying" },
   theta: { label: "Theta", hint: "Premium lost per day to time decay" },
   vega: { label: "Vega", hint: "Change in premium for a 1-point move in implied volatility" },
