@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { simulateChain, type OptionChain } from "../lib/options";
+import { simulateChain, atmRow, strikeIv, type OptionChain } from "../lib/options";
 import { account, openApp, phone } from "./action-helpers";
 
 /**
@@ -88,6 +88,10 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       await expect(page.getByTestId("contract-data-oi")).toHaveText(new RegExp(`^${(leg.oi / 1e5).toFixed(2)} L$|^${(leg.oi / 1e7).toFixed(2)} Cr$|^${(leg.oi / 1e3).toFixed(1)}k$`));
       await expect(page.getByTestId("contract-data-oichg")).toContainText("%");
       await expect(page.getByTestId("contract-data-volume")).toBeVisible();
+      // one IV per strike, from the out-of-the-money leg: 1380 is below the at-the-money strike, so the put's own
+      const atm = atmRow(c.rows, c.spot)!.strike;
+      expect(1380).toBeLessThan(atm);
+      expect(strikeIv(c.rows.find((r) => r.strike === 1380)!, atm)).toBe(leg.iv);
       await expect(page.getByTestId("contract-data-iv")).toHaveText(`${leg.iv.toFixed(2)}%`);
       await expect(page.getByTestId("contract-data-delta")).toHaveText(leg.delta!.toFixed(2));
       for (const g of ["theta", "vega", "gamma"]) await expect(page.getByTestId(`contract-data-${g}`)).toBeVisible();

@@ -244,11 +244,32 @@ export interface ChainStats {
   topPuts: OiLevel[];
 }
 
-export function chainStats(rows: ChainRow[], spot: number): ChainStats | null {
+/** The row whose strike is nearest the spot (the first, on a tie); null for a chain with no rows. */
+export function atmRow(rows: ChainRow[], spot: number): ChainRow | null {
   if (rows.length === 0) return null;
-
   let atm = rows[0];
   for (const r of rows) if (Math.abs(r.strike - spot) < Math.abs(atm.strike - spot)) atm = r;
+  return atm;
+}
+
+/**
+ * One implied volatility for a strike, taken from the feed's own per-leg values with no recalculation: the put's below the at-the-money strike, the
+ * call's above it, and at the at-the-money strike the mean of the two (as the ATM IV is). The out-of-the-money leg is the one that trades, so its IV
+ * is the one worth reading; the in-the-money leg is priced off the spot, which is below the market forward, and so reads a little off. When the leg
+ * to read has no IV from the feed the strike has none (null): the other leg's is never put in its place.
+ */
+export function strikeIv(row: ChainRow, atmStrike: number | undefined): number | null {
+  const pos = (v: number) => (v > 0 ? v : null);
+  if (atmStrike == null) return null;
+  if (row.strike < atmStrike) return pos(row.put.iv);
+  if (row.strike > atmStrike) return pos(row.call.iv);
+  const ivs = [row.call.iv, row.put.iv].filter((v) => v > 0);
+  return ivs.length ? ivs.reduce((s, v) => s + v, 0) / ivs.length : null;
+}
+
+export function chainStats(rows: ChainRow[], spot: number): ChainStats | null {
+  const atm = atmRow(rows, spot);
+  if (!atm) return null;
 
   const ivs = [atm.call.iv, atm.put.iv].filter((v) => v > 0);
   const atmIv = ivs.length ? ivs.reduce((s, v) => s + v, 0) / ivs.length : null;

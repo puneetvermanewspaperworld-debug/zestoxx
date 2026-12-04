@@ -111,8 +111,8 @@ export interface Cell {
   tone: "up" | "down" | "flat";
 }
 
-/** One cell's text and direction. "--" when the leg has no such value. */
-export function cellFor(col: ColId, leg: OptionLeg, mode: ChangeMode): Cell {
+/** One cell's text and direction. "--" when the leg has no such value. In the IV column, `strikeIv` is the strike's one IV (see `strikeIv` in lib/options). */
+export function cellFor(col: ColId, leg: OptionLeg, mode: ChangeMode, strikeIv?: number | null): Cell {
   const none: Cell = { text: "--", tone: "flat" };
   switch (col) {
     case "oiChg": {
@@ -138,8 +138,11 @@ export function cellFor(col: ColId, leg: OptionLeg, mode: ChangeMode): Cell {
       const v = leg[col];
       return v != null && v > 0 ? { text: v.toFixed(2), tone: "flat" } : none;
     }
-    case "iv":
-      return leg.iv > 0 ? { text: leg.iv.toFixed(1) + "%", tone: "flat" } : none;
+    case "iv": {
+      // one IV per strike (`strikeIv`, from the out-of-the-money leg) when the caller gives it; a leg's own when it does not
+      const v = strikeIv === undefined ? leg.iv : strikeIv;
+      return v != null && v > 0 ? { text: v.toFixed(1) + "%", tone: "flat" } : none;
+    }
     default: {
       const v = leg[col];
       return v == null ? none : { text: v.toFixed(GREEK_DIGITS[col]), tone: col === "delta" ? (v > 0 ? "up" : v < 0 ? "down" : "flat") : "flat" };

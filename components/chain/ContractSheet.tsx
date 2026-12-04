@@ -9,7 +9,7 @@ import { ActionButton, Message, Side, tone } from "@/components/phone/SymbolShee
 import { contractLabel } from "@/lib/movers";
 import { DEPTH_NOT_AVAILABLE, DEPTH_WHEN_OPEN } from "@/lib/depth-state";
 import { fmtOi, fmtOiChange, fmtSigned } from "@/lib/helpers";
-import { GREEKS, type OptionChain } from "@/lib/options";
+import { GREEKS, atmRow, strikeIv, type OptionChain } from "@/lib/options";
 import { useContractQuote } from "@/lib/useContractQuote";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 
@@ -49,7 +49,9 @@ export default function ContractSheet({ chain, strike, type, onClose }: { chain:
   if (leg.oi > 0) data.push({ id: "oi", label: "Open interest", value: fmtOi(leg.oi) });
   if (leg.prevOi > 0) data.push({ id: "oichg", label: "OI change", value: `${fmtOiChange(leg.oi - leg.prevOi)} (${fmtSigned(((leg.oi - leg.prevOi) / leg.prevOi) * 100, 1, "%")})` });
   if (volume > 0) data.push({ id: "volume", label: "Volume", value: fmtOi(volume) });
-  if (leg.iv > 0) data.push({ id: "iv", label: "IV", value: `${leg.iv.toFixed(2)}%` });
+  // one IV per strike, from the out-of-the-money leg: the same figure on the call's sheet and on the put's
+  const iv = row ? strikeIv(row, atmRow(chain.rows, chain.spot)?.strike) : null;
+  if (iv != null && iv > 0) data.push({ id: "iv", label: "IV (OTM side)", value: `${iv.toFixed(2)}%` });
   for (const g of GREEKS) if (leg[g.id] != null) data.push({ id: g.id, label: g.label, value: leg[g.id]!.toFixed(g.digits) });
   if (bid != null && bid > 0) data.push({ id: "bid", label: "Best bid", value: money(bid) });
   if (ask != null && ask > 0) data.push({ id: "ask", label: "Best ask", value: money(ask) });

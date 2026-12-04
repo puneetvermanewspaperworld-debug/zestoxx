@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { GREEKS, chainStats, type GreekName, type OptionChain, type OptionLeg } from "@/lib/options";
+import { GREEKS, chainStats, strikeIv, type GreekName, type OptionChain, type OptionLeg } from "@/lib/options";
 import { fmtOi, fmtOiChange } from "@/lib/helpers";
 
 const WINDOW = 10; // strikes shown either side of ATM
@@ -40,7 +40,8 @@ interface Col {
   head: string;
   hint?: string;
   tone: (leg: OptionLeg, side: "call" | "put") => string;
-  render: (leg: OptionLeg, ctx: { onPick?: () => void; label: string }) => React.ReactNode;
+  /** `iv` is the strike's one IV, from the out-of-the-money leg (see `strikeIv`) */
+  render: (leg: OptionLeg, ctx: { onPick?: () => void; label: string; iv: number | null }) => React.ReactNode;
 }
 
 const greekCol = (g: GreekName): Col => {
@@ -72,9 +73,9 @@ const COLS = {
   iv: {
     id: "iv",
     head: "IV",
-    hint: "Implied volatility",
+    hint: "Implied volatility, from the out-of-the-money side",
     tone: () => "text-slate-500",
-    render: (l) => (l.iv > 0 ? `${l.iv.toFixed(1)}%` : "--"),
+    render: (_l, ctx) => (ctx.iv != null && ctx.iv > 0 ? `${ctx.iv.toFixed(1)}%` : "--"),
   } satisfies Col,
   ltp: {
     id: "ltp",
@@ -146,6 +147,7 @@ export default function OptionsChain({
             </button>
           ))}
         </div>
+        {view === "oi" && <p className="text-[10.5px] text-slate-400">IV from the out-of-the-money side</p>}
         {view === "greeks" && (
           <p className="text-[10.5px] text-slate-400">
             {hasGreeks
@@ -186,6 +188,7 @@ export default function OptionsChain({
                       className={`${cell} text-right ${c.tone(r.call, "call")} ${ceItm ? "bg-slate-50" : ""}`}
                     >
                       {c.render(r.call, {
+                        iv: strikeIv(r, atm),
                         label: `Trade ${r.strike} CE`,
                         onPick: onPick && (() => onPick(r.strike, "CE")),
                       })}
@@ -198,6 +201,7 @@ export default function OptionsChain({
                       className={`${cell} text-left ${c.tone(r.put, "put")} ${peItm ? "bg-slate-50" : ""}`}
                     >
                       {c.render(r.put, {
+                        iv: strikeIv(r, atm),
                         label: `Trade ${r.strike} PE`,
                         onPick: onPick && (() => onPick(r.strike, "PE")),
                       })}

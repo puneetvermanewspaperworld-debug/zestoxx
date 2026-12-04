@@ -4,7 +4,7 @@ import React, { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useR
 import { COL_META, cellFor, fmtOiChangeShort, isItm, maxOiIn, signed, spotSlot, textWidth, windowRows, type ChainTab, type ChangeMode, type ColId } from "@/lib/chain-view";
 import { buildupMarkClass, legFigures } from "@/lib/chain-buildup";
 import { fmt, fmtSigned } from "@/lib/helpers";
-import { BUILDUP_META } from "@/lib/options";
+import { BUILDUP_META, strikeIv } from "@/lib/options";
 import type { OptionChain, OptionLeg } from "@/lib/options";
 
 /** The table's side padding: nothing, not even the right-most tag column or the "Calls" and "Puts" labels, touches the edge of the screen. */
@@ -25,7 +25,7 @@ const TONE = { up: "text-chain-up", down: "text-chain-down", flat: "text-chain-q
 type Tone = keyof typeof TONE;
 
 /** the text of one outer cell and its direction: blank ("") when the leg has no such figure (nothing is made up, and nothing reads "--") */
-function textOf(c: ColId, leg: OptionLeg, mode: ChangeMode): { text: string; tone: Tone } {
+function textOf(c: ColId, leg: OptionLeg, mode: ChangeMode, ivOfStrike: number | null): { text: string; tone: Tone } {
   if (c === "buTag" || c === "buOi" || c === "buPx") {
     const f = legFigures(leg);
     if (!f) return { text: "", tone: "flat" };
@@ -33,7 +33,7 @@ function textOf(c: ColId, leg: OptionLeg, mode: ChangeMode): { text: string; ton
     if (c === "buOi") return { text: fmtOiChangeShort(f.oiChange), tone: "flat" };
     return { text: signed(f.priceChangePct, 1), tone: dir(f.priceChangePct) };
   }
-  const v = cellFor(c, leg, mode);
+  const v = cellFor(c, leg, mode, ivOfStrike);
   return { text: v.text === "--" ? "" : v.text, tone: c === "ltpChg" ? v.tone : "flat" };
 }
 /** the font size of a column's figures: the Buildup view's changes are a size down so the tag, the OI change and the price change fit beside the pinned centre */
@@ -63,11 +63,11 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
     const w = {} as Record<ColId, number>;
     for (const c of cols) {
       let m = c === "buPx" ? textWidth("Price", 11) : textWidth(COL_META[c].label, 11);
-      for (const r of rows) for (const leg of [r.call, r.put]) m = Math.max(m, textWidth(textOf(c, leg, mode).text, sizeOf(c)));
+      for (const r of rows) for (const leg of [r.call, r.put]) m = Math.max(m, textWidth(textOf(c, leg, mode, strikeIv(r, atm)).text, sizeOf(c)));
       w[c] = m;
     }
     return w;
-  }, [cols, rows, mode]);
+  }, [cols, rows, mode, atm]);
   const ltpW = useMemo(() => Math.max(MIN_LTP, ...rows.flatMap((r) => [r.call.ltp, r.put.ltp]).map((x) => (x > 0 ? textWidth(x.toFixed(2), 14) + 6 : 0))), [rows]);
   const strikeW = useMemo(() => Math.max(MIN_STRIKE, ...rows.map((r) => textWidth(String(r.strike), 14) + 6)), [rows]);
   const centreW = ltpW * 2 + strikeW;
@@ -253,7 +253,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
             const outer = (side: "call" | "put", c: ColId) => {
               const leg = side === "call" ? r.call : r.put;
               const type = side === "call" ? "CE" : "PE";
-              const v = textOf(c, leg, mode);
+              const v = textOf(c, leg, mode, strikeIv(r, atm));
               const itm = side === "call" ? callItm : putItm;
               const common = { "data-k": r.strike, "data-t": type, "data-col": c, "data-flash": flash === r.strike ? "1" : undefined, "data-itm": itm ? "1" : undefined } as const;
               if (c === "buTag") {

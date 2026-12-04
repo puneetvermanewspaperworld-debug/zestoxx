@@ -20,7 +20,7 @@ import { quoteNote } from "@/lib/closed-notes";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 import { SELL_NOT_HELD } from "@/lib/sell-shortcut";
 import { fmtINR, fmtIsoDate, fmtOi, fmtOiChange } from "@/lib/helpers";
-import { GREEKS, chainStats, type OptionChain, type OptionLeg } from "@/lib/options";
+import { GREEKS, atmRow, chainStats, strikeIv, type OptionChain, type OptionLeg } from "@/lib/options";
 import { useContractCandles, useContractQuote } from "@/lib/useContractQuote";
 
 type Tab = "charts" | "chain" | "details";
@@ -186,6 +186,9 @@ function DetailsTab({
   quote: ContractQuote;
   lotSize: number;
 }) {
+  // one IV per strike, from the out-of-the-money leg (see `strikeIv`)
+  const chainRow = chain.rows.find((r) => r.strike === strike);
+  const iv = chainRow ? strikeIv(chainRow, atmRow(chain.rows, chain.spot)?.strike) : null;
   const rows: [string, string][] = [
     ["Underlying", chain.underlying === "NIFTY50" ? "NIFTY" : chain.underlying],
     ["Expiry", fmtIsoDate(chain.expiry)],
@@ -194,7 +197,7 @@ function DetailsTab({
     ["Lot size", String(lotSize)],
     ["Open interest", fmtOi(quote.oi || leg.oi)],
     ["OI change", fmtOiChange(leg.oi - leg.prevOi)],
-    ["Implied vol.", leg.iv > 0 ? `${leg.iv.toFixed(2)}%` : "--"],
+    ["Implied vol. (OTM side)", iv != null && iv > 0 ? `${iv.toFixed(2)}%` : "--"],
     ...GREEKS.filter((g) => leg[g.id] != null).map((g): [string, string] => [g.label, leg[g.id]!.toFixed(g.digits)]),
     ["Volume", fmtOi(quote.volume || leg.volume)],
     ["Avg. price", price(quote.avgPrice)],
