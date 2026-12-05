@@ -50,7 +50,7 @@ export default function PhoneRail({ api, zoomOn, onZoom, onPick, favs, onToggleF
           {isStarred && <Star size={9} aria-hidden fill="currentColor" className="pointer-events-none absolute right-1 top-1 text-amber-500" data-testid={`tool-starred-${id}`} />}
         </button>
         {pinning && (
-          <button type="button" aria-pressed={isStarred} aria-label={`${isStarred ? "Unstar" : "Star"} ${label(id)}`} data-testid={`tool-star-${id}`} onClick={() => onToggleFav(id)} className="absolute inset-0 flex items-start justify-end rounded-lg bg-slate-900/10 p-1 text-amber-500">
+          <button type="button" aria-pressed={isStarred} aria-label={`${isStarred ? "Unstar" : "Star"} ${label(id)}`} data-testid={`tool-star-${id}`} onClick={() => onToggleFav(id)} className="absolute inset-0 flex items-start justify-end rounded-lg bg-black/10 p-1 text-amber-500">
             <Star size={14} aria-hidden fill={isStarred ? "currentColor" : "none"} />
           </button>
         )}
@@ -59,7 +59,7 @@ export default function PhoneRail({ api, zoomOn, onZoom, onPick, favs, onToggleF
   };
 
   return (
-    <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" data-testid="tool-rail" data-open="1" className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto overscroll-contain border-r border-slate-100 bg-white py-1">
+    <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" data-testid="tool-rail" data-open="1" className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto overscroll-contain border-r border-slate-100 bg-surface py-1">
       <div className="shrink-0" data-testid="tool-row-select">
         <button type="button" title="Select" aria-label="Select" aria-pressed={api.tool === "select" && !zoomOn} data-testid="tool-select" onClick={() => {
             onPick();
@@ -100,7 +100,7 @@ export default function PhoneRail({ api, zoomOn, onZoom, onPick, favs, onToggleF
       >
         <Trash2 size={18} aria-hidden />
         {count > 0 && (
-          <span aria-hidden className="pointer-events-none absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-blue-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+          <span aria-hidden className="pointer-events-none absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-white">
             {count}
           </span>
         )}
@@ -129,7 +129,7 @@ export default function PhoneRail({ api, zoomOn, onZoom, onPick, favs, onToggleF
                 api.deleteAll();
                 setAskDeleteAll(false);
               }}
-              className="min-h-[44px] rounded-lg bg-rose-600 px-4 text-[13px] font-semibold text-white"
+              className="min-h-[44px] rounded-lg bg-down-600 px-4 text-[13px] font-semibold text-white"
             >
               Delete all {count}
             </button>

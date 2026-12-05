@@ -20,7 +20,7 @@ export default function PulseView() {
   ];
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-white p-4">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-4">
         <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
           <Zap size={16} className="text-blue-600" /> Zestoxx Pulse
         </h2>
@@ -32,7 +32,7 @@ export default function PulseView() {
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((r) => {
           const p = r.pulse;
-          const tone = p.state !== "ok" ? "#556274" : p.result.label === "Bullish" ? "#047857" : p.result.label === "Bearish" ? "#be123c" : "#556274";
+          const tone = p.state !== "ok" ? "var(--phone-quiet)" : p.result.label === "Bullish" ? "var(--phone-up)" : p.result.label === "Bearish" ? "var(--phone-down)" : "var(--phone-quiet)";
           return (
             <div
               key={r.id}
@@ -41,7 +41,7 @@ export default function PulseView() {
                 setSelected(r.id);
                 setActiveView("trade");
               }}
-              className="cursor-pointer rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-200"
+              className="cursor-pointer rounded-xl border border-slate-200 bg-surface p-4 hover:border-blue-200"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>

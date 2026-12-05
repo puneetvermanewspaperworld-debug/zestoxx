@@ -69,7 +69,7 @@ export default function AlertScreen({ symbol, editId, onClose, onLeave }: { symb
             {done.what !== "deleted" && <p className="text-[12px] text-slate-500">It fires once, as a message, while Zestoxx is open.</p>}
           </div>
         </FormCard>
-        <button type="button" data-testid="result-alert-list" onClick={() => onLeave("/app/orders?tab=alerts")} className="h-11 w-full rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-blue-700">
+        <button type="button" data-testid="result-alert-list" onClick={() => onLeave("/app/orders?tab=alerts")} className="h-11 w-full rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
           View alerts
         </button>
       </ActionScreen>
@@ -94,15 +94,15 @@ export default function AlertScreen({ symbol, editId, onClose, onLeave }: { symb
           <Notice tone="warn" testId="alert-edit-note">Saving deletes this alert and sets a new one, so the time it was created resets.</Notice>
           {confirmDelete ? (
             <div className="grid grid-cols-2 gap-3">
-              <button type="button" data-testid="alert-delete-confirm" onClick={() => (setAlerts((cur) => cur.filter((x) => x.id !== existing.id)), setDone({ what: "deleted", text: `Alert for ${sentence(existing.condition, existing.target)}` }))} className="h-11 rounded-lg bg-rose-600 text-[14px] font-medium text-white">
+              <button type="button" data-testid="alert-delete-confirm" onClick={() => (setAlerts((cur) => cur.filter((x) => x.id !== existing.id)), setDone({ what: "deleted", text: `Alert for ${sentence(existing.condition, existing.target)}` }))} className="h-11 rounded-lg bg-down-600 text-[14px] font-medium text-white">
                 Yes, delete it
               </button>
-              <button type="button" onClick={() => setConfirmDelete(false)} className="h-11 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-slate-700">
+              <button type="button" onClick={() => setConfirmDelete(false)} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-slate-700">
                 Keep it
               </button>
             </div>
           ) : (
-            <button type="button" data-testid="alert-delete" onClick={() => setConfirmDelete(true)} className="h-11 w-full rounded-lg border border-rose-300 bg-white text-[14px] font-medium text-rose-600">
+            <button type="button" data-testid="alert-delete" onClick={() => setConfirmDelete(true)} className="h-11 w-full rounded-lg border border-rose-300 bg-surface text-[14px] font-medium text-rose-600">
               Delete this alert
             </button>
           )}

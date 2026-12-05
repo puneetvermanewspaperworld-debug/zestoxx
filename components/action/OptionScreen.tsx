@@ -94,10 +94,10 @@ export default function OptionScreen({ underlying, expiry, strike, type, side: s
           </div>
         </FormCard>
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" data-testid="result-orders" onClick={() => onLeave("/app/orders?tab=executed")} className="h-11 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-blue-700">
+          <button type="button" data-testid="result-orders" onClick={() => onLeave("/app/orders?tab=executed")} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
             View in Orders
           </button>
-          <button type="button" data-testid="result-portfolio" onClick={() => onLeave("/app/portfolio?tab=positions")} className="h-11 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-blue-700">
+          <button type="button" data-testid="result-portfolio" onClick={() => onLeave("/app/portfolio?tab=positions")} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
             View in Portfolio
           </button>
         </div>

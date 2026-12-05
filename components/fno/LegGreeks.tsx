@@ -8,7 +8,7 @@ type Net = { delta: number; gamma: number; theta: number; vega: number };
 
 const th = "whitespace-nowrap px-1 py-1.5 text-right text-[12px] font-medium text-slate-500 md:px-2.5 md:text-[11px]";
 const td = "min-w-[72px] whitespace-nowrap px-1 py-1.5 text-right font-mono text-[12px] md:min-w-0 md:px-2.5";
-const labelCell = "w-[76px] min-w-[76px] bg-white px-1.5 py-1.5 text-[12px] leading-tight text-slate-600 md:w-auto md:px-2.5";
+const labelCell = "w-[76px] min-w-[76px] bg-surface px-1.5 py-1.5 text-[12px] leading-tight text-slate-600 md:w-auto md:px-2.5";
 
 /**
  * Greeks leg by leg, for trades with more than one leg. Legs run across, as the strike comparison does, so the

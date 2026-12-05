@@ -17,7 +17,7 @@ import PhoneTabs from "./PhoneTabs";
 type Tab = "open" | "executed" | "gtt" | "baskets" | "sips" | "alerts";
 
 const Empty = ({ id, title, children }: { id: string; title: string; children?: React.ReactNode }) => (
-  <div data-testid={id} className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center">
+  <div data-testid={id} className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center">
     <p className="text-[14px] font-semibold text-slate-700">{title}</p>
     {children && <p className="mx-auto mt-1.5 max-w-xs text-[12.5px] leading-relaxed text-slate-500">{children}</p>}
   </div>
@@ -31,7 +31,7 @@ function OpenCard({ o, onCancel }: { o: OpenOrder; onCancel: (id: number) => voi
   const gtt = o.orderType === "GTT";
   const { openAction } = useAction();
   return (
-    <li data-testid={`open-order-${o.id}`} className="rounded-xl border border-slate-200 bg-white p-3">
+    <li data-testid={`open-order-${o.id}`} className="rounded-xl border border-slate-200 bg-surface p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-[14px] font-semibold text-slate-900">
@@ -64,7 +64,7 @@ function OpenCard({ o, onCancel }: { o: OpenOrder; onCancel: (id: number) => voi
 function LogCard({ o }: { o: OrderLogEntry }) {
   const status = o.status ?? "filled";
   return (
-    <li data-testid={`log-order-${o.id}`} className="rounded-xl border border-slate-200 bg-white p-3">
+    <li data-testid={`log-order-${o.id}`} className="rounded-xl border border-slate-200 bg-surface p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-[14px] font-semibold text-slate-900">
@@ -112,7 +112,7 @@ export default function PhoneOrders() {
   return (
     <div className="space-y-2.5" data-testid="phone-orders">
       <h1 className="font-display text-[20px] font-semibold text-slate-900">Orders</h1>
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
         <PhoneTabs
           label="Order sections"
           testId="orders-tab"

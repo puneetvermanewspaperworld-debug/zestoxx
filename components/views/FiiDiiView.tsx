@@ -30,7 +30,7 @@ function Toggle<T extends string>({ label, value, options, onChange }: { label: 
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={"rounded px-2.5 py-1 text-[11.5px] font-medium " + (value === o.id ? "bg-blue-600 text-slate-50" : "text-slate-500 hover:text-slate-900")}
+          className={"rounded px-2.5 py-1 text-[11.5px] font-medium " + (value === o.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")}
         >
           {o.text}
         </button>
@@ -110,7 +110,7 @@ export default function FiiDiiView() {
   // Nothing real stored yet: say so. No banner, no sample numbers.
   if (!cash && !futLatest) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="rounded-xl border border-slate-200 bg-surface p-4">
         <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
           <Landmark size={16} className="text-blue-600" /> FII / DII Activity
         </h2>
@@ -135,7 +135,7 @@ export default function FiiDiiView() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-white p-4">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
             <Landmark size={16} className="text-blue-600" /> FII / DII Activity
@@ -187,7 +187,7 @@ export default function FiiDiiView() {
       )}
 
       {cash ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-xl border border-slate-200 bg-surface p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <Toggle
               label="Investor type"
@@ -221,14 +221,14 @@ export default function FiiDiiView() {
       ) : null}
 
       {cash ? (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
           <div className="max-h-[60vh] overflow-y-auto md:max-h-[420px] md:overflow-auto">
             <p className="border-b border-slate-100 px-3 py-2 text-[12px] text-slate-600 tabular-nums">
               {rangeText}
               {anyProvisional && " · provisional NSE figures"}
             </p>
             <table className="no-sticky-col w-full border-collapse text-[12px] md:min-w-[520px]">
-              <thead className="sticky top-0 bg-white">
+              <thead className="sticky top-0 bg-surface">
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="px-2.5 py-2 text-left font-medium md:px-3">{period === "daily" ? "Date" : period === "weekly" ? "Week of" : "Month"}</th>
                   <th className="hidden px-2.5 py-2 text-right font-medium md:table-cell md:px-3">Buy</th>
@@ -282,7 +282,7 @@ export default function FiiDiiView() {
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="rounded-xl border border-slate-200 bg-surface p-4">
         <h3 className="font-display text-[14px] font-semibold text-slate-900">FII index futures: long % against short %</h3>
         <p className="mt-0.5 text-[12px] text-slate-500">
           Open contracts at the end of each {unit === "day" ? "day" : unit} (a position, not a flow, so a {unit === "day" ? "day" : unit} shows its last day).

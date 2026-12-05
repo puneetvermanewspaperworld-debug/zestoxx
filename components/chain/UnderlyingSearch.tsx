@@ -86,14 +86,14 @@ export default function UnderlyingSearch({ selected, quoteOf, typeOf, onPick }: 
   }
   return (
     <div className="relative min-w-0 flex-1" data-testid="chain-search">
-      <div className="flex h-11 items-center gap-2 rounded-lg border border-blue-500 bg-white px-2.5">
+      <div className="flex h-11 items-center gap-2 rounded-lg border border-blue-500 bg-surface px-2.5">
         <Search size={15} className="shrink-0 text-slate-400" aria-hidden />
         <input ref={input} autoFocus data-testid="chain-search-input" aria-label="Search stocks and indices that have options" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && close()} placeholder="Search stocks, indices…" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-w-0 flex-1 bg-transparent text-[16px] text-slate-900 outline-none placeholder:text-slate-400" />
         <button type="button" aria-label="Close search" data-compact data-testid="chain-search-close" onClick={close} className="flex h-8 w-8 shrink-0 items-center justify-center text-slate-500">
           <X size={16} aria-hidden />
         </button>
       </div>
-      <ul data-testid="chain-results" className="fixed inset-x-0 top-[var(--chain-head-h,56px)] z-50 max-h-[calc(100dvh-64px)] overflow-y-auto border-y border-slate-200 bg-white shadow-md">
+      <ul data-testid="chain-results" className="fixed inset-x-0 top-[var(--chain-head-h,56px)] z-50 max-h-[calc(100dvh-64px)] overflow-y-auto border-y border-slate-200 bg-surface shadow-md">
         {shown.length === 0 && <li className="px-3 py-3 text-[13px] text-slate-500">Nothing with options matches that.</li>}
         {shown.map((r) => {
           const quote = quoteOf(r.symbol);

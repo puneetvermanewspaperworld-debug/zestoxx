@@ -17,16 +17,16 @@ export default function DrawerTradeButtons({ symbol }: { symbol: string }) {
   const h = holdings[symbol];
   const price = live[symbol];
   return (
-    <div data-testid="drawer-trade" className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+    <div data-testid="drawer-trade" className="space-y-3 rounded-xl border border-slate-200 bg-surface p-3">
       <p data-testid="drawer-held" className="text-[13px] text-slate-600">
         {h && h.qty > 0 ? `You hold ${h.qty} of ${symbol}, average ${fmt(h.avgPrice, typeOf(symbol))}.` : `You don't hold ${symbol} now.`}
         {price > 0 ? ` Last ${fmt(price, typeOf(symbol))}.` : ""}
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" data-testid="drawer-buy" onClick={() => openAction({ kind: "order", symbol, side: "buy" })} className="min-h-[44px] rounded-lg bg-emerald-500 text-[14px] font-semibold text-white">
+        <button type="button" data-testid="drawer-buy" onClick={() => openAction({ kind: "order", symbol, side: "buy" })} className="min-h-[44px] rounded-lg bg-up-500 text-[14px] font-semibold text-white">
           {PAPER_BUY}
         </button>
-        <button type="button" data-testid="drawer-sell" onClick={() => openAction({ kind: "order", symbol, side: "sell" })} className="min-h-[44px] rounded-lg bg-rose-500 text-[14px] font-semibold text-white">
+        <button type="button" data-testid="drawer-sell" onClick={() => openAction({ kind: "order", symbol, side: "sell" })} className="min-h-[44px] rounded-lg bg-down-500 text-[14px] font-semibold text-white">
           {PAPER_SELL}
         </button>
       </div>

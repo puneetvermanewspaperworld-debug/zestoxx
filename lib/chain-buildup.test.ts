@@ -106,8 +106,8 @@ test("a tag's colour is the price's direction and its weight is the open interes
   assert.equal(buildupMarkClass("short-buildup"), "text-chain-down font-bold");
   assert.equal(buildupMarkClass("short-covering"), "text-chain-up font-normal");
   assert.equal(buildupMarkClass("long-unwinding"), "text-chain-down font-normal");
-  // the two colours are the tokens, and the tokens are the ones asked for: green #047857, red #be123c, grey #64748b
-  const css = fs.readFileSync("app/globals.css", "utf8");
+  // the two colours are the tokens, and the tokens are the ones asked for: green #047857, red #be123c, grey #64748b (all theme colours are in app/theme.css)
+  const css = fs.readFileSync("app/theme.css", "utf8");
   assert.match(css, /--color-chain-up:\s*#047857/);
   assert.match(css, /--color-chain-down:\s*#be123c/);
   assert.match(css, /--color-chain-quiet:\s*#64748b/);

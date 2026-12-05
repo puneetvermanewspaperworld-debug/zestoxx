@@ -80,7 +80,7 @@ export default function TradeDrawer({ symbol, buttons, tabs, counts, open, onOpe
   return (
     <>
       {/* collapsed: the row that is always under the chart */}
-      {!pullUp && <div data-testid="drawer-collapsed" inert={open} {...collapsedDrag} className="relative shrink-0 touch-none border-t border-slate-200 bg-white" style={{ height: `calc(${DRAWER_PX}px + ${safe})`, paddingBottom: safe }}>
+      {!pullUp && <div data-testid="drawer-collapsed" inert={open} {...collapsedDrag} className="relative shrink-0 touch-none border-t border-slate-200 bg-surface" style={{ height: `calc(${DRAWER_PX}px + ${safe})`, paddingBottom: safe }}>
         <div data-testid="drawer-grip" role="presentation" onClick={() => onOpenChange(true)} className="flex cursor-grab justify-center" style={{ height: GRIP_PX }}>
           <span className="mt-1 h-1 w-10 rounded-full bg-slate-300" />
         </div>
@@ -100,7 +100,7 @@ export default function TradeDrawer({ symbol, buttons, tabs, counts, open, onOpe
           aria-modal={open ? true : undefined}
           data-testid="drawer"
           data-open={open ? "1" : "0"}
-          className={"absolute inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.18)] " + (dragH === null ? "transition-[height] duration-150" : "")}
+          className={"absolute inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-surface shadow-[0_-8px_24px_rgba(15,23,42,0.18)] " + (dragH === null ? "transition-[height] duration-150" : "")}
           style={{ height: height ?? undefined }}
         >
           <div data-testid="drawer-header" {...headerDrag} className="shrink-0 touch-none">

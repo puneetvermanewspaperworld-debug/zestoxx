@@ -94,7 +94,7 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
   };
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
+    <div className="rounded-lg border border-slate-200 bg-surface p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="font-display text-[12.5px] font-semibold uppercase tracking-[0.1em] text-slate-500">
           Paper Trade
@@ -113,7 +113,7 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
             }}
             className={
               "flex-1 rounded px-2 py-1 text-[11.5px] font-medium phone:min-h-[44px] " +
-              (orderType === ot ? "bg-blue-600 text-slate-50" : "text-slate-500")
+              (orderType === ot ? "bg-accent text-white" : "text-slate-500")
             }
           >
             {ot === "gtd" ? "GTD" : ot === "limit" ? "Limit" : "Market"}
@@ -174,13 +174,13 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
       <div className="flex gap-2">
         <button
           onClick={() => submit("buy")}
-          className="flex-1 rounded-md bg-emerald-500 py-2 phone:min-h-[44px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+          className="flex-1 rounded-md bg-up-500 py-2 phone:min-h-[44px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
         >
           {PAPER_BUY}
         </button>
         <button
           onClick={() => submit("sell")}
-          className="flex-1 rounded-md bg-rose-500 py-2 phone:min-h-[44px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+          className="flex-1 rounded-md bg-down-500 py-2 phone:min-h-[44px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
         >
           {PAPER_SELL}
         </button>

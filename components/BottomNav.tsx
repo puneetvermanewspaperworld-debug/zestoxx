@@ -35,7 +35,7 @@ export default function BottomNav() {
   const active = tabFor(pathname.split("/")[2] || "dashboard");
   const badge: Record<string, number> = { orders: openOrders.length + alerts.length };
   return (
-    <nav aria-label="Main" data-testid="bottom-nav" className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] phone:flex">
+    <nav aria-label="Main" data-testid="bottom-nav" className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-slate-200 bg-surface pb-[env(safe-area-inset-bottom)] phone:flex">
       {PHONE_TABS.map((t) => {
         const Icon = t.icon;
         const on = active === t.id;
@@ -43,7 +43,7 @@ export default function BottomNav() {
           <Link key={t.id} href={t.href} data-testid={`nav-${t.id}`} aria-current={on ? "page" : undefined} className={"flex min-h-[var(--nav-h)] flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-medium short:min-h-[48px] short:flex-row short:gap-1.5 " + (on ? "text-blue-600" : "text-slate-600")}>
             <span className="relative">
               <Icon size={20} aria-hidden />
-              {(badge[t.id] ?? 0) > 0 && <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-blue-600" aria-label={`${badge[t.id]} open`} />}
+              {(badge[t.id] ?? 0) > 0 && <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-accent" aria-label={`${badge[t.id]} open`} />}
             </span>
             {t.label}
           </Link>

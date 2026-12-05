@@ -610,7 +610,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
           aria-label="Note text"
           defaultValue={editing.text}
           maxLength={120}
-          className="pointer-events-auto absolute rounded border border-blue-400 bg-white px-1.5 text-[12px] font-semibold outline-none"
+          className="pointer-events-auto absolute rounded border border-blue-400 bg-surface px-1.5 text-[12px] font-semibold outline-none"
           style={{ left: editShape.textBox.x, top: editShape.textBox.y + editShape.textBox.h / 2 - 22, height: 44, width: Math.max(140, editShape.textBox.w), color: editing.color }}
           onKeyDown={(e) => {
             e.stopPropagation();

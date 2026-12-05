@@ -140,7 +140,7 @@ export default function OptionsChain({
               onClick={() => setView(id)}
               className={
                 "rounded-md px-2.5 py-1 text-[11.5px] font-medium " +
-                (view === id ? "bg-blue-600 text-slate-50" : "text-slate-500 hover:text-slate-900")
+                (view === id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
               }
             >
               {text}
@@ -160,7 +160,7 @@ export default function OptionsChain({
       {/* The parent scrolls both ways, so the sticky header keeps working. */}
       <div>
         <table className={"w-full border-collapse text-[11.5px] " + (view === "greeks" ? "min-w-[900px]" : "min-w-[640px]")}>
-          <thead className="sticky top-0 bg-white">
+          <thead className="sticky top-0 bg-surface">
             <tr className="text-slate-500">
               {callCols.map((c) => (
                 <th key={"c" + c.id} title={c.hint} className="px-2 py-1.5 text-right font-medium">

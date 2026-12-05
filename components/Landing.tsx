@@ -65,10 +65,10 @@ export default function Landing() {
   const onEnter = () => router.push("/app/dashboard");
 
   return (
-    <div className="min-h-full w-full bg-white text-slate-900">
+    <div className="min-h-full w-full bg-surface text-slate-900">
       <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 md:px-12">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 font-display text-sm font-bold text-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent font-display text-sm font-bold text-white">
             Z
           </div>
           <span className="font-display text-lg font-semibold tracking-tight text-blue-600">ZESTOXX</span>
@@ -92,7 +92,7 @@ export default function Landing() {
             <div className="mb-1 font-mono text-2xl font-bold text-blue-600">72</div>
             <div className="mb-4 text-xs font-medium text-blue-600">Bullish</div>
             <div className="h-1.5 w-full rounded-full bg-slate-200">
-              <div className="h-full w-3/4 rounded-full bg-blue-600" />
+              <div className="h-full w-3/4 rounded-full bg-accent" />
             </div>
             <div className="mt-6 text-xs font-semibold text-slate-400">WATCHLIST</div>
             <div className="mt-2 space-y-2">
@@ -110,7 +110,7 @@ export default function Landing() {
               </div>
             </div>
           </div>
-          <div className="w-full bg-white p-5 text-left">
+          <div className="w-full bg-surface p-5 text-left">
             <div className="mb-4 flex items-center justify-between">
               <span className="font-display text-sm font-semibold text-slate-900">Hi, Trader</span>
               <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-600">
@@ -139,7 +139,7 @@ export default function Landing() {
               <polyline
                 points="0,60 25,55 50,58 75,42 100,48 125,35 150,40 175,25 200,30 225,18 250,22 275,10 300,15 325,8 350,20 375,12 400,18"
                 fill="none"
-                stroke="#2563EB"
+                stroke="var(--color-blue-600)"
                 strokeWidth="2"
               />
             </svg>
@@ -155,10 +155,10 @@ export default function Landing() {
               <span className="font-mono text-emerald-600">+₹871 Cr</span>
             </div>
             <div className="flex h-16 items-end gap-1">
-              <div className="w-2 rounded-t bg-blue-600" style={{ height: "60%" }} />
+              <div className="w-2 rounded-t bg-accent" style={{ height: "60%" }} />
               <div className="w-2 rounded-t bg-rose-400" style={{ height: "30%" }} />
               <div className="w-2 rounded-t bg-blue-400" style={{ height: "80%" }} />
-              <div className="w-2 rounded-t bg-blue-600" style={{ height: "40%" }} />
+              <div className="w-2 rounded-t bg-accent" style={{ height: "40%" }} />
               <div className="w-2 rounded-t bg-rose-400" style={{ height: "55%" }} />
               <div className="w-2 rounded-t bg-blue-400" style={{ height: "35%" }} />
             </div>
@@ -174,7 +174,7 @@ export default function Landing() {
         </p>
         <button
           onClick={onEnter}
-          className="mt-8 rounded-lg bg-blue-600 px-8 py-3 text-base font-semibold text-white hover:bg-blue-700"
+          className="mt-8 rounded-lg bg-accent px-8 py-3 text-base font-semibold text-white hover:bg-accent-hover"
         >
           Start paper trading free
         </button>
@@ -267,7 +267,7 @@ export default function Landing() {
         </p>
         <button
           onClick={onEnter}
-          className="mt-6 rounded-lg bg-blue-600 px-8 py-3 text-base font-semibold text-white hover:bg-blue-700"
+          className="mt-6 rounded-lg bg-accent px-8 py-3 text-base font-semibold text-white hover:bg-accent-hover"
         >
           Sign up for free
         </button>

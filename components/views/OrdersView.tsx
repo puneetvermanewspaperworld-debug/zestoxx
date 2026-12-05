@@ -197,7 +197,7 @@ function SipForm({ onDone }: { onDone: () => void }) {
   const { min, max } = gtdBounds(istClock().date);
 
   const field =
-    "mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[13px] text-slate-900 outline-none focus:border-blue-400 phone:min-h-[44px]";
+    "mt-0.5 w-full rounded-md border border-slate-200 bg-surface px-2 py-1.5 text-[13px] text-slate-900 outline-none focus:border-blue-400 phone:min-h-[44px]";
 
   const submit = () => {
     const err = createSip({ symbol, amount: Number(amount), frequency, startDate });
@@ -269,7 +269,7 @@ function SipForm({ onDone }: { onDone: () => void }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={submit} className="phone:min-h-[44px] phone:min-w-[44px] rounded-md bg-blue-600 px-3.5 py-1.5 text-[12.5px] font-semibold text-white">
+        <button type="button" onClick={submit} className="phone:min-h-[44px] phone:min-w-[44px] rounded-md bg-accent px-3.5 py-1.5 text-[12.5px] font-semibold text-white">
           Start SIP
         </button>
         <button type="button" onClick={onDone} className="phone:min-h-[44px] phone:min-w-[44px] text-[12.5px] text-slate-500">
@@ -452,7 +452,7 @@ function PositionsTab() {
                             setConfirming(null);
                           }}
                           disabled={ltp == null}
-                          className="mr-2 rounded bg-rose-500 px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-40"
+                          className="mr-2 rounded bg-down-500 px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-40"
                         >
                           Confirm exit
                         </button>
@@ -486,7 +486,7 @@ function DesktopOrdersView() {
   const gtd = openOrders.filter((o) => o.orderType === "GTD");
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white">
+    <div className="rounded-xl border border-slate-200 bg-surface">
       <Tabs
         label="Orders sections"
         value={top}

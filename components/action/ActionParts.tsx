@@ -8,7 +8,7 @@ import type { AssetType } from "@/lib/types";
 export function PriceStrip({ exchange, price, type, change, pct, noPriceText }: { exchange: string; price: number | null; type: AssetType; change?: number | null; pct: number | null; noPriceText?: string }) {
   const tone = pct == null || pct === 0 ? "text-slate-600" : pct > 0 ? "text-emerald-600" : "text-rose-500";
   return (
-    <div data-testid="action-strip" className="flex h-11 items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 text-[13px]">
+    <div data-testid="action-strip" className="flex h-11 items-center gap-3 rounded-lg border border-slate-200 bg-surface px-3 text-[13px]">
       <span data-testid="strip-exchange" className="text-slate-500">
         {exchange}
       </span>
@@ -32,7 +32,7 @@ export function PriceStrip({ exchange, price, type, change, pct, noPriceText }: 
 /** A white card that holds rows of a form. */
 export function FormCard({ children, testId, title }: { children: React.ReactNode; testId?: string; title?: string }) {
   return (
-    <section data-testid={testId} className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white" aria-label={title}>
+    <section data-testid={testId} className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-surface" aria-label={title}>
       {children}
     </section>
   );
@@ -66,7 +66,7 @@ export function Choice<T extends string>({ label, value, onChange, options, test
           aria-checked={value === o.id}
           data-testid={o.testId}
           onClick={() => onChange(o.id)}
-          className={"h-10 min-w-[72px] flex-1 rounded-md border px-3 text-[13px] font-medium " + (value === o.id ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700")}
+          className={"h-10 min-w-[72px] flex-1 rounded-md border px-3 text-[13px] font-medium " + (value === o.id ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-200 bg-surface text-slate-700")}
         >
           {o.label}
         </button>
@@ -78,7 +78,7 @@ export function Choice<T extends string>({ label, value, onChange, options, test
 /** A field. Its font is 16px (a phone zooms the page for anything smaller) and it keeps focus while you type. */
 export function Field({ id, value, onChange, inputMode = "decimal", placeholder, ariaLabel, testId, unit, error }: { id: string; value: string; onChange: (v: string) => void; inputMode?: "decimal" | "numeric" | "text"; placeholder?: string; ariaLabel: string; testId?: string; unit?: string; error?: boolean }) {
   return (
-    <div className={"flex items-center rounded-md border bg-white " + (error ? "border-rose-400" : "border-slate-200 focus-within:border-blue-500")}>
+    <div className={"flex items-center rounded-md border bg-surface " + (error ? "border-rose-400" : "border-slate-200 focus-within:border-blue-500")}>
       <input
         id={id}
         data-testid={testId}
@@ -112,7 +112,7 @@ export function Notice({ tone = "info", children, testId }: { tone?: "info" | "w
 export function TextArea({ id, value, onChange, ariaLabel, testId, max, rows = 6 }: { id: string; value: string; onChange: (v: string) => void; ariaLabel: string; testId?: string; max: number; rows?: number }) {
   return (
     <div>
-      <textarea id={id} data-testid={testId} aria-label={ariaLabel} value={value} rows={rows} onChange={(e) => onChange(e.target.value)} className="w-full resize-none rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-900 outline-none focus:border-blue-500" />
+      <textarea id={id} data-testid={testId} aria-label={ariaLabel} value={value} rows={rows} onChange={(e) => onChange(e.target.value)} className="w-full resize-none rounded-md border border-slate-200 bg-surface px-3 py-2 text-slate-900 outline-none focus:border-blue-500" />
       <div data-testid={testId ? `${testId}-count` : undefined} className={"mt-1 text-right text-[12px] " + (value.length > max ? "text-rose-600" : "text-slate-500")}>
         {value.length} / {max}
       </div>

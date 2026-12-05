@@ -10,6 +10,7 @@ import Sheet, { Badge, controlBtn, rowClass } from "./Sheet";
 import StudiesMenu, { type StudiesApi } from "./StudiesMenu";
 import type { PrefsApi } from "./useChartPrefs";
 import type { SettingsUpdate } from "./useChartSettings";
+import { useTheme } from "@/lib/theme/store";
 
 const TYPE_ICON: Record<ChartType, React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>> = {
   candle: CandlestickChart,
@@ -157,6 +158,8 @@ export function SettingsMenu({ settings, update, prefs }: ChartControlsProps) {
   const [open, setOpen] = useState(false);
   // which reset is waiting for a second tap to confirm it
   const [confirming, setConfirming] = useState<"saved" | "defaults" | null>(null);
+  // when Account → Appearance → Chart has chosen (match the app, always dark or always light), that choice rules and this switch waits
+  const accountDecides = useTheme().prefs.chart !== null;
   const when = prefs.savedAt ? new Date(prefs.savedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : null;
   const close = () => {
     setOpen(false);
@@ -173,11 +176,12 @@ export function SettingsMenu({ settings, update, prefs }: ChartControlsProps) {
             <h3 className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Theme</h3>
             <div role="radiogroup" aria-label="Theme">
               {(["light", "dark"] as const).map((id) => (
-                <button key={id} type="button" role="radio" aria-checked={settings.theme === id} data-testid={`theme-${id}`} onClick={() => update({ theme: id })} className={rowClass(settings.theme === id)}>
+                <button key={id} type="button" role="radio" aria-checked={settings.theme === id} disabled={accountDecides} data-testid={`theme-${id}`} onClick={() => update({ theme: id })} className={rowClass(settings.theme === id) + (accountDecides ? " opacity-60" : "")}>
                   <span className="flex-1 capitalize">{id}</span>
                 </button>
               ))}
             </div>
+            {accountDecides && <p data-testid="theme-account-note" className="px-3 pb-2 text-[11px] leading-snug text-slate-500">Set in Account → Appearance → Chart.</p>}
           </section>
           <section aria-label="Price scale" className="mt-1 border-t border-slate-100 pt-1">
             <h3 className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Price scale</h3>
@@ -196,7 +200,7 @@ export function SettingsMenu({ settings, update, prefs }: ChartControlsProps) {
             </p>
             <p className="px-3 pb-2 text-[11px] leading-relaxed text-slate-400">Chart type, interval and range, studies and their settings, price scale, grid, crosshair, theme and starred items. Kept in this browser only.</p>
             <div className="flex flex-wrap gap-2 px-3 pb-2">
-              <button type="button" onClick={prefs.save} data-testid="prefs-save" className="min-h-[44px] rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white">
+              <button type="button" onClick={prefs.save} data-testid="prefs-save" className="min-h-[44px] rounded-lg bg-accent px-4 text-[13px] font-semibold text-white">
                 Save preferences
               </button>
               {!confirming ? (
@@ -223,7 +227,7 @@ export function SettingsMenu({ settings, update, prefs }: ChartControlsProps) {
                       setConfirming(null);
                     }}
                     data-testid="prefs-reset-confirm"
-                    className="min-h-[44px] rounded-lg bg-rose-600 px-4 text-[13px] font-semibold text-white"
+                    className="min-h-[44px] rounded-lg bg-down-600 px-4 text-[13px] font-semibold text-white"
                   >
                     {confirming === "saved" ? "Reset to saved" : "Reset to defaults"}
                   </button>
@@ -346,7 +350,7 @@ export function FeedStatus({ feed }: ChartControlsProps) {
     return (
       <p role="alert" data-testid="chart-error" className="flex flex-wrap items-center gap-2 text-[12px] text-rose-600">
         {feed.error}
-        <button type="button" onClick={feed.reload} data-testid="chart-retry" className="min-h-[44px] rounded-lg border border-slate-200 bg-white px-3 font-medium text-slate-700">
+        <button type="button" onClick={feed.reload} data-testid="chart-retry" className="min-h-[44px] rounded-lg border border-slate-200 bg-surface px-3 font-medium text-slate-700">
           Try again
         </button>
       </p>
@@ -432,7 +436,7 @@ export function TypeMenu({ symbol, settings, update, bars, sizingRequest, compac
                     setError(null);
                   }}
                   onKeyDown={(e) => e.key === "Enter" && confirmSize()}
-                  className="min-h-[44px] w-32 rounded-md border border-slate-200 bg-white px-2 font-mono text-[13px] outline-none focus:border-blue-400"
+                  className="min-h-[44px] w-32 rounded-md border border-slate-200 bg-surface px-2 font-mono text-[13px] outline-none focus:border-blue-400"
                 />
               </label>
               {error && (
@@ -441,7 +445,7 @@ export function TypeMenu({ symbol, settings, update, bars, sizingRequest, compac
                 </p>
               )}
               <div className="flex gap-2">
-                <button type="button" onClick={confirmSize} data-testid="renko-size-save" className="min-h-[44px] rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white">
+                <button type="button" onClick={confirmSize} data-testid="renko-size-save" className="min-h-[44px] rounded-lg bg-accent px-4 text-[13px] font-semibold text-white">
                   Use this size
                 </button>
                 <button type="button" onClick={() => setSizing(false)} className="min-h-[44px] rounded-lg border border-slate-200 px-4 text-[13px] text-slate-600">

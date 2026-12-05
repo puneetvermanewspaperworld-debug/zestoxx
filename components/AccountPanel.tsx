@@ -11,7 +11,7 @@ export default function AccountPanel() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4" data-testid="account-panel">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4" data-testid="account-panel">
       <h3 className="mb-1 font-display text-[13px] font-semibold text-slate-900">Paper account</h3>
       <p className="text-[12px] leading-relaxed text-slate-500">{GUEST_COOKIE_NOTICE}</p>
       {!asking ? (
@@ -37,7 +37,7 @@ export default function AccountPanel() {
                   setFailed(true);
                 }
               }}
-              className="min-h-[44px] rounded-lg bg-rose-600 px-4 text-[13px] font-semibold text-white disabled:opacity-60"
+              className="min-h-[44px] rounded-lg bg-down-600 px-4 text-[13px] font-semibold text-white disabled:opacity-60"
             >
               {busy ? "Resetting…" : "Yes, reset it"}
             </button>

@@ -200,7 +200,7 @@ function MoreSheet({ p, extras, onClose }: { p: ChartControlsProps; extras: Phon
 export function PhoneTopBar({ p, extras, lead, trail }: { p: ChartControlsProps; extras: PhoneExtras; /** landscape: the back button and symbol, at the start of the same row */ lead?: React.ReactNode; /** landscape: the order buttons, at its end */ trail?: React.ReactNode }) {
   const [more, setMore] = useState(false);
   return (
-    <div role="toolbar" aria-label="Chart controls" data-testid="chart-controls" className="flex shrink-0 items-center gap-0.5 border-b border-slate-100 bg-white px-0.5">
+    <div role="toolbar" aria-label="Chart controls" data-testid="chart-controls" className="flex shrink-0 items-center gap-0.5 border-b border-slate-100 bg-surface px-0.5">
       {lead}
       <IntervalBar feed={p.feed} update={p.update} />
       <div className="flex shrink-0 items-center gap-0.5 border-l border-slate-100 pl-0.5">
@@ -267,7 +267,7 @@ export function StatusBar({ feed, settings, update, reset, auto = true }: { feed
   const [ranges, setRanges] = useState(false);
   const current = feed.explicit ? RANGES.find((r) => r.id === feed.selection.range)?.label : null;
   return (
-    <div data-testid="chart-status-bar" className="flex min-w-0 shrink-0 items-center gap-1 border-t border-slate-100 bg-white px-1">
+    <div data-testid="chart-status-bar" className="flex min-w-0 shrink-0 items-center gap-1 border-t border-slate-100 bg-surface px-1">
       <button
         type="button"
         onClick={() => setRanges(true)}

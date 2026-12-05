@@ -28,7 +28,7 @@ export default function DashboardView() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-white p-5">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-5">
         {/* on a phone the eye is here too, since this card shows the balance and the profit and loss */}
         <div className="mb-2 hidden justify-end phone:flex">
           <PrivacyEye />
@@ -65,7 +65,7 @@ export default function DashboardView() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-2">
+        <div className="rounded-xl border border-slate-200 bg-surface p-4 lg:col-span-2">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-display text-[13px] font-semibold text-slate-900">
               {selected} <span className="text-[11px] font-normal text-slate-400">{sym.name}</span>
@@ -90,7 +90,7 @@ export default function DashboardView() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-2">
+        <div className="rounded-xl border border-slate-200 bg-surface p-4 lg:col-span-2">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-display text-[13px] font-semibold text-slate-900">Watchlist</h3>
             <button
@@ -127,7 +127,7 @@ export default function DashboardView() {
             })}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-xl border border-slate-200 bg-surface p-4">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-display text-[13px] font-semibold text-slate-900">Latest News</h3>
             <button

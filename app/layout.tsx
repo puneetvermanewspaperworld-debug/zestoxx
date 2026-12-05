@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { PRE_PAINT_SCRIPT } from "@/lib/theme/prefs";
 
 // Self-hosted (latin subset, variable weight), so a build never has to reach Google Fonts — a clean
 // Vercel build with no cache failed on the Google loader. Both fonts are under the SIL Open Font
@@ -29,7 +30,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased`}>
+    // suppressHydrationWarning: the script below sets data-theme, data-cb and the accent's properties on <html> before React starts
+    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* the person's theme, applied before the first paint so the page never flashes the wrong one (lib/theme/prefs.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: PRE_PAINT_SCRIPT }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

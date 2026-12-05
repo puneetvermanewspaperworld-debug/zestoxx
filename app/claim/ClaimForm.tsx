@@ -68,7 +68,7 @@ export default function ClaimForm() {
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="go"
-        className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-[14px] outline-none focus:border-blue-500"
+        className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-surface px-3 font-mono text-[14px] outline-none focus:border-blue-500"
       />
       {needsReplace && (
         <label className="flex min-h-[44px] items-center gap-2 text-[13px] text-slate-700">
@@ -76,7 +76,7 @@ export default function ClaimForm() {
           Replace this browser&apos;s account with the old data
         </label>
       )}
-      <button type="submit" disabled={busy || !secret} data-testid="claim-submit" className="min-h-[44px] w-full rounded-lg bg-blue-600 px-4 text-[14px] font-semibold text-white disabled:opacity-50">
+      <button type="submit" disabled={busy || !secret} data-testid="claim-submit" className="min-h-[44px] w-full rounded-lg bg-accent px-4 text-[14px] font-semibold text-white disabled:opacity-50">
         {busy ? "Claiming…" : "Claim my data"}
       </button>
       {msg && (

@@ -49,7 +49,7 @@ export default function StudiesMenu({ api, openFor, onClosed, compact = false }:
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`Studies: ${api.studies.length} on the chart`} data-testid="studies-button" className={controlBtn(api.studies.length > 0)}>
         <FunctionSquare size={18} aria-hidden />
         <span className={compact ? "hidden" : "hidden sm:inline"}>Studies</span>
-        {api.studies.length > 0 && <span className="rounded-full bg-blue-600 px-1.5 text-[10.5px] text-white">{api.studies.length}</span>}
+        {api.studies.length > 0 && <span className="rounded-full bg-accent px-1.5 text-[10.5px] text-white">{api.studies.length}</span>}
         {!compact && <ChevronDown size={14} aria-hidden />}
       </button>
       {open && (
@@ -100,7 +100,7 @@ export default function StudiesMenu({ api, openFor, onClosed, compact = false }:
                 placeholder="Search studies"
                 aria-label="Search studies"
                 data-testid="studies-search"
-                className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13px] outline-none focus:border-blue-400"
+                className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-surface pl-9 pr-3 text-[13px] outline-none focus:border-blue-400"
               />
             </label>
             {full && (
@@ -185,7 +185,7 @@ function ParamEditor({ instance, onValid }: { instance: StudyInstance; onValid: 
               value={text[q.key]}
               onChange={(e) => change(q.key, e.target.value)}
               aria-invalid={!!message}
-              className="min-h-[44px] w-24 rounded-md border border-slate-200 bg-white px-2 text-right font-mono text-[13px] outline-none focus:border-blue-400"
+              className="min-h-[44px] w-24 rounded-md border border-slate-200 bg-surface px-2 text-right font-mono text-[13px] outline-none focus:border-blue-400"
             />
           </label>
         ))}

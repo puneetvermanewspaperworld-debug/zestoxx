@@ -38,7 +38,7 @@ export default function CrosshairReadout({ chart, series, bars, type, intraday, 
   return (
     <div
       data-testid="crosshair-readout"
-      className={"pointer-events-none absolute z-20 rounded-lg bg-white/95 px-2 py-1 font-mono text-[11px] leading-[15px] shadow ring-1 ring-slate-200 " + left}
+      className={"pointer-events-none absolute z-20 rounded-lg bg-surface/95 px-2 py-1 font-mono text-[11px] leading-[15px] shadow ring-1 ring-slate-200 " + left}
       style={{ top: Math.max(0, paneH - 66) }}
     >
       <div className="text-slate-500" data-testid="ro-date">

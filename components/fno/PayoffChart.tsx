@@ -141,43 +141,43 @@ export default function PayoffChart({ P, m, st, sc, exitSpot, days, dIV, onPick 
         </defs>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PL} x2={W - PR} y1={sy(t)} y2={sy(t)} stroke="#e2e8f0" />
-            <text x={PL - 6} y={sy(t) + 3.5} textAnchor="end" fontSize="12" fill="#64748b">{compact(t)}</text>
+            <line x1={PL} x2={W - PR} y1={sy(t)} y2={sy(t)} stroke="var(--color-slate-200)" />
+            <text x={PL - 6} y={sy(t) + 3.5} textAnchor="end" fontSize="12" fill="var(--color-slate-500)">{compact(t)}</text>
           </g>
         ))}
-        <line x1={PL} x2={W - PR} y1={zy} y2={zy} stroke="#94a3b8" strokeWidth="1.2" />
-        <text x={PL - 6} y={zy + 3.5} textAnchor="end" fontSize="12" fill="#64748b">0</text>
-        <rect x={bx1} y={PT} width={Math.max(0, bx2 - bx1)} height={H - PT - PB} fill="#2563eb" opacity=".08" />
-        <path d={area} fill="#10b981" opacity=".16" clipPath="url(#fno-cu)" />
-        <path d={area} fill="#f43f5e" opacity=".16" clipPath="url(#fno-cd)" />
-        <path d={path(g.yG)} fill="none" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 3" />
-        {showExit && <path d={path(g.yX)} fill="none" stroke="#f59e0b" strokeWidth="2" strokeDasharray="6 4" />}
-        <path d={path(g.yN)} fill="none" stroke="#2563eb" strokeWidth="2.6" strokeLinejoin="round" />
-        <line x1={sx(m.spot)} x2={sx(m.spot)} y1={PT} y2={H - PB} stroke="#94a3b8" strokeDasharray="3 3" />
+        <line x1={PL} x2={W - PR} y1={zy} y2={zy} stroke="var(--color-slate-400)" strokeWidth="1.2" />
+        <text x={PL - 6} y={zy + 3.5} textAnchor="end" fontSize="12" fill="var(--color-slate-500)">0</text>
+        <rect x={bx1} y={PT} width={Math.max(0, bx2 - bx1)} height={H - PT - PB} fill="var(--chart-line)" opacity=".08" />
+        <path d={area} fill="var(--color-emerald-500)" opacity=".16" clipPath="url(#fno-cu)" />
+        <path d={area} fill="var(--color-rose-500)" opacity=".16" clipPath="url(#fno-cd)" />
+        <path d={path(g.yG)} fill="none" stroke="var(--color-slate-400)" strokeWidth="1.2" strokeDasharray="2 3" />
+        {showExit && <path d={path(g.yX)} fill="none" stroke="var(--color-amber-500)" strokeWidth="2" strokeDasharray="6 4" />}
+        <path d={path(g.yN)} fill="none" stroke="var(--chart-line)" strokeWidth="2.6" strokeLinejoin="round" />
+        <line x1={sx(m.spot)} x2={sx(m.spot)} y1={PT} y2={H - PB} stroke="var(--color-slate-400)" strokeDasharray="3 3" />
         {st.beNet.filter((b) => b >= lo && b <= hi).map((b) => (
-          <circle key={b} cx={sx(b)} cy={zy} r="4.5" fill="#fff" stroke="#0f172a" strokeWidth="2" />
+          <circle key={b} cx={sx(b)} cy={zy} r="4.5" fill="var(--color-surface)" stroke="var(--color-slate-900)" strokeWidth="2" />
         ))}
         {inRange && (
           <>
-            <line x1={exX} x2={exX} y1={PT} y2={H - PB} stroke="#f59e0b" strokeWidth="1.6" />
-            <circle cx={exX} cy={sy(exY)} r="4" fill="#2563eb" />
-            {showExit && <circle cx={exX} cy={sy(sc.pre)} r="4.5" fill="#f59e0b" />}
+            <line x1={exX} x2={exX} y1={PT} y2={H - PB} stroke="var(--color-amber-500)" strokeWidth="1.6" />
+            <circle cx={exX} cy={sy(exY)} r="4" fill="var(--chart-line)" />
+            {showExit && <circle cx={exX} cy={sy(sc.pre)} r="4.5" fill="var(--color-amber-500)" />}
           </>
         )}
         {[0, 1, 2, 3, 4].map((i) => {
           const v = lo + ((hi - lo) * i) / 4;
           return (
-            <text key={i} x={sx(v)} y={H - 8} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"} fontSize="12" fill="#64748b">
+            <text key={i} x={sx(v)} y={H - 8} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"} fontSize="12" fill="var(--color-slate-500)">
               {nf(v)}
             </text>
           );
         })}
       </svg>
       <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-600">
-        <li className="flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-blue-600" />At expiry, after charges</li>
+        <li className="flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-accent" />At expiry, after charges</li>
         {showExit && <li className="flex items-center gap-1.5"><i className="inline-block h-0 w-4 border-t-2 border-dashed border-amber-500" />On your exit day</li>}
         <li className="flex items-center gap-1.5"><i className="inline-block h-0 w-4 border-t-2 border-dotted border-slate-400" />Before charges</li>
-        <li className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border-2 border-slate-900 bg-white" />Breakeven</li>
+        <li className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border-2 border-slate-900 bg-surface" />Breakeven</li>
         <li>Shaded band: expected range (about 2 days in 3)</li>
       </ul>
     </div>

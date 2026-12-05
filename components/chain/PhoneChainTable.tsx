@@ -170,8 +170,8 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   // left and right together hold a cell at one x wherever the table is scrolled to: left stops it going left of it, right stops it staying to its right
   const pinStyle = (i: 0 | 1 | 2): React.CSSProperties => ({ position: "sticky", left: pinLeft[i], right: Math.max(0, cw - pinLeft[i] - pinWidth[i]) });
 
-  const head = "sticky top-0 z-20 flex tabular-nums h-[var(--chain-head)] items-center justify-end border-b border-slate-200 bg-white text-right text-[11px] font-medium leading-[12px] text-chain-quiet";
-  const cell = "relative flex tabular-nums h-[var(--chain-row)] items-center justify-end border-b border-slate-100 bg-white text-right";
+  const head = "sticky top-0 z-20 flex tabular-nums h-[var(--chain-head)] items-center justify-end border-b border-slate-200 bg-surface text-right text-[11px] font-medium leading-[12px] text-chain-quiet";
+  const cell = "relative flex tabular-nums h-[var(--chain-row)] items-center justify-end border-b border-slate-100 bg-surface text-right";
 
   const px = { paddingInline: pad / 2 };
   // the pinned centre has the same padding in every view, so its figures do not move when the view changes
@@ -179,10 +179,10 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const tone = change == null || change === 0 ? "flat" : change > 0 ? "up" : "down";
   const spotRow = (
     <div key="spot" data-spot="1" data-testid="chain-spot-row" style={{ gridColumn: "1 / -1" }} className="relative z-[5] h-[var(--chain-spot)]">
-      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-blue-600/50" />
+      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-accent/50" />
       {/* as wide as the screen's content and held at the left, so the label can be read wherever the table is scrolled to */}
       <div className="sticky flex h-full items-center justify-center" style={{ left: SIDE, width: cw ? cw - SIDE * 2 : "100%" }}>
-        <span className="flex items-center gap-1.5 bg-white px-2 text-[11px] text-blue-700">
+        <span className="flex items-center gap-1.5 bg-surface px-2 text-[11px] text-blue-700">
           <span>Spot</span>
           <span data-testid="chain-spot-price" className="font-medium">
             {spot > 0 ? fmt(spot, "index") : "--"}
@@ -200,7 +200,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const oiBar = (oi: number) =>
     maxOi > 0 && oi > 0 ? (
       <span aria-hidden data-testid="chain-oi-bar" className="absolute inset-x-[3px] bottom-[7px] flex justify-end">
-        <span className="block h-[2px] rounded-full bg-blue-600/40" style={{ width: `${Math.max(3, (oi / maxOi) * 100)}%` }} />
+        <span className="block h-[2px] rounded-full bg-accent/40" style={{ width: `${Math.max(3, (oi / maxOi) * 100)}%` }} />
       </span>
     ) : null;
 
@@ -219,7 +219,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
         data-testid="chain-scroll"
         role="region"
         aria-label="Option chain"
-        className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-white"
+        className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-surface"
         onClick={(e) => {
           const t = (e.target as HTMLElement).closest<HTMLElement>("[data-t]");
           if (t) onPick(Number(t.dataset.k), t.dataset.t as "CE" | "PE");

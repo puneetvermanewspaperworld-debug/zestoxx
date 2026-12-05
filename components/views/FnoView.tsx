@@ -40,7 +40,7 @@ import { useFnoSnapshot } from "@/lib/useFnoSnapshot";
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const round2 = (x: number) => Math.round(x * 100) / 100;
 // On a phone (max-md) a section is not a card: no box, no fill, a thin rule above it. A wide screen keeps its cards.
-const card = "rounded-xl border border-slate-200 bg-white p-3 md:p-4 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-3";
+const card = "rounded-xl border border-slate-200 bg-surface p-3 md:p-4 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-3";
 const inputCls =
   "mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400";
 /** A field in the Market section: a label with its hint on the left and the control on the right, one thin rule under each (phone); stacked (wide). */
@@ -91,7 +91,7 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={"flex-1 rounded-md px-2.5 py-1 text-[12px] font-medium " + (value === o.id ? (o.tone ?? "bg-blue-600") + " text-slate-50" : "text-slate-500 hover:text-slate-900")}
+          className={"flex-1 rounded-md px-2.5 py-1 text-[12px] font-medium " + (value === o.id ? (o.tone ?? "bg-accent") + " text-white" : "text-slate-500 hover:text-slate-900")}
         >
           {o.text}
         </button>
@@ -109,7 +109,7 @@ const BADGE: Record<FnoSource | "manual", { text: string; cls: string; dot: stri
 
 function Stat({ k, v, s, cls = "" }: { k: string; v: string; s?: string; cls?: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-2">
+    <div className="rounded-lg border border-slate-200 bg-surface px-3 py-2.5 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-2">
       <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">{k}</div>
       <div className={"mt-1 font-mono text-[17px] font-semibold leading-none max-md:mt-0.5 " + (cls || "text-slate-900")}>{v}</div>
       <div className="mt-1.5 min-h-[14px] text-[10.5px] text-slate-500 max-md:mt-0.5 max-md:min-h-0">{s}</div>
@@ -125,7 +125,7 @@ function OpenStat({ k, kind, view, cls }: { k: string; kind: "best" | "worst"; v
   const rowCls = "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5";
   const val = (v: number) => <b className={"font-mono " + (v >= 0 ? "text-emerald-600" : "text-rose-500")}>{rs(v)}</b>;
   return (
-    <div className="col-span-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-2">
+    <div className="col-span-2 rounded-lg border border-slate-200 bg-surface px-3 py-2.5 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-2">
       <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">{k}</div>
       <div className={"mt-1 text-[14px] font-semibold leading-snug max-md:mt-0.5 " + cls}>{slopeText(view.open, kind)}</div>
       <div className="mt-2 space-y-1 text-[12px] leading-snug text-slate-600 max-md:mt-1">
@@ -273,7 +273,7 @@ export default function FnoView() {
           : "The market is shut, so spot, VIX and option prices are the last values from the previous session.";
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3 max-md:-mx-3 max-md:-mt-3 max-md:space-y-0 max-md:bg-white max-md:px-3 max-md:pt-3">
+    <div className="mx-auto max-w-6xl space-y-3 max-md:-mx-3 max-md:-mt-3 max-md:space-y-0 max-md:bg-surface max-md:px-3 max-md:pt-3">
       {/* header */}
       <div className={card + " max-md:border-t-0 max-md:pt-0"}>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -314,7 +314,7 @@ export default function FnoView() {
                 type="button"
                 data-testid="update-live"
                 onClick={updateLive}
-                className="min-h-[44px] rounded-md bg-blue-600 px-3 text-[12.5px] font-semibold text-white hover:bg-blue-700 md:min-h-0 md:py-1"
+                className="min-h-[44px] rounded-md bg-accent px-3 text-[12.5px] font-semibold text-white hover:bg-accent-hover md:min-h-0 md:py-1"
               >
                 Update to live prices
               </button>
@@ -430,7 +430,7 @@ export default function FnoView() {
                   type="button"
                   aria-pressed={preset === p.id}
                   onClick={() => { setPreset(p.id); setLegsFor(""); setCmpSide(null); dispatch({ type: "tradeEdit", feed }); setExitSpotRaw(null); }}
-                  className={"shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] " + (preset === p.id ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-600 hover:border-blue-300")}
+                  className={"shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] " + (preset === p.id ? "border-blue-600 bg-accent text-white" : "border-slate-200 text-slate-600 hover:border-blue-300")}
                 >
                   {p.label}
                 </button>
@@ -447,7 +447,7 @@ export default function FnoView() {
                   <div key={L.id} className="rounded-lg border border-slate-200 p-3 max-md:rounded-none max-md:border-0 max-md:border-t max-md:border-slate-100 max-md:px-0 max-md:py-2.5">
                     <div className="grid grid-cols-2 items-end gap-2 max-md:grid-cols-6 md:grid-cols-[auto_1fr_1fr_1fr_1.2fr_auto]">
                       <div className="max-md:col-span-2">
-                        <Seg label="Action" value={L.side} onChange={(side) => upd({ side })} options={[{ id: "B", text: "Buy", tone: "bg-emerald-500" }, { id: "S", text: "Sell", tone: "bg-rose-500" }]} />
+                        <Seg label="Action" value={L.side} onChange={(side) => upd({ side })} options={[{ id: "B", text: "Buy", tone: "bg-up-500" }, { id: "S", text: "Sell", tone: "bg-down-500" }]} />
                       </div>
                       <div className="max-md:col-span-2">
                         <label className="text-[11px] text-slate-500">Type</label>
@@ -713,7 +713,7 @@ function Analysis({
                     <td className="px-1 py-1 text-[12px] text-slate-600 md:px-2">{mv === 0 ? "0%" : pct(mv, 1)}<span className="block text-[12px] text-slate-500">{nf(m.spot * (1 + mv / 100))}</span></td>
                     {heat.cells[ri].map((v, ci) => {
                       const a = 0.08 + 0.5 * Math.min(1, Math.abs(v) / heat.mx);
-                      return <td key={ci} className="px-1 py-1 text-right font-mono md:px-2" style={{ background: v >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})` }}>{compact(v)}</td>;
+                      return <td key={ci} className="px-1 py-1 text-right font-mono md:px-2" style={{ background: v >= 0 ? `rgb(var(--cell-up) / ${a.toFixed(2)})` : `rgb(var(--cell-down) / ${a.toFixed(2)})` }}>{compact(v)}</td>;
                     })}
                   </tr>
                 ))}

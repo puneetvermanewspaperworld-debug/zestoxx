@@ -109,7 +109,7 @@ function StockSearch({ symbol, onPick }: { symbol: string; onPick: (s: string, n
         />
       </div>
       {shown.length > 0 && (
-        <ul role="listbox" aria-label="Matching stocks" className="absolute inset-x-0 z-20 mt-1 max-h-60 overflow-auto rounded-md border border-slate-200 bg-white shadow-lg">
+        <ul role="listbox" aria-label="Matching stocks" className="absolute inset-x-0 z-20 mt-1 max-h-60 overflow-auto rounded-md border border-slate-200 bg-surface shadow-lg">
           {shown.map((r) => (
             <li key={r.symbol} role="option" aria-selected={false}>
               <button
@@ -215,7 +215,7 @@ export default function MtfView() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-white p-4">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-4">
         <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
           <Percent size={16} className="text-blue-600" /> MTF calculator
         </h2>
@@ -228,7 +228,7 @@ export default function MtfView() {
           aria-expanded={how}
           aria-controls="mtf-how"
           onClick={() => setHow((v) => !v)}
-          className="mt-3 rounded-md border border-blue-200 bg-white px-3 py-2 text-[12.5px] font-semibold text-blue-700 hover:bg-blue-50"
+          className="mt-3 rounded-md border border-blue-200 bg-surface px-3 py-2 text-[12.5px] font-semibold text-blue-700 hover:bg-blue-50"
         >
           See how MTF works
         </button>
@@ -244,7 +244,7 @@ export default function MtfView() {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="rounded-xl border border-slate-200 bg-surface p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <StockSearch symbol={symbol} onPick={pick} />
           <Field
@@ -292,12 +292,12 @@ export default function MtfView() {
       </div>
 
       {!result ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-[12.5px] text-slate-400">
+        <div className="rounded-xl border border-dashed border-slate-200 bg-surface px-4 py-10 text-center text-[12.5px] text-slate-400">
           Enter a price and an expected exit price to see the comparison.
         </div>
       ) : (
         <>
-          <div className="rounded-xl border border-slate-200 bg-white" data-testid="mtf-results">
+          <div className="rounded-xl border border-slate-200 bg-surface" data-testid="mtf-results">
             <div className="border-b border-slate-200 px-4 py-3">
               <h3 className="font-display text-[13px] font-semibold text-slate-900">With MTF and without</h3>
               <p className="text-[11.5px] text-slate-400">
@@ -329,7 +329,7 @@ export default function MtfView() {
             )}
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4" data-testid="mtf-risk">
+          <div className="rounded-xl border border-slate-200 bg-surface p-4" data-testid="mtf-risk">
             <h3 className="font-display text-[13px] font-semibold text-slate-900">What can go wrong</h3>
             <dl className="mt-2 grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-2">
               <div className="flex justify-between gap-3 border-b border-slate-100 pb-1.5">
@@ -346,7 +346,7 @@ export default function MtfView() {
             </dl>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white" data-testid="mtf-grid">
+          <div className="rounded-xl border border-slate-200 bg-surface" data-testid="mtf-grid">
             <div className="border-b border-slate-200 px-4 py-3">
               <h3 className="font-display text-[13px] font-semibold text-slate-900">Net profit at other exit prices</h3>
               <p className="text-[11.5px] text-slate-400">After interest and charges. Losses are as real as gains.</p>

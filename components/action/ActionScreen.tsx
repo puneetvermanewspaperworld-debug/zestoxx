@@ -21,10 +21,10 @@ export interface ActionFooter {
 export default function ActionScreen({ label, symbol, onBack, strip, children, footer, testId = "action-screen" }: { label: string; symbol: string; onBack: () => void; strip?: React.ReactNode; children: React.ReactNode; footer?: ActionFooter; testId?: string }) {
   const panel = useRef<HTMLDivElement | null>(null);
   useDialogFocus(panel, onBack);
-  const tone = { buy: "bg-emerald-600", sell: "bg-rose-600", primary: "bg-blue-600" }[footer?.tone ?? "primary"];
+  const tone = { buy: "bg-up-600", sell: "bg-down-600", primary: "bg-accent" }[footer?.tone ?? "primary"];
   return (
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${label} ${symbol}`} data-testid={testId} className="zx-app fixed inset-0 z-[80] flex flex-col bg-slate-100 outline-none">
-      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-slate-200 bg-white pl-1 pr-3">
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-slate-200 bg-surface pl-1 pr-3">
         <button type="button" onClick={onBack} aria-label="Back" data-testid="action-back" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
           <ArrowLeft size={20} aria-hidden />
         </button>
@@ -45,7 +45,7 @@ export default function ActionScreen({ label, symbol, onBack, strip, children, f
         {children}
       </div>
       {footer && (
-        <div className="shrink-0 border-t border-slate-200 bg-white p-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+        <div className="shrink-0 border-t border-slate-200 bg-surface p-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
           <button type="button" onClick={footer.onPress} disabled={footer.disabled} data-testid={footer.testId ?? "action-submit"} className={"h-[var(--btn-primary-h)] w-full rounded-lg text-[14px] font-semibold text-white disabled:opacity-40 " + tone}>
             {footer.label}
           </button>

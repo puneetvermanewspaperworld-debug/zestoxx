@@ -34,6 +34,7 @@ import DrawerTradeButtons from "@/components/action/DrawerTradeButtons";
 import { OpenOrdersTab, PositionsTab, positionIdsFor } from "@/components/views/TradeDrawerTabs";
 import { intervalAvailability, isIntraday, selectionFrom, type DataKind } from "@/lib/chart/intervals";
 import type { Candle, Timeframe } from "@/lib/types";
+import { useChartTheme } from "@/lib/theme/store";
 
 // The chart needs the browser (canvas), so it is loaded on the client only.
 const ChartWithTools = dynamic(() => import("@/components/chart/ChartWithTools"), {
@@ -98,7 +99,10 @@ export default function TradeView({ symbol }: { symbol?: string }) {
   //
   // Where the candles come from. Until an interval or range is chosen, the usual daily view (the app's own history). Once one is chosen,
   // live Indian symbols get their candles on demand for that interval and range; crypto and simulated symbols stay on daily, weekly and monthly.
-  const [chartSettings, updateChartSettings] = useChartSettings();
+  const [ownChartSettings, updateChartSettings] = useChartSettings();
+  // the chart's theme: its own setting, unless Account → Appearance → Chart says to match the app or to stay dark or light
+  const chartMode = useChartTheme(ownChartSettings.theme);
+  const chartSettings = useMemo(() => (chartMode === ownChartSettings.theme ? ownChartSettings : { ...ownChartSettings, theme: chartMode }), [ownChartSettings, chartMode]);
   const dataKind: DataKind = sym.type === "crypto" ? "crypto" : liveSource[selected] === "live" ? "live" : "simulated";
   const availability = intervalAvailability(dataKind);
   const stored = selectionFrom(chartSettings.interval, chartSettings.range);
@@ -142,7 +146,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
     </span>
   );
   const watchlistCard = (
-    <div className="order-last overflow-hidden rounded-xl border border-slate-200 bg-white xl:order-none" data-testid="watchlist-card">
+    <div className="order-last overflow-hidden rounded-xl border border-slate-200 bg-surface xl:order-none" data-testid="watchlist-card">
       <div className="px-3 pt-3 pb-1 font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
         Watchlist
       </div>
@@ -156,7 +160,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
     </div>
   );
   const recentOrdersCard = (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4">
       <h3 className="mb-2.5 flex items-center gap-1.5 font-display text-[12.5px] font-semibold uppercase tracking-[0.1em] text-slate-500">
         <ListOrdered size={13} /> Recent Orders — {selected}
       </h3>
@@ -184,7 +188,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
     </div>
   );
   const orderBookCard = (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4">
       <h3 className="mb-2 flex items-center gap-1.5 font-display text-[12.5px] font-semibold uppercase tracking-[0.1em] text-slate-500">
         <Layers size={13} /> Order Book
       </h3>
@@ -263,7 +267,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
       {watchlistCard}
 
       <div className="space-y-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-xl border border-slate-200 bg-surface p-4">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">

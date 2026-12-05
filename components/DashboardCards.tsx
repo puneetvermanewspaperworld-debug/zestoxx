@@ -47,7 +47,7 @@ export function MarketMoversCard() {
   const view = equityMoversCard(loading ? null : res);
   const note = view.kind === "ok" ? moversNote(open, [...view.gainers, ...view.losers]) : null;
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4" data-testid="market-movers-card">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4" data-testid="market-movers-card">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="flex flex-wrap items-center gap-1.5 font-display text-[13px] font-semibold text-slate-900">
           Market Movers
@@ -85,7 +85,7 @@ export function FuturesGainersCard() {
   const { res, loading } = useMovers<FutureMovers>("view=futures");
   const view = futuresGainers(loading ? null : res);
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4" data-testid="futures-gainers-card">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4" data-testid="futures-gainers-card">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="font-display text-[13px] font-semibold text-slate-900">Futures gainers</h3>
         <Link href="/app/movers" className="text-[11.5px] font-medium text-blue-600 hover:underline">
@@ -129,7 +129,7 @@ export function FiiDiiSummaryCard() {
   }, []);
   const s = fiiDiiSummary(rows);
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4" data-testid="fii-dii-card">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4" data-testid="fii-dii-card">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="font-display text-[13px] font-semibold text-slate-900">FII / DII</h3>
         <Link href="/app/fiidii" className="text-[11.5px] font-medium text-blue-600 hover:underline">

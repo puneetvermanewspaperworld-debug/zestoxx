@@ -111,7 +111,7 @@ export default function TradePhone(p: TradePhoneProps) {
   ) : null;
 
   const header = (
-    <header data-testid="trade-header" style={{ height: HEADER_PX }} className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-1">
+    <header data-testid="trade-header" style={{ height: HEADER_PX }} className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-surface px-1">
       {backButton}
       {titleBlock}
       {chainToggle}
@@ -129,7 +129,7 @@ export default function TradePhone(p: TradePhoneProps) {
           disabled={!chain}
           onClick={() => buyAtm(t)}
           data-testid={t === "CE" ? "paper-buy-call" : "paper-buy-put"}
-          className={"min-h-[44px] rounded-md text-[13px] font-semibold leading-tight text-white disabled:opacity-40 " + (small ? "shrink-0 whitespace-nowrap px-2.5 " : "flex-1 px-1 ") + (t === "CE" ? "bg-emerald-500" : "bg-rose-500")}
+          className={"min-h-[44px] rounded-md text-[13px] font-semibold leading-tight text-white disabled:opacity-40 " + (small ? "shrink-0 whitespace-nowrap px-2.5 " : "flex-1 px-1 ") + (t === "CE" ? "bg-up-500" : "bg-down-500")}
         >
           {t === "CE" ? `${PAPER_BUY} Call` : `${PAPER_BUY} Put`}
         </button>
@@ -137,10 +137,10 @@ export default function TradePhone(p: TradePhoneProps) {
     </>
   ) : (
     <>
-      <button type="button" disabled={!(p.price > 0)} onClick={() => openAction({ kind: "order", symbol: p.selected, side: "buy" })} data-testid="paper-buy" className={"min-h-[44px] rounded-md bg-emerald-500 text-[13px] font-semibold text-white disabled:opacity-40 " + (small ? "shrink-0 whitespace-nowrap px-2.5" : "flex-1")}>
+      <button type="button" disabled={!(p.price > 0)} onClick={() => openAction({ kind: "order", symbol: p.selected, side: "buy" })} data-testid="paper-buy" className={"min-h-[44px] rounded-md bg-up-500 text-[13px] font-semibold text-white disabled:opacity-40 " + (small ? "shrink-0 whitespace-nowrap px-2.5" : "flex-1")}>
         {PAPER_BUY}
       </button>
-      <button type="button" disabled={!(p.price > 0)} onClick={() => openAction({ kind: "order", symbol: p.selected, side: "sell" })} data-testid="paper-sell" className={"min-h-[44px] rounded-md bg-rose-500 text-[13px] font-semibold text-white disabled:opacity-40 " + (small ? "shrink-0 whitespace-nowrap px-2.5" : "flex-1")}>
+      <button type="button" disabled={!(p.price > 0)} onClick={() => openAction({ kind: "order", symbol: p.selected, side: "sell" })} data-testid="paper-sell" className={"min-h-[44px] rounded-md bg-down-500 text-[13px] font-semibold text-white disabled:opacity-40 " + (small ? "shrink-0 whitespace-nowrap px-2.5" : "flex-1")}>
         {PAPER_SELL}
       </button>
     </>
@@ -156,7 +156,7 @@ export default function TradePhone(p: TradePhoneProps) {
   // opens at the spot, and a contract sheet from a tap.
   const prevClose = 1 + p.chg / 100 > 0 ? p.price / (1 + p.chg / 100) : p.price;
   const chainView = (
-    <section data-testid="chain-tab" aria-label="Option chain" className="flex min-h-0 flex-1 flex-col bg-white">
+    <section data-testid="chain-tab" aria-label="Option chain" className="flex min-h-0 flex-1 flex-col bg-surface">
       {chain ? (
         <>
           <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
@@ -210,10 +210,10 @@ export default function TradePhone(p: TradePhoneProps) {
   };
 
   return (
-    <div data-testid="trade-screen" data-mode={p.mode} className={"fixed inset-0 z-30 flex flex-col overflow-hidden " + (p.theme === "dark" ? "zx-dark" : "bg-slate-50")}>
+    <div data-testid="trade-screen" data-mode={p.mode} className={"fixed inset-0 z-30 flex flex-col overflow-hidden " + (p.theme === "dark" ? "zx-dark" : "zx-light bg-slate-50")}>
       {landscape ? null : header}
       {view === "chart" ? (
-        <section data-testid="chart-block" aria-label="Chart" className="min-h-0 flex-1 bg-white">
+        <section data-testid="chart-block" aria-label="Chart" className="min-h-0 flex-1 bg-surface">
           {p.renderChart(layout)}
         </section>
       ) : (

@@ -13,9 +13,9 @@ export default function Sidebar() {
   const segment = pathname.split("/")[2] || "dashboard";
 
   return (
-    <div className="hidden w-[168px] shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+    <div className="hidden w-[168px] shrink-0 flex-col border-r border-slate-200 bg-surface md:flex">
       <Link href="/" className="flex items-center gap-2 px-4 py-4">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600 font-display text-[13px] font-bold text-slate-50">
+        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-accent font-display text-[13px] font-bold text-white">
           Z
         </div>
         <span className="font-display text-[15px] font-semibold tracking-tight">ZESTOXX</span>
@@ -39,7 +39,7 @@ export default function Sidebar() {
               <Icon size={15} />
               {n.label}
               {n.id === "alerts" && alerts.length > 0 && (
-                <span className="ml-auto rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-slate-50">
+                <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">
                   {alerts.length}
                 </span>
               )}

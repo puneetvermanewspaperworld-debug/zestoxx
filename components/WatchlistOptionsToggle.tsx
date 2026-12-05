@@ -5,9 +5,9 @@ import Link from "next/link";
 export default function WatchlistOptionsToggle({ active }: { active: "watchlist" | "options" }) {
   const item = (on: boolean) =>
     "flex-1 rounded px-4 py-1.5 text-center text-[12.5px] font-medium sm:flex-none " +
-    (on ? "bg-blue-600 text-slate-50" : "text-slate-500 hover:text-slate-900");
+    (on ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900");
   return (
-    <nav aria-label="Watchlist or Options" className="flex gap-1 rounded-md border border-slate-200 bg-white p-0.5 sm:w-fit">
+    <nav aria-label="Watchlist or Options" className="flex gap-1 rounded-md border border-slate-200 bg-surface p-0.5 sm:w-fit">
       <Link href="/app/watchlist" aria-current={active === "watchlist" ? "page" : undefined} className={item(active === "watchlist")}>
         Watchlist
       </Link>

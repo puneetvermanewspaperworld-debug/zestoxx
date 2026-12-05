@@ -62,7 +62,7 @@ export default function MarketsView() {
   );
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-4">
         <div>
           <h2 className="font-display text-[15px] font-semibold text-slate-900">Markets</h2>
@@ -75,7 +75,7 @@ export default function MarketsView() {
             onClick={() => setView("table")}
             className={
               "flex items-center gap-1 rounded px-2.5 py-1 text-[11.5px] font-medium " +
-              (view === "table" ? "bg-blue-600 text-slate-50" : "text-slate-500")
+              (view === "table" ? "bg-accent text-white" : "text-slate-500")
             }
           >
             <Table2 size={12} /> Table
@@ -84,7 +84,7 @@ export default function MarketsView() {
             onClick={() => setView("heatmap")}
             className={
               "flex items-center gap-1 rounded px-2.5 py-1 text-[11.5px] font-medium " +
-              (view === "heatmap" ? "bg-blue-600 text-slate-50" : "text-slate-500")
+              (view === "heatmap" ? "bg-accent text-white" : "text-slate-500")
             }
           >
             <Grid3x3 size={12} /> Heatmap
@@ -144,8 +144,8 @@ export default function MarketsView() {
             const intensity = Math.min(1, Math.abs(r.chg) / 4);
             const bg =
               r.chg >= 0
-                ? `rgba(52,211,153,${0.12 + intensity * 0.55})`
-                : `rgba(248,113,113,${0.12 + intensity * 0.55})`;
+                ? `rgb(var(--heat-up) / ${0.12 + intensity * 0.55})`
+                : `rgb(var(--heat-down) / ${0.12 + intensity * 0.55})`;
             return (
               <div
                 key={r.id}

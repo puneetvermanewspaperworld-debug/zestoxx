@@ -48,7 +48,7 @@ function IntradayChart({ candles, prevClose }: { candles: Candle5[]; prevClose: 
   const y = (v: number) => H - PAD - ((v - lo) / span) * (H - 2 * PAD);
   const pts = closes.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const up = closes[closes.length - 1] >= prevClose;
-  const stroke = up ? "#10b981" : "#f43f5e";
+  const stroke = up ? "var(--color-emerald-500)" : "var(--color-rose-500)";
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -61,7 +61,7 @@ function IntradayChart({ candles, prevClose }: { candles: Candle5[]; prevClose: 
         x2={W - PAD}
         y1={y(prevClose)}
         y2={y(prevClose)}
-        stroke="#94a3b8"
+        stroke="var(--color-slate-400)"
         strokeDasharray="3 3"
         strokeWidth="1"
       />
@@ -129,7 +129,7 @@ function ChainTab({
 
   const cell = (selected: boolean, itm: boolean) =>
     "w-full rounded px-2 py-1 font-mono text-[12px] " +
-    (selected ? "bg-blue-600 text-white" : itm ? "bg-slate-50 hover:bg-blue-50" : "hover:bg-blue-50");
+    (selected ? "bg-accent text-white" : itm ? "bg-slate-50 hover:bg-blue-50" : "hover:bg-blue-50");
 
   return (
     <table className="w-full text-[12px]">
@@ -295,7 +295,7 @@ export default function OptionOrderSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4 phone:items-stretch phone:p-0 phone:sm:items-stretch phone:sm:p-0"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4 phone:items-stretch phone:p-0 phone:sm:items-stretch phone:sm:p-0"
       onClick={onClose}
     >
       <div
@@ -303,7 +303,7 @@ export default function OptionOrderSheet({
         aria-modal="true"
         aria-labelledby="order-sheet-title"
         data-testid="option-sheet"
-        className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:max-w-lg sm:rounded-xl phone:h-dvh phone:max-h-none phone:max-w-none phone:rounded-none phone:sm:max-w-none phone:sm:rounded-none"
+        className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-xl sm:max-w-lg sm:rounded-xl phone:h-dvh phone:max-h-none phone:max-w-none phone:rounded-none phone:sm:max-w-none phone:sm:rounded-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -456,17 +456,17 @@ export default function OptionOrderSheet({
 
         {/* a phone: Buy and Sell open the order screen; a wide screen keeps the form below */}
         {onPhone ? (
-          <div className="border-t border-slate-200 bg-white p-3 pb-[calc(12px+env(safe-area-inset-bottom))]" data-testid="option-sheet-actions">
+          <div className="border-t border-slate-200 bg-surface p-3 pb-[calc(12px+env(safe-area-inset-bottom))]" data-testid="option-sheet-actions">
             {sellIntent && held === 0 && (
               <p data-testid="sell-not-held" className="mb-2 text-[12px] text-amber-700">
                 {SELL_NOT_HELD}
               </p>
             )}
             <div className="grid grid-cols-2 gap-5">
-              <button type="button" disabled={!quote} data-testid="option-buy" onClick={() => openAction({ kind: "option", underlying: chain.underlying, expiry: chain.expiry, strike, type, side: "buy" })} className="h-[var(--btn-primary-h)] rounded-lg bg-emerald-600 text-[14px] font-semibold text-white disabled:opacity-40">
+              <button type="button" disabled={!quote} data-testid="option-buy" onClick={() => openAction({ kind: "option", underlying: chain.underlying, expiry: chain.expiry, strike, type, side: "buy" })} className="h-[var(--btn-primary-h)] rounded-lg bg-up-600 text-[14px] font-semibold text-white disabled:opacity-40">
                 {PAPER_BUY}
               </button>
-              <button type="button" disabled={!quote} data-testid="option-sell" onClick={() => openAction({ kind: "option", underlying: chain.underlying, expiry: chain.expiry, strike, type, side: "sell" })} className="h-[var(--btn-primary-h)] rounded-lg bg-rose-600 text-[14px] font-semibold text-white disabled:opacity-40">
+              <button type="button" disabled={!quote} data-testid="option-sell" onClick={() => openAction({ kind: "option", underlying: chain.underlying, expiry: chain.expiry, strike, type, side: "sell" })} className="h-[var(--btn-primary-h)] rounded-lg bg-down-600 text-[14px] font-semibold text-white disabled:opacity-40">
                 {PAPER_SELL}
               </button>
             </div>
@@ -490,7 +490,7 @@ export default function OptionOrderSheet({
                 min={1}
                 value={lots}
                 onChange={(e) => setLots(Math.max(1, parseInt(e.target.value) || 1))}
-                className="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400"
+                className="mt-0.5 w-full rounded-md border border-slate-200 bg-surface px-2 py-1.5 font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400"
               />
             </div>
             <div className="flex-1 text-[11.5px] text-slate-500">
@@ -519,7 +519,7 @@ export default function OptionOrderSheet({
               type="button"
               onClick={() => submit("sell")}
               disabled={!quote}
-              className="min-h-[44px] flex-1 rounded-md bg-rose-500 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="min-h-[44px] flex-1 rounded-md bg-down-500 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               {PAPER_SELL}
             </button>
@@ -527,7 +527,7 @@ export default function OptionOrderSheet({
               type="button"
               onClick={() => submit("buy")}
               disabled={!quote}
-              className="min-h-[44px] flex-1 rounded-md bg-emerald-500 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="min-h-[44px] flex-1 rounded-md bg-up-500 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               {PAPER_BUY}
             </button>

@@ -25,7 +25,7 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={"rounded-md px-2.5 py-1 text-[12px] font-medium " + (value === o.id ? "bg-blue-600 text-slate-50" : "text-slate-500 hover:text-slate-900")}
+          className={"rounded-md px-2.5 py-1 text-[12px] font-medium " + (value === o.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")}
         >
           {o.text}
         </button>
@@ -37,7 +37,7 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
 const th = "whitespace-nowrap px-1.5 py-1.5 text-right text-[12px] font-medium text-slate-500 md:px-2.5 md:text-[11px]";
 const td = "min-w-[72px] whitespace-nowrap px-1.5 py-1.5 text-right font-mono text-[12px] text-slate-800 md:min-w-0 md:px-2.5";
 // the row label: pinned on the left, short, and allowed two lines on phones
-const labelCell = "w-[84px] min-w-[84px] bg-white px-1.5 py-1.5 text-[12px] leading-tight text-slate-600 md:w-auto md:px-2.5";
+const labelCell = "w-[84px] min-w-[84px] bg-surface px-1.5 py-1.5 text-[12px] leading-tight text-slate-600 md:w-auto md:px-2.5";
 /** "low confidence" under a figure whose price is shaky; the reason is its tooltip and is spelled out under the table. */
 const lowBadge = (why: string) => (
   <span title={why} className="block whitespace-normal text-center text-[12px] font-normal leading-tight text-amber-600 md:text-[10px]">
@@ -127,7 +127,7 @@ export default function StrikeCompare({
   );
 
   return (
-    <Fold label="Strike comparison" title="Which strike? In-the-money, at-the-money or out-of-the-money" headingClass="font-display text-[15px] font-semibold text-slate-900" className="rounded-xl border border-slate-200 bg-white p-3 md:p-4 max-md:rounded-none max-md:border-0 max-md:border-t max-md:px-0 max-md:py-3">
+    <Fold label="Strike comparison" title="Which strike? In-the-money, at-the-money or out-of-the-money" headingClass="font-display text-[15px] font-semibold text-slate-900" className="rounded-xl border border-slate-200 bg-surface p-3 md:p-4 max-md:rounded-none max-md:border-0 max-md:border-t max-md:px-0 max-md:py-3">
       <p className="mt-1 text-[12.5px] font-semibold text-slate-900">Comparing {state.dir === "PE" ? "puts" : "calls"}</p>
       <p className="mt-1 text-[11.5px] leading-snug text-slate-500">
         {name} at {nf(m.spot, 2)}, {nf(m.dte, m.dte % 1 ? 1 : 0)} day{m.dte === 1 ? "" : "s"} to expiry. Exit {holdTxt}.{" "}
@@ -208,7 +208,7 @@ export default function StrikeCompare({
                 </td>
                 {grid[mi].map((v, ci) => {
                   const a = v == null ? 0 : 0.07 + 0.5 * Math.min(1, Math.abs(v) / mx);
-                  const bg = v == null ? undefined : v < 0 ? `rgba(244,63,94,${a.toFixed(2)})` : `rgba(16,185,129,${a.toFixed(2)})`;
+                  const bg = v == null ? undefined : v < 0 ? `rgb(var(--cell-down) / ${a.toFixed(2)})` : `rgb(var(--cell-up) / ${a.toFixed(2)})`;
                   return (
                     <td key={ci} style={{ background: bg }} className={td + (ci === bestIdx[mi] && v != null ? " font-bold ring-1 ring-inset ring-slate-900/40" : "")}>
                       {fmtV(v)}

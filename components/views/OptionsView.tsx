@@ -48,7 +48,7 @@ function DesktopOptionsView() {
   return (
     <div className="space-y-3">
       <WatchlistOptionsToggle active="options" />
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
           <div>
             <h2 className="flex flex-wrap items-center gap-2 font-display text-[15px] font-semibold text-slate-900">
@@ -74,7 +74,7 @@ function DesktopOptionsView() {
                   onClick={() => setSelected(s.id)}
                   className={
                     "rounded px-2.5 py-1 text-[11.5px] font-medium " +
-                    (selected === s.id ? "bg-blue-600 text-slate-50" : "text-slate-500 hover:text-slate-900")
+                    (selected === s.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
                   }
                 >
                   {s.id}
@@ -115,7 +115,7 @@ function DesktopOptionsView() {
                       type="button"
                       disabled={!atm}
                       onClick={() => atm && setContract({ underlying: chain.underlying, expiry: chain.expiry, ...atm, sell: true })}
-                      className="rounded-md bg-rose-500 px-2 py-2 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                      className="rounded-md bg-down-500 px-2 py-2 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
                       {type === "CE" ? `${PAPER_SELL} Call` : `${PAPER_SELL} Put`}
                       {atm && <span className="block text-[10.5px] font-normal opacity-90">ATM {atm.strike}</span>}

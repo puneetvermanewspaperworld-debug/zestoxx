@@ -18,21 +18,21 @@ export function ToolRail({ api, open, onToggle, favs, onToggleFav, menu }: { /**
   const ordered = [...TOOLS.filter((t) => t.id === "select"), ...pinFirst(TOOLS.filter((t) => t.id !== "select"), favs, (t) => t.id)];
   return (
     <div className="pointer-events-none absolute bottom-1 left-1 top-1 z-20 flex flex-col items-start gap-1" data-testid="tool-rail" data-open={open ? "1" : "0"}>
-      <button type="button" aria-label={open ? "Hide drawing tools" : "Show drawing tools"} aria-expanded={open} data-testid="rail-toggle" onClick={onToggle} className={tap44(false) + " shrink-0 bg-white/95 shadow ring-1 ring-slate-200"}>
+      <button type="button" aria-label={open ? "Hide drawing tools" : "Show drawing tools"} aria-expanded={open} data-testid="rail-toggle" onClick={onToggle} className={tap44(false) + " shrink-0 bg-surface/95 shadow ring-1 ring-slate-200"}>
         {open ? <ChevronLeft size={18} aria-hidden /> : <PencilRuler size={18} aria-hidden />}
       </button>
       {menu && (
-        <button type="button" aria-label={`Drawing actions: ${menu.count} ${menu.count === 1 ? "drawing" : "drawings"}`} data-testid="rail-menu" onClick={menu.onOpen} className={tap44(false) + " pointer-events-auto relative shrink-0 bg-white/95 shadow ring-1 ring-slate-200"}>
+        <button type="button" aria-label={`Drawing actions: ${menu.count} ${menu.count === 1 ? "drawing" : "drawings"}`} data-testid="rail-menu" onClick={menu.onOpen} className={tap44(false) + " pointer-events-auto relative shrink-0 bg-surface/95 shadow ring-1 ring-slate-200"}>
           <ListChecks size={18} aria-hidden />
           {menu.count > 0 && (
-            <span data-testid="rail-menu-count" className="pointer-events-none absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-blue-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+            <span data-testid="rail-menu-count" className="pointer-events-none absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-white">
               {menu.count}
             </span>
           )}
         </button>
       )}
       {open && (
-        <div role="toolbar" aria-label="Drawing tools" className="pointer-events-auto flex min-h-0 flex-col gap-0.5 overflow-y-auto rounded-lg bg-white/95 p-0.5 shadow ring-1 ring-slate-200">
+        <div role="toolbar" aria-label="Drawing tools" className="pointer-events-auto flex min-h-0 flex-col gap-0.5 overflow-y-auto rounded-lg bg-surface/95 p-0.5 shadow ring-1 ring-slate-200">
           <button type="button" aria-pressed={pinning} aria-label={pinning ? "Done starring tools" : "Star tools to pin them to the top"} title="Star tools to pin them to the top" data-testid="tool-pin-mode" onClick={() => setPinning((v) => !v)} className={tap44(pinning) + " shrink-0"}>
             <Star size={18} aria-hidden fill={pinning ? "currentColor" : "none"} />
           </button>
@@ -63,7 +63,7 @@ export function QuickBar({ api, offset = "top-1", flow = false, minimal = false 
   const Active = TOOL_ICON[api.tool];
   return (
     <div className={flow ? "pointer-events-none flex flex-col items-center gap-1" : "pointer-events-none absolute inset-x-0 z-20 flex flex-col items-end gap-1 pl-14 pr-16 " + offset} data-testid="quick-bar-wrap">
-      <div role="toolbar" aria-label="Quick tools" data-testid="quick-bar" className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-white/95 p-0.5 shadow ring-1 ring-slate-200">
+      <div role="toolbar" aria-label="Quick tools" data-testid="quick-bar" className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-surface/95 p-0.5 shadow ring-1 ring-slate-200">
         {api.tool !== "select" && (
           <button type="button" aria-label="Done drawing" title="Done: back to select" data-testid="done" onClick={() => api.setTool("select")} className={tap44(true) + " rounded-full"}>
             <Active size={16} aria-hidden />
@@ -89,7 +89,7 @@ export function QuickBar({ api, offset = "top-1", flow = false, minimal = false 
         )}
       </div>
       {api.tool !== "select" && (
-        <p data-testid="tool-hint" className="pointer-events-none rounded-full bg-slate-900/85 px-3 py-1 text-[11.5px] text-white">
+        <p data-testid="tool-hint" className="pointer-events-none rounded-full bg-black/85 px-3 py-1 text-[11.5px] text-white">
           {TOOL_HINT[api.tool]}
         </p>
       )}

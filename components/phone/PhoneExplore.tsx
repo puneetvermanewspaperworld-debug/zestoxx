@@ -33,7 +33,7 @@ function IndexCard({ id, title }: { id: "NIFTY50" | "BANKNIFTY" | "SENSEX"; titl
   const sym = SYMBOL_MAP[id];
   const chg = chgFor(id);
   return (
-    <Link href={`/app/trade/${id}`} data-testid={`index-card-${id}`} className="flex min-h-[44px] min-w-[150px] flex-1 flex-col rounded-xl border border-slate-200 bg-white p-3">
+    <Link href={`/app/trade/${id}`} data-testid={`index-card-${id}`} className="flex min-h-[44px] min-w-[150px] flex-1 flex-col rounded-xl border border-slate-200 bg-surface p-3">
       <span className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{title}</span>
         {showTag && (
@@ -63,7 +63,7 @@ export default function PhoneExplore() {
           const Icon = t.icon;
           return (
             <li key={t.id}>
-              <Link href={t.href} data-testid={`explore-${t.id}`} className="flex min-h-[88px] flex-col justify-between rounded-xl border border-slate-200 bg-white p-3">
+              <Link href={t.href} data-testid={`explore-${t.id}`} className="flex min-h-[88px] flex-col justify-between rounded-xl border border-slate-200 bg-surface p-3">
                 <Icon size={20} className="text-blue-600" aria-hidden />
                 <span>
                   <span className="block text-[14px] font-semibold text-slate-900">{t.label}</span>
@@ -81,7 +81,7 @@ export default function PhoneExplore() {
             const Icon = m.icon;
             return (
               <li key={m.id}>
-                <Link href={m.href} data-testid={`explore-more-${m.id}`} className="flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700">
+                <Link href={m.href} data-testid={`explore-more-${m.id}`} className="flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-surface px-3 text-[13px] font-medium text-slate-700">
                   <Icon size={15} aria-hidden /> {m.label}
                 </Link>
               </li>

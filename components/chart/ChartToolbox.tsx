@@ -120,7 +120,7 @@ function Properties({ d, api, cloneBy, levelAlert }: { d: Drawing; api: Drawings
             onChange={(e) => setPrice(e.target.value)}
             onBlur={commitPrice}
             onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), undefined)}
-            className="w-28 min-h-[44px] rounded-md border border-slate-200 bg-white px-2 font-mono text-[12px] outline-none focus:border-blue-400"
+            className="w-28 min-h-[44px] rounded-md border border-slate-200 bg-surface px-2 font-mono text-[12px] outline-none focus:border-blue-400"
           />
         </label>
       )}
@@ -146,7 +146,7 @@ function Properties({ d, api, cloneBy, levelAlert }: { d: Drawing; api: Drawings
       {d.kind === "text" && (
         <label className="flex items-center gap-1 text-[11.5px] text-slate-600">
           Text
-          <input data-testid="note-text" value={text} maxLength={120} disabled={d.locked} onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), undefined)} className="w-40 min-h-[44px] rounded-md border border-slate-200 bg-white px-2 text-[12px] outline-none focus:border-blue-400" />
+          <input data-testid="note-text" value={text} maxLength={120} disabled={d.locked} onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), undefined)} className="w-40 min-h-[44px] rounded-md border border-slate-200 bg-surface px-2 text-[12px] outline-none focus:border-blue-400" />
         </label>
       )}
       {d.kind === "rect" && (

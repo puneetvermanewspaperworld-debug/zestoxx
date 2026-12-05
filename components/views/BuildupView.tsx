@@ -48,14 +48,14 @@ function HelpModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="buildup-help-title"
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-5 shadow-xl"
+        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-surface p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-start justify-between gap-3">
@@ -119,16 +119,16 @@ function HelpModal({ onClose }: { onClose: () => void }) {
 /** Text colour that stays readable on each class's solid badge. */
 const BADGE_TEXT: Record<Buildup, string> = {
   "long-buildup": "text-white",
-  "short-covering": "text-slate-900",
+  "short-covering": "text-ink",
   "short-buildup": "text-white",
-  "long-unwinding": "text-slate-900",
+  "long-unwinding": "text-ink",
 };
 
 /** Badge fills: darker than the heatmap swatches where the label is white, so it reads at 4.5:1 or better. */
 const BADGE_BG: Record<Buildup, string> = {
-  "long-buildup": "bg-emerald-700",
+  "long-buildup": "bg-up-700",
   "short-covering": "bg-teal-300",
-  "short-buildup": "bg-rose-700",
+  "short-buildup": "bg-down-700",
   "long-unwinding": "bg-orange-300",
 };
 
@@ -160,7 +160,7 @@ function HeatSide({ b, maxOi, side }: { b: LegBuildup; maxOi: number; side: "cal
       <div
         className={"absolute inset-y-1.5 rounded " + (call ? "right-0" : "left-0")}
         // always wide enough to sit behind the badge + figures, then grows with the OI change
-        style={{ width: `calc(104px + (100% - 104px) * ${ratio.toFixed(3)})`, background: `rgba(${meta.rgb.join(",")},${0.16 + ratio * 0.3})` }}
+        style={{ width: `calc(104px + (100% - 104px) * ${ratio.toFixed(3)})`, background: `rgb(${b.kind === "long-buildup" ? "var(--cell-up)" : b.kind === "short-buildup" ? "var(--cell-down)" : meta.rgb.join(" ")} / ${0.16 + ratio * 0.3})` }}
         aria-hidden
       />
       <div
@@ -194,7 +194,7 @@ function Heatmap({ grid, maxOi, since }: { grid: GridRow[]; maxOi: number; since
           {BUILDUP_ORDER.map((k) => (
             <li
               key={k}
-              className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-0.5 pl-1 pr-2.5 text-[10.5px] text-slate-600"
+              className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-surface py-0.5 pl-1 pr-2.5 text-[10.5px] text-slate-600"
               title={BUILDUP_META[k].meaning}
             >
               <span
@@ -213,7 +213,7 @@ function Heatmap({ grid, maxOi, since }: { grid: GridRow[]; maxOi: number; since
         </ul>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
         <div className="grid grid-cols-[1fr_76px_1fr] border-b border-slate-200 bg-slate-50 text-[10.5px] font-semibold uppercase tracking-wider sm:grid-cols-[1fr_96px_1fr]">
           <div className="px-3 py-2 text-right text-rose-500">Calls · CE</div>
           <div className="py-2 text-center text-slate-500">Strike</div>
@@ -232,7 +232,7 @@ function Heatmap({ grid, maxOi, since }: { grid: GridRow[]; maxOi: number; since
               <div className="flex flex-col items-center justify-center border-x border-slate-100 py-1">
                 <span className="font-mono text-[12.5px] font-semibold text-slate-900">{g.strike}</span>
                 {g.isAtm && (
-                  <span className="mt-0.5 rounded-full bg-blue-600 px-1.5 text-[8.5px] font-bold uppercase tracking-wide text-white">
+                  <span className="mt-0.5 rounded-full bg-accent px-1.5 text-[8.5px] font-bold uppercase tracking-wide text-white">
                     ATM
                   </span>
                 )}
@@ -285,7 +285,7 @@ function Summary({
             <div
               key={k}
               className={
-                "relative overflow-hidden rounded-lg border bg-white py-2.5 pl-4 pr-3 " +
+                "relative overflow-hidden rounded-lg border bg-surface py-2.5 pl-4 pr-3 " +
                 (top ? "border-slate-300 shadow-sm" : "border-slate-200")
               }
             >
@@ -362,7 +362,7 @@ export default function BuildupView() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
           <div>
             <h2 className="font-display text-[16px] font-semibold text-slate-900">Long / Short Buildup</h2>
@@ -390,7 +390,7 @@ export default function BuildupView() {
                 onClick={() => setIndex(t.id)}
                 className={
                   "rounded-md px-3 py-1.5 text-[12px] font-medium " +
-                  (index === t.id ? "bg-blue-600 text-slate-50" : "text-slate-500 hover:text-slate-900")
+                  (index === t.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
                 }
               >
                 {t.label}
@@ -402,7 +402,7 @@ export default function BuildupView() {
               aria-label="Expiry"
               value={chain.expiry}
               onChange={(e) => setExpiryFor((m) => ({ ...m, [index]: e.target.value }))}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] font-medium text-slate-900 outline-none focus:border-blue-400"
+              className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-[12px] font-medium text-slate-900 outline-none focus:border-blue-400"
             >
               {chain.expiries.map((e) => (
                 <option key={e} value={e}>
@@ -471,7 +471,7 @@ export default function BuildupView() {
                           onClick={() => setBasis(id)}
                           className={
                             "rounded-md px-2.5 py-1 text-[11.5px] font-medium " +
-                            (basis === id ? "bg-blue-600 text-slate-50" : "text-slate-500 hover:text-slate-900")
+                            (basis === id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
                           }
                         >
                           {text}

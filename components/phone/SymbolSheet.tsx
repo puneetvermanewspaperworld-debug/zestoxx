@@ -121,10 +121,10 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
         )}
 
         <div className="mt-[var(--sheet-gap)] grid grid-cols-2 gap-5 px-2">
-          <button type="button" disabled={!canOrder} onClick={() => (setSelected(symbol), openAction({ kind: "order", symbol, side: "buy" }))} data-testid="sheet-buy" className="h-[var(--btn-primary-h)] rounded-lg bg-emerald-500 text-[14px] font-semibold text-white disabled:opacity-40">
+          <button type="button" disabled={!canOrder} onClick={() => (setSelected(symbol), openAction({ kind: "order", symbol, side: "buy" }))} data-testid="sheet-buy" className="h-[var(--btn-primary-h)] rounded-lg bg-up-500 text-[14px] font-semibold text-white disabled:opacity-40">
             Buy
           </button>
-          <button type="button" disabled={!canOrder} onClick={() => (setSelected(symbol), openAction({ kind: "order", symbol, side: "sell" }))} data-testid="sheet-sell" className="h-[var(--btn-primary-h)] rounded-lg bg-rose-500 text-[14px] font-semibold text-white disabled:opacity-40">
+          <button type="button" disabled={!canOrder} onClick={() => (setSelected(symbol), openAction({ kind: "order", symbol, side: "sell" }))} data-testid="sheet-sell" className="h-[var(--btn-primary-h)] rounded-lg bg-down-500 text-[14px] font-semibold text-white disabled:opacity-40">
             Sell
           </button>
         </div>
@@ -181,7 +181,7 @@ function DayRange({ symbol, type, price }: { symbol: string; type: RowQuote["typ
           </div>
           <div className="relative mt-2 h-1.5 rounded-full bg-slate-100">
             {price != null && range.high > range.low && (
-              <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600" style={{ left: `${Math.min(100, Math.max(0, ((price - range.low) / (range.high - range.low)) * 100))}%` }} />
+              <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" style={{ left: `${Math.min(100, Math.max(0, ((price - range.low) / (range.high - range.low)) * 100))}%` }} />
             )}
           </div>
           {range.open > 0 && <p className="mt-2 font-mono text-[11.5px] text-slate-500">Open {fmt(range.open, type)}</p>}

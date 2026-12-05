@@ -53,7 +53,7 @@ export default function SipScreen({ onClose, onLeave }: { onClose: () => void; o
             <p className="text-[12px] text-slate-500">Each installment runs on a weekday after the 9:15 IST open, while Zestoxx is open.</p>
           </div>
         </FormCard>
-        <button type="button" data-testid="result-sips" onClick={() => onLeave("/app/orders?tab=sips")} className="h-11 w-full rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-blue-700">
+        <button type="button" data-testid="result-sips" onClick={() => onLeave("/app/orders?tab=sips")} className="h-11 w-full rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
           View SIPs
         </button>
       </ActionScreen>
@@ -65,7 +65,7 @@ export default function SipScreen({ onClose, onLeave }: { onClose: () => void; o
       {error && <Notice tone="error" testId="sip-error">{error}</Notice>}
       <FormCard testId="sip-fields">
         <FormRow label="Stock" htmlFor="sip-symbol">
-          <select id="sip-symbol" data-testid="sip-symbol" value={symbol} onChange={(e) => (setSymbol(e.target.value), setError(null))} className="block min-h-[44px] w-full rounded-md border border-slate-200 bg-white px-2 text-slate-900 outline-none focus:border-blue-500">
+          <select id="sip-symbol" data-testid="sip-symbol" value={symbol} onChange={(e) => (setSymbol(e.target.value), setError(null))} className="block min-h-[44px] w-full rounded-md border border-slate-200 bg-surface px-2 text-slate-900 outline-none focus:border-blue-500">
             {SIP_STOCKS.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.id}
@@ -80,7 +80,7 @@ export default function SipScreen({ onClose, onLeave }: { onClose: () => void; o
           <Choice label="Frequency" value={frequency} onChange={(v) => (setFrequency(v), setError(null))} options={[{ id: "weekly", label: "Weekly", testId: "freq-weekly" }, { id: "monthly", label: "Monthly", testId: "freq-monthly" }]} />
         </FormRow>
         <FormRow label="First installment" htmlFor="sip-start">
-          <input id="sip-start" data-testid="sip-start" type="date" min={min} max={max} value={startDate} onChange={(e) => (setStartDate(e.target.value), setError(null))} className="block min-h-[44px] w-full rounded-md border border-slate-200 bg-white px-3 font-mono text-slate-900 outline-none focus:border-blue-500" />
+          <input id="sip-start" data-testid="sip-start" type="date" min={min} max={max} value={startDate} onChange={(e) => (setStartDate(e.target.value), setError(null))} className="block min-h-[44px] w-full rounded-md border border-slate-200 bg-surface px-3 font-mono text-slate-900 outline-none focus:border-blue-500" />
         </FormRow>
       </FormCard>
       <Notice tone="info" testId="sip-note">

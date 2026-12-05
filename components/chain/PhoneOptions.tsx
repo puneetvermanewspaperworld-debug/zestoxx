@@ -39,7 +39,7 @@ export default function PhoneOptions() {
   const today = istDateString();
 
   const header = (
-    <header data-testid="chain-header" className="relative z-50 flex h-14 shrink-0 items-center gap-1.5 bg-white pl-1 pr-3">
+    <header data-testid="chain-header" className="relative z-50 flex h-14 shrink-0 items-center gap-1.5 bg-surface pl-1 pr-3">
       <button type="button" onClick={back} aria-label="Back" data-testid="chain-back" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
         <ArrowLeft size={20} aria-hidden />
       </button>
@@ -68,7 +68,7 @@ export default function PhoneOptions() {
   );
 
   return (
-    <div data-testid="phone-options" className="zx-app flex min-h-0 flex-1 flex-col bg-white">
+    <div data-testid="phone-options" className="zx-app flex min-h-0 flex-1 flex-col bg-surface">
       {isCrypto ? (
         <>
           {header}

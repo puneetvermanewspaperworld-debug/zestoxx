@@ -5,7 +5,7 @@ import React from "react";
 /** A row of tabs that scrolls sideways when there are too many for the width; every tab is 36 px tall with a 44 px tap area. */
 export default function PhoneTabs<T extends string>({ label, value, onChange, tabs, testId }: { label: string; value: T; onChange: (v: T) => void; tabs: { id: T; label: string; count?: number }[]; testId?: string }) {
   return (
-    <div role="tablist" aria-label={label} data-testid={testId} className="flex overflow-x-auto border-b border-slate-200 bg-white px-1">
+    <div role="tablist" aria-label={label} data-testid={testId} className="flex overflow-x-auto border-b border-slate-200 bg-surface px-1">
       {tabs.map((t) => (
         <button
           key={t.id}

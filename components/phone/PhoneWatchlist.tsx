@@ -36,7 +36,7 @@ export default function PhoneWatchlist() {
       <div className="flex h-[var(--tab-strip)] items-center gap-1.5">
         <div role="tablist" aria-label="Watchlists" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
           {names.map((n) => (
-            <button key={n} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => (setCurrent(n), setEditing(false), setConfirmDelete(false))} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600")}>
+            <button key={n} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => (setCurrent(n), setEditing(false), setConfirmDelete(false))} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-blue-600 bg-accent text-white" : "border-slate-200 bg-surface text-slate-600")}>
               {n}
             </button>
           ))}
@@ -51,7 +51,7 @@ export default function PhoneWatchlist() {
       {creating && (
         <form
           data-testid="wl-new-form"
-          className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3"
+          className="space-y-1.5 rounded-xl border border-slate-200 bg-surface p-3"
           onSubmit={(e) => {
             e.preventDefault();
             const err = createList(newName);
@@ -66,7 +66,7 @@ export default function PhoneWatchlist() {
           </label>
           <div className="flex gap-2">
             <input id="wl-name" data-testid="wl-name" value={newName} maxLength={MAX_LIST_NAME} onChange={(e) => (setNewName(e.target.value), setCreateError(null))} placeholder="e.g. Banks" className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-[14px] outline-none focus:border-blue-400" />
-            <button type="submit" data-testid="wl-create" className="min-h-[44px] rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white">
+            <button type="submit" data-testid="wl-create" className="min-h-[44px] rounded-lg bg-accent px-4 text-[13px] font-semibold text-white">
               Create
             </button>
           </div>
@@ -83,7 +83,7 @@ export default function PhoneWatchlist() {
           <span className="flex items-center gap-2">
             {confirmDelete ? (
               <>
-                <button type="button" data-testid="wl-delete-confirm" onClick={() => (deleteList(active), setCurrent(PRIMARY_LIST), setConfirmDelete(false), setEditing(false))} className="min-h-[44px] rounded-lg bg-rose-600 px-3 text-[12.5px] font-semibold text-white">
+                <button type="button" data-testid="wl-delete-confirm" onClick={() => (deleteList(active), setCurrent(PRIMARY_LIST), setConfirmDelete(false), setEditing(false))} className="min-h-[44px] rounded-lg bg-down-600 px-3 text-[12.5px] font-semibold text-white">
                   Delete {active}
                 </button>
                 <button type="button" onClick={() => setConfirmDelete(false)} className="min-h-[44px] rounded-lg border border-slate-200 px-3 text-[12.5px] text-slate-600">
@@ -104,11 +104,11 @@ export default function PhoneWatchlist() {
       </div>
 
       {symbols.length === 0 ? (
-        <p data-testid="wl-empty" className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-[13px] text-slate-500">
+        <p data-testid="wl-empty" className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
           Nothing here yet. Search above for a stock, ETF or index and tap it to add it to {active}.
         </p>
       ) : (
-        <ul className="-mx-3 border-y border-slate-200 bg-white" data-testid="wl-rows">
+        <ul className="-mx-3 border-y border-slate-200 bg-surface" data-testid="wl-rows">
           {symbols.map((s, i) => {
             const q = quotes[s];
             return (
@@ -179,7 +179,7 @@ function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: 
   const shown = q.trim() ? results : [];
   return (
     <div className="relative" data-testid="wl-search">
-      <div className="flex h-[var(--search-h)] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3">
+      <div className="flex h-[var(--search-h)] items-center gap-2 rounded-lg border border-slate-200 bg-surface px-3">
         <Search size={16} className="shrink-0 text-slate-400" aria-hidden />
         <input aria-label="Search stocks, ETFs and indices to add" data-testid="wl-search-input" value={q} onChange={(e) => (setQ(e.target.value), setMessage(null))} placeholder="Search stocks, ETFs, indices…" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-h-[44px] w-full bg-transparent text-[14px] text-slate-900 placeholder-slate-400 outline-none" />
         {q && (
@@ -194,7 +194,7 @@ function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: 
         </p>
       )}
       {shown.length > 0 && (
-        <ul data-testid="wl-results" className="absolute left-1/2 top-full z-40 mt-2 max-h-[60dvh] w-screen -translate-x-1/2 overflow-y-auto border-y border-slate-200 bg-white shadow-md">
+        <ul data-testid="wl-results" className="absolute left-1/2 top-full z-40 mt-2 max-h-[60dvh] w-screen -translate-x-1/2 overflow-y-auto border-y border-slate-200 bg-surface shadow-md">
           {shown.map((r) => {
             const have = taken.includes(r.symbol);
             return (

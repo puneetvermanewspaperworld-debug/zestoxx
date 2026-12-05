@@ -113,7 +113,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
   );
 
   return (
-    <div data-testid="chain-view" className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
+    <div data-testid="chain-view" className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
       {/* the header row, and the controls (sideways: on the header's own line) */}
       <div className={landscape ? "flex shrink-0 items-center border-b border-slate-200" : "contents"}>
       <div className={landscape ? "min-w-0 flex-1" : "contents"}>{top}</div>
@@ -128,7 +128,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
           ).map(([id, label]) => (
             <button key={id} type="button" role="radio" data-compact aria-checked={tab === id} data-testid={`chain-view-${id}`} onClick={() => save({ ...prefs, tab: id })} className={"relative flex h-10 items-center text-[14px] " + (tab === id ? "font-bold text-slate-900" : "font-medium text-chain-quiet")}>
               {label}
-              {tab === id && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-blue-600" />}
+              {tab === id && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent" />}
             </button>
           ))}
         </div>
@@ -148,7 +148,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
           </button>
         </div>
         {picking && (
-          <div role="group" aria-label="Columns to show" data-testid="chain-column-menu" className="absolute right-3 top-full mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          <div role="group" aria-label="Columns to show" data-testid="chain-column-menu" className="absolute right-3 top-full mt-1 w-56 rounded-xl border border-slate-200 bg-surface p-1.5 shadow-lg">
             {TAB_COLS[tab].filter((c) => have.has(c)).map((c) => (
               <button key={c} type="button" aria-pressed={cols.includes(c)} data-testid={`chain-col-${c}`} onClick={() => toggleCol(c)} className={"flex w-full items-center justify-between rounded-lg px-3 text-left text-[13px] " + (cols.includes(c) ? "font-semibold text-blue-700" : "text-slate-700")}>
                 {COL_META[c].label}
@@ -193,7 +193,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
             {/* the thin bar: calls' share of the open interest against puts' (the same totals as the PCR) */}
             {split && (
               <span role="img" aria-label={splitText} title={splitText} data-testid="chain-oi-split" className="absolute inset-x-0 bottom-0 flex h-[3px] overflow-hidden rounded-full bg-slate-200">
-                <i className="block h-full bg-blue-600/60" style={{ width: `${(split.put * 100).toFixed(1)}%` }} />
+                <i className="block h-full bg-accent/60" style={{ width: `${(split.put * 100).toFixed(1)}%` }} />
               </span>
             )}
           </button>
@@ -254,7 +254,7 @@ function StatBar({ chain, stats, open, ivPct, landscape }: { chain: OptionChain;
   ];
   void chain;
   return (
-    <div data-testid="chain-statbar" role="group" aria-label="PCR, Max Pain and ATM IV" className={"flex shrink-0 items-center justify-between gap-x-3 border-t border-slate-200 bg-white px-3 pb-[env(safe-area-inset-bottom)] max-[340px]:flex-wrap max-[340px]:gap-y-0 " + (landscape ? "min-h-6" : "min-h-8")}>
+    <div data-testid="chain-statbar" role="group" aria-label="PCR, Max Pain and ATM IV" className={"flex shrink-0 items-center justify-between gap-x-3 border-t border-slate-200 bg-surface px-3 pb-[env(safe-area-inset-bottom)] max-[340px]:flex-wrap max-[340px]:gap-y-0 " + (landscape ? "min-h-6" : "min-h-8")}>
       {items.map((i) => (
         <span key={i.id} title={i.title ?? undefined} className="flex items-baseline gap-1 whitespace-nowrap">
           <span className="text-[11px] text-chain-quiet">{i.label}</span>

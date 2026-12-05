@@ -37,7 +37,7 @@ function DesktopAlertsView() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="rounded-xl border border-slate-200 bg-surface p-4">
         <h2 className="mb-3 flex items-center gap-1.5 font-display text-[13px] font-semibold text-slate-900">
           <BellRing size={14} /> Set a Price Alert
         </h2>
@@ -80,13 +80,13 @@ function DesktopAlertsView() {
           </div>
           <button
             onClick={addAlert}
-            className="phone:min-h-[44px] phone:min-w-[44px] rounded-md bg-blue-600 px-3 py-1.5 text-[12.5px] font-semibold text-slate-50 hover:opacity-90"
+            className="phone:min-h-[44px] phone:min-w-[44px] rounded-md bg-accent px-3 py-1.5 text-[12.5px] font-semibold text-white hover:opacity-90"
           >
             Create Alert
           </button>
         </div>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="rounded-xl border border-slate-200 bg-surface p-4">
         <h3 className="mb-2 font-display text-[13px] font-semibold text-slate-900">Active Alerts</h3>
         {alerts.length === 0 ? (
           <div className="py-3 text-center text-[12px] text-slate-400">

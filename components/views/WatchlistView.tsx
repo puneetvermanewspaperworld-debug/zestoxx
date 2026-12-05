@@ -41,7 +41,7 @@ function IndexCard({ id, expiryUnderlying }: { id: "NIFTY50" | "BANKNIFTY"; expi
         setSelected(id);
         setActiveView("trade");
       }}
-      className="flex-1 rounded-xl border border-slate-200 bg-white p-3.5 text-left transition-colors hover:border-blue-300"
+      className="flex-1 rounded-xl border border-slate-200 bg-surface p-3.5 text-left transition-colors hover:border-blue-300"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -183,7 +183,7 @@ function PopularGrid({ onOpen }: { onOpen: (l: PopularList) => void }) {
             onClick={() => onOpen(l)}
             className={
               "rounded-lg border p-3 text-left transition-colors hover:border-blue-300 " +
-              (l.editorial ? "border-amber-200 bg-amber-50/50" : "border-slate-200 bg-white")
+              (l.editorial ? "border-amber-200 bg-amber-50/50" : "border-slate-200 bg-surface")
             }
           >
             <div className="flex items-center justify-between gap-2">
@@ -249,7 +249,7 @@ function PopularDetail({ list, onBack, onSaved }: { list: PopularList; onBack: (
                   }}
                   className="w-40 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[12px] text-slate-900 outline-none focus:border-blue-400"
                 />
-                <button type="button" onClick={save} className="rounded-md bg-blue-600 px-2.5 py-1.5 text-[12px] font-medium text-white">
+                <button type="button" onClick={save} className="rounded-md bg-accent px-2.5 py-1.5 text-[12px] font-medium text-white">
                   Save
                 </button>
                 <button type="button" onClick={() => setSaving(false)} className="text-[12px] text-slate-500">
@@ -336,7 +336,7 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
       </div>
       {error && <div className="mt-1 text-[11.5px] text-rose-500">{error}</div>}
       {shown.length > 0 && (
-        <div className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-slate-200 bg-white shadow-lg">
+        <div className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-slate-200 bg-surface shadow-lg">
           {shown.map((r) => (
             <button
               key={r.symbol}
@@ -389,7 +389,7 @@ function CustomListPanel({ name, onDeleted }: { name: string; onDeleted: () => v
                 deleteList(name);
                 onDeleted();
               }}
-              className="rounded-md bg-rose-500 px-2.5 py-1.5 font-medium text-white"
+              className="rounded-md bg-down-500 px-2.5 py-1.5 font-medium text-white"
             >
               Delete
             </button>
@@ -463,7 +463,7 @@ function DesktopWatchlistView() {
         <IndexCard id="BANKNIFTY" expiryUnderlying="BANKNIFTY" />
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-surface">
         <div role="tablist" aria-label="Watchlists" className="flex items-center overflow-x-auto border-b border-slate-200 px-2">
           <button
             role="tab"
@@ -527,9 +527,9 @@ function DesktopWatchlistView() {
                   if (e.key === "Escape") setCreating(false);
                 }}
                 placeholder="Watchlist name"
-                className="w-56 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-900 outline-none focus:border-blue-400"
+                className="w-56 rounded-md border border-slate-200 bg-surface px-2.5 py-1.5 text-[13px] text-slate-900 outline-none focus:border-blue-400"
               />
-              <button type="button" onClick={submitCreate} className="rounded-md bg-blue-600 px-3 py-1.5 text-[12.5px] font-medium text-white">
+              <button type="button" onClick={submitCreate} className="rounded-md bg-accent px-3 py-1.5 text-[12.5px] font-medium text-white">
                 Create
               </button>
               <button type="button" onClick={() => setCreating(false)} className="text-[12.5px] text-slate-500">

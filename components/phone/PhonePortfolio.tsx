@@ -66,7 +66,7 @@ export default function PhonePortfolio() {
         <Stat label="Unrealised P&L" testId="pf-pnl" value={maskPnl(signedINR(totalPnl), hidden)} cls={hidden ? "text-slate-500" : tone(totalPnl)} />
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
         <PhoneTabs label="Portfolio sections" testId="pf-tab" value={tab} onChange={setTab} tabs={[{ id: "holdings", label: "Holdings", count: held.length }, { id: "positions", label: "Positions", count: pos.length }]} />
       </div>
 
@@ -83,7 +83,7 @@ export default function PhonePortfolio() {
       )}
 
       {shown.length === 0 ? (
-        <p data-testid={`pf-empty-${tab}`} className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-[13px] text-slate-500">
+        <p data-testid={`pf-empty-${tab}`} className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
           {tab === "holdings" ? "No settled holdings. Shares you buy appear here once they settle." : "No positions. Trades you make today appear here."}
         </p>
       ) : (
@@ -91,7 +91,7 @@ export default function PhonePortfolio() {
           {shown.map((r) => {
             const type = typeOf(r.id);
             return (
-              <li key={r.id} data-testid={`pf-row-${displayName(r.id)}`} className="rounded-xl border border-slate-200 bg-white p-3">
+              <li key={r.id} data-testid={`pf-row-${displayName(r.id)}`} className="rounded-xl border border-slate-200 bg-surface p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-[14px] font-semibold text-slate-900">{displayName(r.id)}</span>
                   <span data-testid="pf-row-pnl" className={"shrink-0 font-mono text-[13px] font-semibold " + (hidden ? "text-slate-500" : tone(r.pnl))}>
@@ -124,7 +124,7 @@ export default function PhonePortfolio() {
 
 function Stat({ label, value, testId, cls = "text-slate-900" }: { label: string; value: string; testId: string; cls?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3">
+    <div className="rounded-xl border border-slate-200 bg-surface p-3">
       <div className="text-[10.5px] uppercase tracking-wide text-slate-400">{label}</div>
       <div data-testid={testId} className={"mt-1 font-mono text-[16px] font-semibold " + cls}>
         {value}

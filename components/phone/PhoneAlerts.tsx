@@ -25,12 +25,12 @@ export default function PhoneAlerts() {
 
   return (
     <div className="space-y-3" data-testid="phone-alerts">
-      <div className="flex items-end gap-2 rounded-lg border border-slate-200 bg-white p-3">
+      <div className="flex items-end gap-2 rounded-lg border border-slate-200 bg-surface p-3">
         <div className="min-w-0 flex-1">
           <label htmlFor="alert-symbol" className="text-[12px] text-slate-500">
             New alert for
           </label>
-          <select id="alert-symbol" data-testid="alert-symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} className="mt-0.5 block min-h-[44px] w-full rounded-md border border-slate-200 bg-white px-2 text-slate-900 outline-none">
+          <select id="alert-symbol" data-testid="alert-symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} className="mt-0.5 block min-h-[44px] w-full rounded-md border border-slate-200 bg-surface px-2 text-slate-900 outline-none">
             {symbols.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -38,18 +38,18 @@ export default function PhoneAlerts() {
             ))}
           </select>
         </div>
-        <button type="button" data-testid="alert-new" onClick={() => openAction({ kind: "alert", symbol })} className="h-11 shrink-0 rounded-lg bg-blue-600 px-4 text-[14px] font-medium text-white">
+        <button type="button" data-testid="alert-new" onClick={() => openAction({ kind: "alert", symbol })} className="h-11 shrink-0 rounded-lg bg-accent px-4 text-[14px] font-medium text-white">
           New alert
         </button>
       </div>
       {alerts.length === 0 ? (
-        <div data-testid="no-alerts" className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-[13px] text-slate-500">
+        <div data-testid="no-alerts" className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
           No alerts set. Pick a symbol above, or tap Set alert on a symbol&apos;s sheet.
         </div>
       ) : (
         <ul className="space-y-2" data-testid="alert-list">
           {alerts.map((a) => (
-            <li key={a.id} data-testid={`alert-row-${a.id}`} className="rounded-lg border border-slate-200 bg-white p-3">
+            <li key={a.id} data-testid={`alert-row-${a.id}`} className="rounded-lg border border-slate-200 bg-surface p-3">
               <p className="text-[14px] text-slate-900">
                 {a.symbol} <span className="text-slate-500">{a.condition}</span> <span className="font-mono">{fmt(a.target, typeOf(a.symbol))}</span>
               </p>

@@ -19,12 +19,12 @@ export default function MoverContractSheet({ contract, onClose }: { contract: Op
     return <OptionOrderSheet chain={state.chain} strike={picked.strike} type={picked.type} onPick={(strike, type) => setPicked({ strike, type })} onClose={onClose} />;
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Option contract"
-        className="w-full rounded-t-2xl bg-white p-5 text-center shadow-xl sm:max-w-sm sm:rounded-xl"
+        className="w-full rounded-t-2xl bg-surface p-5 text-center shadow-xl sm:max-w-sm sm:rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {state.kind === "loading" ? (

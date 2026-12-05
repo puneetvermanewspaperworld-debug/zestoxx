@@ -4,6 +4,8 @@ import React, { useMemo } from "react";
 import { maSeries, emaSeries, bollingerBands } from "@/lib/indicators";
 import { useElementWidth } from "@/lib/useElementWidth";
 import type { Candle } from "@/lib/types";
+import { useTheme } from "@/lib/theme/store";
+import { DIRECTION } from "@/lib/theme/tokens";
 
 interface CandleChartProps {
   candles: Candle[];
@@ -24,6 +26,9 @@ export default function CandleChart({
   compareSeries,
   customSeries,
 }: CandleChartProps) {
+  // up / down follow the colour-blind setting (never the accent); grid and labels come from the page's own greys so they read in both modes
+  const { prefs, mode } = useTheme();
+  const dir = DIRECTION[prefs.colourBlind ? "cb" : "normal"][mode];
   // On phones draw at the real width (so text is its true size) and a 260px height; desktop keeps the
   // 900-unit canvas it always had.
   const [boxRef, measured] = useElementWidth<HTMLDivElement>(900);
@@ -95,12 +100,12 @@ export default function CandleChart({
     >
       {gridVals.map((v, i) => (
         <g key={i}>
-          <line x1={padL} x2={width - padR + 8} y1={yFor(v)} y2={yFor(v)} stroke="#1A2740" strokeWidth="1" />
+          <line x1={padL} x2={width - padR + 8} y1={yFor(v)} y2={yFor(v)} stroke="var(--color-slate-200)" strokeWidth="1" />
           <text
             x={width - padR + 12}
             y={yFor(v) + 3}
             fontSize={labelPx}
-            fill="#586179"
+            fill="var(--color-slate-500)"
             fontFamily="ui-monospace, monospace"
           >
             {v >= 1000 ? v.toFixed(0) : v.toFixed(2)}
@@ -115,7 +120,7 @@ export default function CandleChart({
       )}
       {candles.map((c, i) => {
         const isUp = c.close >= c.open;
-        const color = isUp ? "#34D399" : "#F87171";
+        const color = isUp ? dir.up : dir.down;
         const x = xFor(i);
         const bodyTop = yFor(Math.max(c.open, c.close));
         const bodyH = Math.max(1, Math.abs(yFor(c.open) - yFor(c.close)));
@@ -135,7 +140,7 @@ export default function CandleChart({
       )}
       {showVolume && (
         <g>
-          <line x1={padL} x2={width - padR + 8} y1={volY} y2={volY} stroke="#1A2740" strokeWidth="1" />
+          <line x1={padL} x2={width - padR + 8} y1={volY} y2={volY} stroke="var(--color-slate-200)" strokeWidth="1" />
           {candles.map((c, i) => {
             const isUp = c.close >= c.open;
             // Indices report zero volume, so maxVol can be 0 — avoid 0/0 = NaN in the SVG.
@@ -148,7 +153,8 @@ export default function CandleChart({
                 y={height - h}
                 width={candleW}
                 height={h}
-                fill={isUp ? "#34D39955" : "#F8717155"}
+                fill={isUp ? dir.up : dir.down}
+                fillOpacity={0.33}
               />
             );
           })}

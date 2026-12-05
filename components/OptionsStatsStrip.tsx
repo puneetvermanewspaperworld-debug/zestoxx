@@ -38,7 +38,7 @@ function Stat({
   return (
     <div
       title={hint}
-      className="relative overflow-hidden rounded-lg border border-slate-200 bg-white py-2.5 pl-3.5 pr-3"
+      className="relative overflow-hidden rounded-lg border border-slate-200 bg-surface py-2.5 pl-3.5 pr-3"
     >
       <span className={"absolute inset-y-0 left-0 w-0.5 " + ACCENT_BAR[accent]} aria-hidden />
       <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5">

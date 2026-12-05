@@ -27,6 +27,7 @@ import { ORDINAL_BASE, displayBars, drawingsAllowed, type ChartType, type Displa
 import { fmtBarStamp } from "@/lib/chart/readout";
 import type { ScaleMode } from "@/lib/chart/settings";
 import { THEMES, type ThemeId } from "@/lib/chart/theme";
+import { DIRECTION } from "@/lib/theme/tokens";
 import { PATTERNS, patternMarks } from "@/lib/chart/patterns";
 import { REQUIRES_VOLUME, computeStudies, outputColor, type Num, type StudyInstance, type StudyOutput, type StudyResult } from "@/lib/chart/studies";
 import { ATTRIBUTION_LINK_TEXT, ATTRIBUTION_NOTICE, TRADINGVIEW_URL } from "@/lib/chart/notice";
@@ -49,6 +50,8 @@ export interface TradeChartProps {
   invert: boolean;
   /** the chart's light or dark look */
   theme: ThemeId;
+  /** the colour-blind look: up is blue and down is orange (from Account → Appearance) */
+  colourBlind?: boolean;
   /** grid lines */
   grid: boolean;
   /** the crosshair sticks to the open, high, low or close of the candle (the library's MagnetOHLC mode) */
@@ -83,7 +86,15 @@ export interface TradeChartProps {
   onReset?: (reset: (() => void) | null) => void;
 }
 
-const COLORS = { up: "#34D399", down: "#F87171", custom: "#22D3EE", compare: "#F0A84E" };
+/** Candle colours: up and down are set from the colour-blind setting (blue and orange) at each render; the two study lines keep theirs. */
+const COLORS = { up: DIRECTION.normal.light.up, down: DIRECTION.normal.light.down, custom: "#22D3EE", compare: "#F0A84E" };
+/** Sets this module's up and down for the render in progress; idempotent for a given direction. */
+function setDirection(d: { up: string; down: string }): void {
+  COLORS.up = d.up;
+  COLORS.down = d.down;
+}
+/** A #rrggbb colour as rgba(), for the fills under a line. */
+const rgba = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 
 type LineName = "custom" | "compare";
 const LINE_STYLE: Record<LineName, { color: string; lineWidth: 1 | 2; lineStyle?: LineStyle }> = {
@@ -121,10 +132,10 @@ function createMain(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
         baseValue: { type: "price", price: 0 },
         topLineColor: COLORS.up,
         bottomLineColor: COLORS.down,
-        topFillColor1: "rgba(52,211,153,0.28)",
-        topFillColor2: "rgba(52,211,153,0.02)",
-        bottomFillColor1: "rgba(248,113,113,0.02)",
-        bottomFillColor2: "rgba(248,113,113,0.28)",
+        topFillColor1: rgba(COLORS.up, 0.28),
+        topFillColor2: rgba(COLORS.up, 0.02),
+        bottomFillColor1: rgba(COLORS.down, 0.02),
+        bottomFillColor2: rgba(COLORS.down, 0.28),
         lineWidth: 2,
         ...lineOpts,
       });
@@ -148,11 +159,14 @@ function studyPoints(o: StudyOutput, values: readonly Num[], times: readonly UTC
 const toLine = (pts: LinePoint[]): LineData<UTCTimestamp>[] => pts.map((p) => ({ time: p.time as UTCTimestamp, value: p.value }));
 
 export default function TradeChart(p: TradeChartProps) {
+  // up and down for this render (the series are made again when they change: see ensureMain)
+  const direction = DIRECTION[p.colourBlind ? "cb" : "normal"][p.theme];
+  setDirection(direction);
   const box = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   /** the main series: candles, bars, a line... whichever the chart type draws */
   const candleRef = useRef<ISeriesApi<SeriesType> | null>(null);
-  const mainType = useRef<ChartType | "">("");
+  const mainType = useRef<string>("");
   /** the candlestick pattern marks, on the main series */
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   /** for Renko and Line Break: the real time of each brick, by position, so the axis and the crosshair can show it */
@@ -189,7 +203,8 @@ export default function TradeChart(p: TradeChartProps) {
 
   /** The main series for the chart type, made again when the type changes (a series cannot change its kind). */
   const ensureMain = (chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> => {
-    if (candleRef.current && mainType.current === type) return candleRef.current;
+    const made = `${type}|${COLORS.up}`;
+    if (candleRef.current && mainType.current === made) return candleRef.current;
     if (candleRef.current) {
       try {
         chart.removeSeries(candleRef.current);
@@ -200,7 +215,7 @@ export default function TradeChart(p: TradeChartProps) {
     const s = createMain(chart, type);
     candleRef.current = s;
     markersRef.current = null; // the marks belonged to the old series
-    mainType.current = type;
+    mainType.current = made;
     onChart.current?.(chart, s);
     return s;
   };
@@ -526,12 +541,12 @@ export default function TradeChart(p: TradeChartProps) {
           title="Reset view: jump to the latest candle and re-scale"
           data-testid="reset-view"
           onClick={resetView}
-          className="absolute bottom-9 right-[72px] z-20 flex h-11 min-w-[44px] items-center justify-center rounded-full bg-white/95 text-slate-600 shadow ring-1 ring-slate-200 hover:text-slate-900"
+          className="absolute bottom-9 right-[72px] z-20 flex h-11 min-w-[44px] items-center justify-center rounded-full bg-surface/95 text-slate-600 shadow ring-1 ring-slate-200 hover:text-slate-900"
         >
           <RotateCcw size={16} aria-hidden />
         </button>}
         {p.studies.some((x) => x.id === "volume") && !volumeAvailable(p.candles, p.type) && (
-          <span data-testid="volume-note" className="pointer-events-none absolute bottom-1.5 left-2 rounded bg-white/80 px-1.5 py-0.5 text-[10.5px] text-slate-400">
+          <span data-testid="volume-note" className="pointer-events-none absolute bottom-1.5 left-2 rounded bg-surface/80 px-1.5 py-0.5 text-[10.5px] text-slate-400">
             {REQUIRES_VOLUME}
           </span>
         )}

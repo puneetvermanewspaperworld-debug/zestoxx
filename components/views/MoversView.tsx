@@ -61,7 +61,7 @@ function Tabs<T extends string>({
             (small ? "px-2.5 py-1 text-[11.5px] " : "px-3 py-1.5 text-[12.5px] ") +
             "flex items-center gap-1.5 rounded font-medium " +
             (value === o.id
-              ? "bg-blue-600 text-slate-50"
+              ? "bg-accent text-white"
               : o.disabled
                 ? "cursor-not-allowed text-slate-300"
                 : "text-slate-500 hover:text-slate-900")
@@ -332,7 +332,7 @@ export default function MoversView() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
           <div>
             <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">

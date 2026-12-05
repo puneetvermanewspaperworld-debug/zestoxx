@@ -12,8 +12,8 @@ export interface FlowPoint {
   missing?: boolean;
 }
 
-const GREEN = "#047857";
-const RED = "#be123c";
+const GREEN = "var(--color-chain-up)";
+const RED = "var(--color-chain-down)";
 const H = 260;
 
 /** A "nice" tick step (1, 2, 2.5, 5 × 10ⁿ) that gives about `want` ticks over `span`. */
@@ -91,8 +91,8 @@ export default function FlowChart({ rows, title }: { rows: FlowPoint[]; title: s
         >
           {g.ticks.map((t) => (
             <g key={t}>
-              <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke={t === 0 ? "#64748b" : "#e2e8f0"} strokeWidth={t === 0 ? 1.4 : 1} />
-              <text x={padL - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="#475569">
+              <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--color-slate-500)" : "var(--color-slate-200)"} strokeWidth={t === 0 ? 1.4 : 1} />
+              <text x={padL - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="var(--color-slate-600)">
                 {t === 0 ? "₹0" : fmtCr(t)}
               </text>
             </g>
@@ -104,7 +104,7 @@ export default function FlowChart({ rows, title }: { rows: FlowPoint[]; title: s
                   <title>{`${r.label}: Data not available`}</title>
                   <rect x={x(i) - slot / 2} y={padT} width={slot} height={innerH} fill="transparent" />
                   {/* a small tick on the zero line, so the gap reads as "nothing here", not as a zero */}
-                  <line x1={x(i) - Math.min(4, slot / 3)} x2={x(i) + Math.min(4, slot / 3)} y1={zero} y2={zero} stroke="#94a3b8" strokeWidth={2} strokeDasharray="2 2" />
+                  <line x1={x(i) - Math.min(4, slot / 3)} x2={x(i) + Math.min(4, slot / 3)} y1={zero} y2={zero} stroke="var(--color-slate-400)" strokeWidth={2} strokeDasharray="2 2" />
                 </g>
               );
             }
@@ -124,7 +124,7 @@ export default function FlowChart({ rows, title }: { rows: FlowPoint[]; title: s
             const first = i === 0;
             const last = i === rows.length - 1;
             return (
-              <text key={r.key} x={x(i)} y={H - 6} textAnchor={first ? "start" : last ? "end" : "middle"} fontSize="12" fill="#475569">
+              <text key={r.key} x={x(i)} y={H - 6} textAnchor={first ? "start" : last ? "end" : "middle"} fontSize="12" fill="var(--color-slate-600)">
                 {r.label}
               </text>
             );

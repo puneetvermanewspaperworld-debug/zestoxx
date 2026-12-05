@@ -48,7 +48,7 @@ export function LegendCorner({ results, bars, chart, type, onOpen, maxLines = 4 
   const shown = results.slice(0, maxLines);
   const more = results.length - shown.length;
   return (
-    <button type="button" onClick={onOpen} data-testid="study-legend" data-line="corner" aria-label={`Studies on the chart: ${results.length}. Tap to edit or remove`} className="pointer-events-auto flex min-h-[44px] max-w-full flex-col items-start justify-start rounded-md bg-white/80 px-1.5 py-1 text-left font-mono text-[10.5px] leading-[14px] backdrop-blur-[1px]">
+    <button type="button" onClick={onOpen} data-testid="study-legend" data-line="corner" aria-label={`Studies on the chart: ${results.length}. Tap to edit or remove`} className="pointer-events-auto flex min-h-[44px] max-w-full flex-col items-start justify-start rounded-md bg-surface/80 px-1.5 py-1 text-left font-mono text-[10.5px] leading-[14px] backdrop-blur-[1px]">
       {shown.map((r) => {
         const title = studyTitle(r.def, r.instance.params);
         return (
@@ -90,7 +90,7 @@ export default function StudyLegend({ results, bars, chart, type, onEdit, onRemo
       {results.map((r) => {
         const title = studyTitle(r.def, r.instance.params);
         return (
-          <div key={r.instance.uid} data-testid={`legend-${r.instance.uid}`} data-study={r.def.id} className={"flex shrink-0 items-center rounded-lg border bg-white/95 text-[11.5px] " + (r.availability.ok ? "border-slate-200" : "border-amber-200 bg-amber-50/50")}>
+          <div key={r.instance.uid} data-testid={`legend-${r.instance.uid}`} data-study={r.def.id} className={"flex shrink-0 items-center rounded-lg border bg-surface/95 text-[11.5px] " + (r.availability.ok ? "border-slate-200" : "border-amber-200 bg-amber-50/50")}>
             <button type="button" onClick={() => onEdit(r.instance.uid)} data-testid={`legend-edit-${r.instance.uid}`} aria-label={`${title}: change parameters`} className="flex min-h-[44px] items-center gap-1.5 rounded-l-lg px-2.5 text-left hover:bg-slate-50">
               <span className="font-medium text-slate-700">{title}</span>
               {r.availability.ok ? (

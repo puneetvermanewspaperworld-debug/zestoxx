@@ -13,8 +13,8 @@ export default function Sheet({ title, onClose, children, testId, large }: { tit
   useDialogFocus(panel, onClose);
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
-      <button type="button" aria-label="Close menu" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-slate-900/40" data-testid="sheet-backdrop" />
-      <div ref={panel} tabIndex={-1} className="relative z-10 flex max-h-[85dvh] w-full flex-col rounded-t-2xl bg-white shadow-2xl outline-none sm:w-[460px] sm:rounded-2xl">
+      <button type="button" aria-label="Close menu" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" data-testid="sheet-backdrop" />
+      <div ref={panel} tabIndex={-1} className="relative z-10 flex max-h-[85dvh] w-full flex-col rounded-t-2xl bg-surface shadow-2xl outline-none sm:w-[460px] sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-4">
           <h2 className={large ? "text-[19px] font-normal text-slate-900" : "font-display text-[14px] font-semibold text-slate-900"}>{title}</h2>
           <button type="button" aria-label="Close" onClick={onClose} data-testid="sheet-close" className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:text-slate-900">
@@ -34,7 +34,7 @@ export const rowClass = (on = false) =>
 /** A 44 px button of the chart's control row. */
 export const controlBtn = (on = false) =>
   "flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors " +
-  (on ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:text-slate-900");
+  (on ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-surface text-slate-600 hover:text-slate-900");
 
 export function Badge({ children }: { children: React.ReactNode }) {
   return <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">{children}</span>;

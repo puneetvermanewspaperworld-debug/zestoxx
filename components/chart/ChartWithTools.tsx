@@ -24,6 +24,7 @@ import PhoneRail from "./PhoneRail";
 import ZoomLayer from "./ZoomLayer";
 import { useIndexLot } from "./useIndexLot";
 import { useLevelAlerts } from "./useLevelAlerts";
+import { useTheme } from "@/lib/theme/store";
 
 /**
  * The Trade page's chart with its drawing tools: the chart, the drawing layer over it, and the toolbox. Drawings belong to the symbol
@@ -46,6 +47,9 @@ export interface PhoneLayout {
 }
 
 export default function ChartWithTools({ settings, update, feed, phone, ...chartProps }: Omit<TradeChartProps, "onChart" | "onBars" | "onStudies" | "layer" | "chartType" | "renkoSize" | "studies" | "scale" | "grid" | "magnet" | "invert" | "theme" | "phone" | "onReset"> & { settings: ChartSettings; update: SettingsUpdate; feed: FeedInfo; phone?: PhoneLayout }) {
+  const { prefs: themePrefs, mode: appMode } = useTheme();
+  const colourBlind = themePrefs.colourBlind;
+  const appDark = appMode === "dark";
   const api = useDrawings(chartProps.symbol);
   const chartType = settings.type;
   const renkoSize = settings.renko[chartProps.symbol] ?? null;
@@ -201,7 +205,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
           root.current = el;
           stage.current = el;
         }}
-        className={(full ? "fixed inset-0 z-[60] " : "h-full ") + "flex min-h-0 flex-col " + (settings.theme === "dark" ? "zx-dark" : "bg-white")}
+        className={(full ? "fixed inset-0 z-[60] " : "h-full ") + "flex min-h-0 flex-col " + (settings.theme === "dark" ? "zx-dark" : "zx-light bg-surface")}
         data-testid="chart-with-tools"
         data-phone={phone.mode}
         data-tool={api.tool}
@@ -226,6 +230,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
           )}
           <div className={"relative min-w-0 flex-1" + (feed.status === "loading" ? " opacity-60" : "")} aria-busy={feed.status === "loading"}>
             <TradeChart
+              colourBlind={colourBlind}
               {...chartProps}
               studies={settings.studies}
               scale={settings.scale}
@@ -275,31 +280,31 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
                   {/* notes, the quick bar and the style bar of a selected drawing, stacked at the foot of the plot and clear of the price axis */}
                   <div className="pointer-events-none absolute bottom-2 left-1 right-[72px] z-30 flex flex-col items-center gap-1" data-testid="chart-notes">
                     {feed.status !== "idle" && feed.status !== "ready" && (
-                      <div className="pointer-events-auto rounded-xl bg-white/95 px-3 shadow ring-1 ring-slate-200">
+                      <div className="pointer-events-auto rounded-xl bg-surface/95 px-3 shadow ring-1 ring-slate-200">
                         <FeedStatus {...controls} />
                       </div>
                     )}
                     {fsNote && (
-                      <p role="status" data-testid="landscape-note" className="pointer-events-auto rounded-xl bg-white/95 px-3 py-2 text-[11.5px] text-slate-600 shadow ring-1 ring-slate-200">
+                      <p role="status" data-testid="landscape-note" className="pointer-events-auto rounded-xl bg-surface/95 px-3 py-2 text-[11.5px] text-slate-600 shadow ring-1 ring-slate-200">
                         {fsNote}
                       </p>
                     )}
                     {!drawable && (
-                      <p data-testid="drawings-off-note" className="rounded-xl bg-white/95 px-3 py-2 text-[11.5px] text-slate-500 shadow ring-1 ring-slate-200">
+                      <p data-testid="drawings-off-note" className="rounded-xl bg-surface/95 px-3 py-2 text-[11.5px] text-slate-500 shadow ring-1 ring-slate-200">
                         The drawing tools are off on {chartType === "renko" ? "Renko" : "Line Break"} charts: bricks are not drawn on a time axis. Switch to another chart type to draw.
                       </p>
                     )}
                     {chartType === "renko" && renkoSize === null && (
                       <p data-testid="renko-needs-size" className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-1 text-[11.5px] text-amber-800 shadow ring-1 ring-amber-200">
                         Renko needs a brick size for {chartProps.symbol}.
-                        <button type="button" onClick={() => setSizingRequest((n) => n + 1)} className="min-h-[44px] rounded-lg border border-amber-300 bg-white px-3 font-medium">
+                        <button type="button" onClick={() => setSizingRequest((n) => n + 1)} className="min-h-[44px] rounded-lg border border-amber-300 bg-surface px-3 font-medium">
                           Set brick size
                         </button>
                       </p>
                     )}
                     {quickShown && <QuickBar api={api} flow minimal />}
                     {drawable && api.selected && (
-                      <div className="pointer-events-auto max-h-[45vh] w-full overflow-y-auto rounded-xl bg-white shadow-lg ring-1 ring-slate-200" data-testid="properties-overlay">
+                      <div className="pointer-events-auto max-h-[45vh] w-full overflow-y-auto rounded-xl bg-surface shadow-lg ring-1 ring-slate-200" data-testid="properties-overlay">
                         <ChartProperties api={api} cloneBy={cloneBy} levelAlert={api.selected?.kind === "hline" ? viewFor(api.selected) : undefined} />
                       </div>
                     )}
@@ -321,7 +326,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
         root.current = el;
         stage.current = el;
       }}
-      className={(full ? "fixed inset-0 z-[60] flex flex-col overflow-y-auto p-2 " + (settings.theme === "dark" ? "" : "bg-white") : "flex flex-col") + (settings.theme === "dark" ? " zx-dark" + (full ? "" : " rounded-lg p-2") : "")} data-testid="chart-with-tools"
+      className={(full ? "fixed inset-0 z-[60] flex flex-col overflow-y-auto p-2 " + (settings.theme === "dark" ? "" : "zx-light bg-surface") : "flex flex-col") + (settings.theme === "dark" ? " zx-dark" + (full ? "" : " rounded-lg p-2") : appDark && !full ? " zx-light rounded-lg bg-surface p-2" : "")} data-testid="chart-with-tools"
       data-tool={api.tool}
       data-fullscreen={full ? "1" : "0"}
       data-landscape={landscape ? "1" : "0"}
@@ -339,7 +344,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
       {chartType === "renko" && renkoSize === null && (
         <p data-testid="renko-needs-size" className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800">
           Renko needs a brick size for {chartProps.symbol}.
-          <button type="button" onClick={() => setSizingRequest((n) => n + 1)} className="min-h-[44px] rounded-lg border border-amber-300 bg-white px-3 font-medium">
+          <button type="button" onClick={() => setSizingRequest((n) => n + 1)} className="min-h-[44px] rounded-lg border border-amber-300 bg-surface px-3 font-medium">
             Set brick size
           </button>
         </p>
@@ -350,6 +355,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
         aria-busy={feed.status === "loading"}
       >
         <TradeChart
+          colourBlind={colourBlind}
           {...chartProps}
           studies={settings.studies}
           scale={settings.scale}

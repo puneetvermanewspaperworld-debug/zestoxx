@@ -75,7 +75,7 @@ export default function GttScreen({ symbol, editId, onClose, onLeave }: { symbol
             {done.saved !== "deleted" && <p className="text-[12px] text-slate-500">It is checked while Zestoxx is open, and on your next visit if it was shut.</p>}
           </div>
         </FormCard>
-        <button type="button" data-testid="result-gtt-list" onClick={() => onLeave("/app/orders?tab=gtt")} className="h-11 w-full rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-blue-700">
+        <button type="button" data-testid="result-gtt-list" onClick={() => onLeave("/app/orders?tab=gtt")} className="h-11 w-full rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
           View GTT orders
         </button>
       </ActionScreen>
@@ -140,15 +140,15 @@ export default function GttScreen({ symbol, editId, onClose, onLeave }: { symbol
           <Notice tone="warn" testId="gtt-edit-note">Saving cancels this GTT and creates a new one that starts now, so the time it was placed resets: only candles from now on can trigger it.</Notice>
           {confirmDelete ? (
             <div className="grid grid-cols-2 gap-3">
-              <button type="button" data-testid="gtt-delete-confirm" onClick={() => (cancelOrder(existing.id), setDone({ saved: "deleted", text: `${kindOf(existing)}: ${existing.side} ${existing.qty} ${symbol} at ${fmt(existing.limitPrice, type)}` }))} className="h-11 rounded-lg bg-rose-600 text-[14px] font-medium text-white">
+              <button type="button" data-testid="gtt-delete-confirm" onClick={() => (cancelOrder(existing.id), setDone({ saved: "deleted", text: `${kindOf(existing)}: ${existing.side} ${existing.qty} ${symbol} at ${fmt(existing.limitPrice, type)}` }))} className="h-11 rounded-lg bg-down-600 text-[14px] font-medium text-white">
                 Yes, delete it
               </button>
-              <button type="button" onClick={() => setConfirmDelete(false)} className="h-11 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-slate-700">
+              <button type="button" onClick={() => setConfirmDelete(false)} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-slate-700">
                 Keep it
               </button>
             </div>
           ) : (
-            <button type="button" data-testid="gtt-delete" onClick={() => setConfirmDelete(true)} className="h-11 w-full rounded-lg border border-rose-300 bg-white text-[14px] font-medium text-rose-600">
+            <button type="button" data-testid="gtt-delete" onClick={() => setConfirmDelete(true)} className="h-11 w-full rounded-lg border border-rose-300 bg-surface text-[14px] font-medium text-rose-600">
               Delete this GTT
             </button>
           )}

@@ -1,0 +1,103 @@
+import { expect, type Page } from "@playwright/test";
+import { bsm } from "../lib/fno/pricing";
+import { simulateChain, type OptionChain } from "../lib/options";
+import { DEFAULT_PREFS, THEME_KEY, serialize, type ThemePrefs } from "../lib/theme/prefs";
+import { account, openApp, openSheet } from "./action-helpers";
+import { hydrated } from "./hydrate";
+
+/** Start a page with a theme already chosen, as if it had been picked on an earlier visit (set before any page script runs). */
+export async function withTheme(page: Page, prefs: Partial<ThemePrefs>): Promise<void> {
+  const raw = serialize({ ...DEFAULT_PREFS, ...prefs });
+  await page.addInitScript(([k, v]) => window.localStorage.setItem(k, v), [THEME_KEY, raw] as const);
+}
+
+export const EXPIRIES = ["2026-11-12", "2026-11-19", "2026-11-26"];
+const chain = (): OptionChain => ({ ...simulateChain("NIFTY50", 25250, EXPIRIES[0], new Date("2026-11-11T08:20:00Z")), source: "live" as const, expiry: EXPIRIES[0], expiries: EXPIRIES }) as OptionChain;
+
+function fnoSnapshot() {
+  const spot = 25255.05;
+  const now = "2026-11-11T13:50:12+05:30";
+  const T = 5.9 / 365;
+  const leg = (type: "CE" | "PE", k: number) => {
+    const p = bsm(type, spot, k, T, 0.16, 0.065, 0.013).price;
+    return { ltp: p, bid: p - 0.5, ask: p + 0.5, oi: 1000, iv: 16, delta: null, gamma: null, theta: null, vega: null, lastTrade: now };
+  };
+  const rows = [];
+  for (let k = 24500; k <= 26000; k += 50) rows.push({ strike: k, ce: leg("CE", k), pe: leg("PE", k) });
+  return { asOf: now, feedAsOf: now, source: "live", underlying: "NIFTY", expiry: "2026-11-17", expiries: ["2026-11-17", "2026-11-24", "2026-12-29"], spot, vix: 16, vixPrevClose: 15.5, vixPercentile: 50, atmIv: 16, lot: 65, step: 50, pcr: 1, chain: rows, indexPE: null };
+}
+
+/** Screens a test or a screenshot run visits, each opened on the data the app's own tests use, so what is seen is the same everywhere. */
+export interface Screen {
+  id: string;
+  name: string;
+  open(page: Page): Promise<void>;
+}
+
+const holdings = { RELIANCE: { qty: 10, avgPrice: 1400 }, TCS: { qty: 4, avgPrice: 4300 } };
+const orderLog = [
+  { id: "t1", symbol: "RELIANCE", side: "buy", qty: 10, price: 1400, mode: "market", time: "10:05:00 am", orderType: "MARKET", status: "filled", date: "2026-11-11" },
+  { id: "t2", symbol: "TCS", side: "buy", qty: 4, price: 4300, mode: "market", time: "10:30:00 am", orderType: "MARKET", status: "filled", date: "2026-11-11" },
+];
+
+export const SCREENS: Screen[] = [
+  { id: "watchlist", name: "Watchlist", open: async (page) => void (await openApp(page, "/app/watchlist", account({ holdings, orderLog }))) },
+  {
+    id: "row-sheet",
+    name: "Row sheet",
+    open: async (page) => {
+      await openApp(page, "/app/watchlist", account({ holdings, orderLog }));
+      await openSheet(page, "RELIANCE");
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    id: "option-chain",
+    name: "Option chain",
+    open: async (page) => {
+      await openApp(page, "/app/options", account(), async (p) => {
+        await p.route("**/api/options-chain**", (r) => r.fulfill({ json: chain() }));
+        await p.route("**/api/option-expiries**", (r) => r.fulfill({ json: { source: "live", expiries: EXPIRIES, lot: 65 } }));
+        await p.route("**/api/option-quote**", (r) => r.fulfill({ json: { source: "unavailable" } }));
+        await p.route("**/api/watchlist-search**", (r) => r.fulfill({ json: { results: [] } }));
+      });
+      await page.getByTestId("chain-spot-row").waitFor();
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: "fno-analyzer",
+    name: "F&O analyzer",
+    open: async (page) => {
+      await page.route("**/api/fno/snapshot**", (r) => r.fulfill({ json: fnoSnapshot() }));
+      await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
+      await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
+      await hydrated(page.getByTestId("app-content"));
+      const x = page.getByTestId("guest-notice-dismiss");
+      if (await x.isVisible()) await x.dispatchEvent("click");
+      await page.getByRole("button", { name: "Iron condor", exact: true }).click();
+      await page.waitForTimeout(700);
+    },
+  },
+  { id: "portfolio", name: "Portfolio", open: async (page) => void (await openApp(page, "/app/portfolio", account({ holdings, orderLog }))) },
+  { id: "account", name: "Account", open: async (page) => void (await openApp(page, "/app/account", account({ holdings, orderLog }))) },
+];
+
+export async function setMode(page: Page, mode: "light" | "dark" | "device"): Promise<void> {
+  await page.getByTestId(`mode-${mode}`).click();
+  await expect(page.getByTestId(`mode-${mode}`)).toHaveAttribute("aria-checked", "true");
+}
+
+/** The colour of an element as red, green, blue (any CSS colour syntax, including oklch and color-mix, is read through a canvas). */
+export async function rgbOf(page: Page, selector: string, prop: "color" | "backgroundColor" = "color"): Promise<string> {
+  return page.locator(selector).first().evaluate((el, p) => {
+    const raw = getComputedStyle(el)[p as "color"];
+    const c = document.createElement("canvas").getContext("2d")!;
+    c.fillStyle = "#000";
+    c.fillStyle = raw;
+    c.fillRect(0, 0, 1, 1);
+    const d = c.getImageData(0, 0, 1, 1).data;
+    return `${d[0]},${d[1]},${d[2]}`;
+  }, prop);
+}
