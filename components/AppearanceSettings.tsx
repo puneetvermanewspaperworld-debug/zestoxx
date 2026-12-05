@@ -82,7 +82,7 @@ export default function AppearanceSettings() {
             data-testid="accent-picker"
             value={/^#[0-9a-fA-F]{6}$/.test(draft) ? draft : "#3b6cf6"}
             onChange={(e) => setDraft(e.target.value)}
-            className="h-8 w-8 cursor-pointer rounded border border-slate-200 bg-transparent p-0"
+            className="h-11 w-11 cursor-pointer rounded border border-slate-200 bg-transparent p-0"
           />
         </span>
       </div>

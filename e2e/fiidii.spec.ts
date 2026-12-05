@@ -135,7 +135,7 @@ test("FII/DII: the chart shows the same date range as the table", async ({ page 
   await mock(page, { status: "ok", rows: FULL });
   await open(page);
   const caption = await page.locator("p.tabular-nums, span.tabular-nums").filter({ hasText: /–/ }).first().innerText();
-  const bars = await page.locator("svg[role=img] rect[fill='#047857'], svg[role=img] rect[fill='#be123c']").count();
+  const bars = await page.locator("svg[role=img] rect[fill='var(--color-chain-up)'], svg[role=img] rect[fill='var(--color-chain-down)']").count();
   const rows = await page.locator("table tbody tr").count();
   expect(caption).toMatch(/\d/);
   expect(bars).toBe(rows);
@@ -150,7 +150,7 @@ test("a trading day with no stored figures is a gap: 'Data not available', no ze
   await expect(gap).toContainText("Data not available");
   expect(await gap.innerText()).not.toMatch(/₹/);
   expect(await page.locator("svg[role=img] g[data-missing='true']").count()).toBe(1);
-  const bars = await page.locator("svg[role=img] rect[fill='#047857'], svg[role=img] rect[fill='#be123c']").count();
+  const bars = await page.locator("svg[role=img] rect[fill='var(--color-chain-up)'], svg[role=img] rect[fill='var(--color-chain-down)']").count();
   expect(bars, "one bar for every row that has data").toBe((await page.locator("table tbody tr").count()) - 1);
 });
 
