@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
+import { hydrated } from "./hydrate";
 
 /** Shared by the specs for the phone's action screens: the app on a phone, with the market and the server mocked, and the live price changeable. */
 export const phone = (w = 390, h = 844) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
@@ -41,6 +42,7 @@ export async function openApp(page: Page, path = "/app/watchlist", portfolio: Po
   if (extra) await extra(page);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await page.getByTestId("app-content").waitFor();
+  await hydrated(page.getByTestId("app-content"));
   // (on a screen without the notice, such as the option chain, it is in the page but hidden: only a visible one is dismissed)
   const x = page.getByTestId("guest-notice-dismiss");
   if (await x.isVisible()) await x.click();

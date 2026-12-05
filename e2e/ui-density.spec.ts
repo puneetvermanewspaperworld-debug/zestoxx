@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
+import { hydrated } from "./hydrate";
 
 /**
  * The phone layout's density, held to numbers measured from a phone trading app's screenshots (sizes and spacing only: nothing else was taken
@@ -25,6 +26,7 @@ async function open(page: Page, path = "/app/watchlist", dismiss = true) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await page.getByTestId("app-content").waitFor();
   const x = page.getByTestId("guest-notice-dismiss");
+  await hydrated(page.getByTestId("app-content"));
   if (dismiss && (await x.isVisible())) await x.click();
   await page.waitForTimeout(1200);
 }

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { bsm } from "../lib/fno/pricing";
 import { phone } from "./action-helpers";
+import { hydrated } from "./hydrate";
 
 /**
  * The F&O analyzer on a phone (the calm Ledger style): a much shorter page, sections that are a block between thin rules rather than boxes in boxes,
@@ -26,6 +27,7 @@ async function open(page: Page, w: number, h: number) {
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
   await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
+  await hydrated(page.getByTestId("app-content"));
   const x = page.getByTestId("guest-notice-dismiss");
   if (await x.isVisible()) await x.click();
   await page.getByRole("button", { name: "Iron condor", exact: true }).click();

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { hydrated } from "./hydrate";
 
 /**
  * The dashboard's Market Movers card against a mocked /api/fno-movers (the same feed the Movers page uses): the top three gainers
@@ -80,6 +81,12 @@ test("a More link goes to the Movers page", async ({ page }) => {
   await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
   const more = card(page).getByRole("link", { name: /^More/ });
   await expect(more).toHaveAttribute("href", "/app/movers");
+  // The link is in the server-rendered page long before it works, and the cards above and below fill in after it (each shows a placeholder until its feed
+  // answers), which moves it. A click before React has hydrated the link is lost, and one on a page that is still moving can land beside it. So wait for the
+  // page to be settled (no placeholder left, this card's rows in) and for the link to be hydrated, then click once.
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+  await expect(card(page).getByTestId("mover-row")).toHaveCount(6, { timeout: 30_000 });
+  await hydrated(more);
   await more.click();
   await expect(page).toHaveURL(/\/app\/movers$/);
 });

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { hydrated } from "./hydrate";
 
 /**
  * Step 1 of the chart tools: the Trade page chart is TradingView's Lightweight Charts and plots everything the old SVG chart did
@@ -72,6 +73,7 @@ async function open(page: Page, symbol = "RELIANCE", live = true) {
   await mock(page, live);
   await page.goto(`/app/trade/${symbol}`, { waitUntil: "domcontentloaded" });
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
+  await hydrated(page.getByTestId("app-content"));
   await expect.poll(async () => (await summary(page)).bars, { timeout: 20_000 }).toBeGreaterThan(0);
   await settle(page);
   return errors;

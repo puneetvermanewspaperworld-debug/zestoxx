@@ -22,6 +22,7 @@ test.beforeEach(async ({ page }) => {
 async function open(page: import("@playwright/test").Page, path: string, ready?: string) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   if (ready) await page.waitForSelector(ready, { timeout: 30_000 }).catch(() => {});
+  await hydrated(page.getByTestId("app-content")).catch(() => {}); // (the routes of this sweep that have no app shell are only looked at)
   await page.waitForTimeout(ready ? 3500 : 2500);
 }
 
@@ -198,6 +199,7 @@ test("frozen mode: the analysis holds still while the feed moves, updates on req
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") }); // a Wednesday in market hours, so the page polls
   await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
+  await hydrated(page.getByTestId("app-content"));
   await page.getByTestId("price-mode").getByRole("button", { name: "Frozen" }).click(); // Live is the default; this test is about Frozen
   const read = () =>
     page.evaluate(() => ({
@@ -256,6 +258,7 @@ test("live mode (the default): each feed update re-prices everything together; t
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
   await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
+  await hydrated(page.getByTestId("app-content"));
   const mode = () => page.getByTestId("price-mode").locator('button[aria-pressed="true"]').innerText();
   const read = () =>
     page.evaluate(() => {
@@ -368,6 +371,7 @@ test("one spot: the index quote is the only spot shown; the chain's level only a
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
   await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('[data-testid="spot-note"]', { timeout: 30_000 });
+  await hydrated(page.getByTestId("app-content"));
   await openFolds(page);
   const read = () =>
     page.evaluate(() => {

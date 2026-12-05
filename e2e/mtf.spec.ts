@@ -25,6 +25,7 @@ async function mock(page: Page) {
 }
 
 async function setWorkedExample(page: Page) {
+  await hydrated(page.locator("#mtf-exit")); // a field filled before React has hydrated it is wiped by the hydration
   await page.fill("#mtf-exit", "892");
   await page.fill("#mtf-own", "100000");
   await page.fill("#mtf-days", "10");
@@ -135,6 +136,7 @@ test("without a live price the page asks for one instead of inventing it", async
 test("an amount too small for one share says so", async ({ page }) => {
   await mock(page);
   await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await hydrated(page.locator("#mtf-own"));
   await page.fill("#mtf-own", "100");
   await expect(page.getByText(/less than the price of one share/)).toBeVisible();
 });
