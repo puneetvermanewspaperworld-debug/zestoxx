@@ -28,7 +28,7 @@ import type { OptType } from "@/lib/fno/pricing";
 import { explain, slopeText } from "@/lib/fno/explain";
 import { TONE_CLASS, compact, gammaStr, nf, pct, rs, rsS, tone } from "@/lib/fno/format";
 import { UNDERLYINGS, UNDERLYING_IDS } from "@/lib/fno/lots";
-import { expiresToday, quoteFromSnapshot, type FnoSource } from "@/lib/fno/snapshot";
+import { expiresToday, quoteFromSnapshot, snapshotForward, type FnoSource } from "@/lib/fno/snapshot";
 import { resolveValuation, whyManual } from "@/lib/indexpe/valuation";
 import type { IndexPE } from "@/lib/indexpe/types";
 import { buildMarket, feedMoved, freezeReducer, initialFreeze, pricedAtText, snapKey, spotNote, spotNoteText, type Overrides, type PriceMode } from "@/lib/fno/freeze";
@@ -236,6 +236,9 @@ export default function FnoView() {
     [usingChain, live, market]
   );
 
+  // What the options say about their own forward, when it is outside what the carry band allows: measured numbers, no cause
+  const fwdNote = useMemo(() => (usingChain && live && market ? snapshotForward(live, market.r / 100, market.q / 100, market.dte)?.note ?? null : null), [usingChain, live, market]);
+
   const P = useMemo(() => (market ? prepareLegs(legs, market, quote) : []), [legs, market, quote]);
   const ok = !!market && P.length > 0 && market.spot > 0 && market.dte > 0 && market.iv > 0 && market.lot > 0;
   const st = useMemo(() => (ok && market ? computeStatic(P, market) : null), [ok, P, market]);
@@ -411,6 +414,11 @@ export default function FnoView() {
             {note && (
               <p role="note" data-testid="spot-note" className="mt-3 text-[12px] leading-snug text-slate-600">
                 {spotNoteText(note)}
+              </p>
+            )}
+            {fwdNote && (
+              <p role="note" data-testid="fwd-note" className="mt-3 text-[12px] leading-snug text-slate-600">
+                {fwdNote} Option prices are read against that forward.
               </p>
             )}
             {expiresToday(live.expiry, new Date(live.feedAsOf ?? live.asOf)) && (

@@ -1,5 +1,5 @@
 import { bsm, type OptType } from "./pricing";
-import { evaluate, findRoots, prepareLegs, pricingSpot, probability, roundDays, type Market, type QuoteLookup } from "./engine";
+import { evaluate, findRoots, optionQ, prepareLegs, pricingSpot, probability, roundDays, type Market, type QuoteLookup } from "./engine";
 
 /**
  * The ITM/ATM/OTM strike comparison: one long option per strike offset, same expiry. Prices and
@@ -66,7 +66,7 @@ export function compareStrikes(m: Market, dir: OptType, risk: number, hold: Hold
   const d = holdDays(m, hold);
   const T = m.dte / 365;
   const r = m.r / 100;
-  const q = m.q / 100;
+  const q = optionQ(m);
   const st = d >= m.dte - 1e-9 && m.exitStyle === "expire" ? "expire" : "square";
   const seen = new Set<number>();
   const cols: StrikeColumn[] = [];

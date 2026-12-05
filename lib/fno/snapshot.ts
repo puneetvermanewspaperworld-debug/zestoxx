@@ -165,24 +165,84 @@ export function legDoubts(l: FnoLeg, freshestMs: number | null): string[] {
   return out;
 }
 
+/* ------------------------------------------------ the forward the options imply ---- */
+
+/**
+ * ASSUMPTION, not a rule of the exchange: the range the yearly carry (r − q) of the index forward is taken to sit in, 3% to 10%. It is
+ * set from what the futures showed on 4 Dec 2026: the NIFTY futures priced 7.5% (29 Dec), 8.1% (25 Jan) and 8.3% (23 Feb) over the index
+ * close, against the 5.2% (6.5% less 1.3%) the Costs fields assume. A forward the options imply inside this band is read as the market's
+ * carry being different from the Costs fields, not as something to warn about. Revisit the band when rates move.
+ */
+export const CARRY_BAND_LOW = 0.03;
+export const CARRY_BAND_HIGH = 0.1;
+/** Slack added to each end of the band's forward, as a share of the level: 0.05%, about 13 points on Nifty at 25,700. */
+export const FORWARD_NOISE = 0.0005;
+/** The parity forwards of the five strikes nearest the money agree when they span no more than this share of the level: 0.02%, about 5 points. */
+export const PARITY_AGREE = 0.0002;
+/** The chain's latest trade and the index's last update are called mismatched in time when they are further apart than this. */
+export const TIME_MISMATCH_MS = 30 * 60_000;
+/** Said in front of every warning from this check; the strike comparison shows it once for the whole chain. */
+export const FORWARD_WARNING = "option prices may not match the index level";
+
+export type ForwardVerdict =
+  /** the options' forward is inside the carry band, or too close to call: nothing to say */
+  | "consistent"
+  /** the options agree with each other and are fresh, but their forward is outside the carry band: priced off their own forward, said in a note */
+  | "offset"
+  /** the parity estimates differ from one another: the prices may not belong to the same moment, so the volatilities are in doubt */
+  | "disagree"
+  /** the chain's latest trade and the index's last update are far apart in time */
+  | "stale";
+
 export interface ForwardCheck {
-  /** the forward the option prices themselves imply, by put-call parity */
+  /** the forward the option prices themselves imply, by put-call parity (the median of the five nearest strikes) */
   impliedForward: number;
   /** spot grown at the model's rate and dividend yield */
   modelForward: number;
   /** impliedForward − modelForward, in index points */
   gapPoints: number;
-  /** true when the gap is more than rate and dividend error could explain: spot and option prices are out of step */
-  outOfSync: boolean;
+  /** highest less lowest of the five parity forwards, in points */
+  spreadPoints: number;
+  /** minutes between the chain's latest trade and the index's last update (positive: the chain is older); null when either time is unknown */
+  minutesApart: number | null;
+  verdict: ForwardVerdict;
+  /**
+   * The dividend yield (a fraction) that makes the model's forward equal the options' own: with it, a call and a put at one strike read the
+   * same volatility. Meaningful when the verdict is "offset"; the engine prices the options with it then, and never otherwise.
+   */
+  optionsQ: number;
+  /** the neutral note, only for "offset": measured numbers, no cause */
+  note: string | null;
+  /** the warning, only for "disagree" and "stale" */
+  warning: string | null;
 }
 
 /**
- * Do the index level and the option prices describe the same moment? Put-call parity at the strikes nearest the money
- * gives the forward the options imply; if that is far from spot grown at the model's rate and yield, the spot was read at a
- * different time from the option prices (the market has shut, or a price is stale) and every implied volatility read from
- * them is off, most of all in the money, where delta is large.
+ * Do the option prices describe a forward the model can reproduce? Put-call parity at the strikes nearest the money gives the forward the
+ * options imply. Three things can be true:
+ *
+ *  - the five parity forwards disagree with one another, or the chain's latest trade is far from the index's last update in time: the
+ *    prices may not belong together, so the implied volatilities are in doubt. This is the only time it warns ("disagree", "stale");
+ *  - they agree and are fresh, and the forward is inside the carry band (`CARRY_BAND_LOW` to `CARRY_BAND_HIGH`, plus a little noise): the
+ *    Costs fields' rate is just one value in a plausible range, nothing is said ("consistent");
+ *  - they agree and are fresh, but the forward is outside the band: the options say something the rate fields cannot, and a call and a
+ *    put at one strike would read different volatilities if priced off spot. The engine then prices them off the options' own forward
+ *    (`optionsQ`) and a note states the two numbers ("offset"). No cause is claimed.
+ *
+ * NOT EXPLAINED: on Friday 4 Dec 2026 the 8 Dec (weekly) options implied a forward 53.9 points above the Nifty close; carry at the futures'
+ * 7.5% would be 21, and 15 Dec and 8 Dec each leave about 28 to 33 points over. The futures curve cannot say whether that is something
+ * about weekly options or about how the index closes. This code does not explain it; it only prices consistently and says the numbers.
+ *
+ * `snap.spot` is the level the option prices were quoted at (the chain's own underlying); `indexSpot` is the index quote, which the note
+ * measures from when the two differ.
  */
-export function chainForwardCheck(snap: Pick<FnoSnapshot, "spot" | "chain">, r: number, q: number, dte: number): ForwardCheck | null {
+export function chainForwardCheck(
+  snap: Pick<FnoSnapshot, "spot" | "chain"> & { feedAsOf?: string | null },
+  r: number,
+  q: number,
+  dte: number,
+  indexSpot?: number
+): ForwardCheck | null {
   const T = dte / 365;
   if (!(T > 0) || !(snap.spot > 0)) return null;
   const px = (l: FnoLeg) => midPrice(l) ?? (l.ltp > 0 ? l.ltp : null);
@@ -194,18 +254,60 @@ export function chainForwardCheck(snap: Pick<FnoSnapshot, "spot" | "chain">, r: 
   }
   if (ests.length < 2) return null;
   ests.sort((a, b) => a - b);
+  const S = snap.spot;
   const impliedForward = ests[Math.floor(ests.length / 2)];
-  const modelForward = snap.spot * Math.exp((r - q) * T);
+  const modelForward = S * Math.exp((r - q) * T);
   const gapPoints = impliedForward - modelForward;
-  // 0.1% of spot, plus what a 0.5-point error in the dividend yield could move the forward over this expiry
-  const tolerance = snap.spot * (0.001 + 0.005 * T);
-  return { impliedForward, modelForward, gapPoints, outOfSync: Math.abs(gapPoints) > tolerance };
+  const spreadPoints = ests[ests.length - 1] - ests[0];
+
+  const spotAt = snap.feedAsOf ? Date.parse(snap.feedAsOf) : NaN;
+  const tradeAt = freshestTrade(snap.chain);
+  const minutesApart = Number.isFinite(spotAt) && tradeAt != null ? Math.round((spotAt - tradeAt) / 60_000) : null;
+
+  const noise = S * FORWARD_NOISE;
+  const outsideBand = impliedForward < S * Math.exp(CARRY_BAND_LOW * T) - noise || impliedForward > S * Math.exp(CARRY_BAND_HIGH * T) + noise;
+  const verdict: ForwardVerdict =
+    minutesApart != null && Math.abs(minutesApart) * 60_000 > TIME_MISMATCH_MS
+      ? "stale"
+      : spreadPoints > S * PARITY_AGREE
+        ? "disagree"
+        : outsideBand
+          ? "offset"
+          : "consistent";
+
+  const pts = (v: number) => Math.round(Math.abs(v)).toLocaleString("en-IN");
+  const from = indexSpot ?? S;
+  const above = impliedForward - from;
+  const carry = modelForward - S;
+  return {
+    impliedForward,
+    modelForward,
+    gapPoints,
+    spreadPoints,
+    minutesApart,
+    verdict,
+    optionsQ: r - Math.log(impliedForward / S) / T,
+    note:
+      verdict === "offset"
+        ? `The options imply a forward ${pts(above)} points ${above >= 0 ? "above" : "below"} the index; carry at the assumed rate would be ${carry < 0 ? "−" : ""}${pts(carry)} points.`
+        : null,
+    warning:
+      verdict === "stale"
+        ? `${FORWARD_WARNING}: the chain's latest trade is ${Math.abs(minutesApart as number)} minutes ${(minutesApart as number) > 0 ? "older" : "newer"} than the index's last update, so implied volatility may read wrong`
+        : verdict === "disagree"
+          ? `${FORWARD_WARNING}: the parity forwards near the money span ${pts(spreadPoints)} points, so implied volatility may read wrong`
+          : null,
+  };
 }
+
+/** The check on a snapshot, with the chain's own underlying level as the base, and the time of the index's last update. */
+export const snapshotForward = (snap: FnoSnapshot, r: number, q: number, dte: number): ForwardCheck | null =>
+  chainForwardCheck({ spot: snap.chainSpot ?? snap.spot, chain: snap.chain, feedAsOf: snap.feedAsOf }, r, q, dte, snap.spot);
 
 /**
  * A lookup into the chain for the analyzer. The price is the middle of the bid and ask when both are there (a last trade can be
  * minutes old and can even sit outside the bid-ask), else the last trade. `low` says why the price should be trusted less: a
- * wide spread, no two-sided quote, an old last trade, or (with `ctx`) spot and option prices being out of step. Null if the
+ * wide spread, no two-sided quote, an old last trade, or (with `ctx`) the options disagreeing with one another about the forward, or the chain being far in time from the index quote. Null if the
  * contract has no price at all.
  */
 export function quoteFromSnapshot(snap: FnoSnapshot | null, ctx?: { r: number; q: number; dte: number }): QuoteLookup | undefined {
@@ -213,10 +315,8 @@ export function quoteFromSnapshot(snap: FnoSnapshot | null, ctx?: { r: number; q
   const byStrike = new Map(snap.chain.map((r) => [r.strike, r]));
   const freshest = freshestTrade(snap.chain);
   // option prices relate to the chain's own underlying level, so the parity check is made against that, not the index quote
-  const sync = ctx ? chainForwardCheck({ spot: snap.chainSpot ?? snap.spot, chain: snap.chain }, ctx.r, ctx.q, ctx.dte) : null;
-  const syncNote = sync?.outOfSync
-    ? `index level and option prices are out of step by about ${Math.round(Math.abs(sync.gapPoints))} points, so implied volatility reads wrong (most in the money)`
-    : null;
+  // (only a warning comes out of it: an offset the options agree on is priced off their own forward, by the market the analyzer is given)
+  const syncNote = ctx ? (snapshotForward(snap, ctx.r, ctx.q, ctx.dte)?.warning ?? null) : null;
   return (type, strike) => {
     const leg = byStrike.get(strike)?.[type === "CE" ? "ce" : "pe"];
     if (!leg) return null;

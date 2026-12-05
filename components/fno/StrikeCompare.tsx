@@ -4,6 +4,7 @@ import React from "react";
 import type { OptType } from "@/lib/fno/pricing";
 import type { Market } from "@/lib/fno/engine";
 import { CMP_MOVES, type Comparison, type Hold } from "@/lib/fno/strikes";
+import { FORWARD_WARNING } from "@/lib/fno/snapshot";
 import { argBest, columnLabel, compareInsights } from "@/lib/fno/explain";
 import { compact, gammaStr, nf, pct, rs } from "@/lib/fno/format";
 import Fold from "./Fold";
@@ -97,8 +98,8 @@ export default function StrikeCompare({
   });
   const tableTitle = { lot: "Profit or loss after charges for 1 lot", risk: "Profit or loss as a % of the money you put at risk", budget: "Profit or loss after charges using the lots your limit allows" }[state.mode];
   const insights = compareInsights(cols, state.risk, state.dir);
-  // Strikes whose price is shaky, and why. The out-of-step note applies to the whole chain, so it is said once.
-  const SYNC = "index level and option prices are out of step";
+  // Strikes whose price is shaky, and why. The note on the options and the index level applies to the whole chain, so it is said once.
+  const SYNC = FORWARD_WARNING;
   const flagged = cols.filter((c) => c.low);
   const syncNote = flagged.flatMap((c) => (c.low as string).split("; ")).find((r) => r.startsWith(SYNC)) ?? null;
   const own = flagged

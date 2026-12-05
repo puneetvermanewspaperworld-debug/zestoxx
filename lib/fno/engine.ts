@@ -25,6 +25,12 @@ export interface Market {
   r: number;
   /** dividend yield, percent */
   q: number;
+  /**
+   * The dividend yield (percent) the OPTIONS are priced with, when their own forward cannot be reproduced with `q` (see chainForwardCheck): it
+   * puts the model's forward where the options' parity forward is, so a call and a put at a strike read the same volatility. Absent: `q`.
+   * It never touches futures, the chance of profit or the payoff at expiry, which stay on the index level and on `q`.
+   */
+  qOpt?: number;
   lot: number;
   /** strike gap */
   step: number;
@@ -87,6 +93,9 @@ export interface PreparedLeg {
   lowConfidence: string | null;
 }
 
+/** The dividend yield (a fraction) the options are priced with. */
+export const optionQ = (m: Pick<Market, "q" | "qOpt">): number => (m.qOpt ?? m.q) / 100;
+
 /** Days held, rounded to a hundredth, so every table and chart means the same instant by the same number. */
 export const roundDays = (d: number): number => Math.round(d * 100) / 100;
 
@@ -98,7 +107,8 @@ export const pricingSpot = (m: Pick<Market, "spot" | "basis">): number => m.spot
 export function prepareLegs(legs: LegInput[], m: Market, quote?: QuoteLookup): PreparedLeg[] {
   const T0 = m.dte / 365;
   const r = m.r / 100;
-  const q = m.q / 100;
+  const q = optionQ(m); // options only: the futures leg below keeps the model's q
+  const qFut = m.q / 100;
   const iv0 = m.iv / 100;
   const S0 = pricingSpot(m);
   const out: PreparedLeg[] = [];
@@ -106,7 +116,7 @@ export function prepareLegs(legs: LegInput[], m: Market, quote?: QuoteLookup): P
     const qty = Math.max(1, L.lots) * m.lot;
     const sign: 1 | -1 = L.side === "B" ? 1 : -1;
     if (L.type === "FUT") {
-      const model = m.spot * Math.exp((r - q) * T0);
+      const model = m.spot * Math.exp((r - qFut) * T0);
       const typed = L.price != null && L.price > 0;
       out.push({
         id: L.id, side: L.side, type: "FUT", strike: 0, lots: L.lots, qty, sign, model,
@@ -151,8 +161,8 @@ export function prepareLegs(legs: LegInput[], m: Market, quote?: QuoteLookup): P
 export function exitPrice(L: PreparedLeg, m: Market, spot: number, days: number, dIV: number): number {
   const rem = Math.max(0, m.dte - days) / 365;
   const r = m.r / 100;
-  const q = m.q / 100;
-  if (!L.isOpt) return spot * Math.exp((r - q) * rem);
+  if (!L.isOpt) return spot * Math.exp((r - m.q / 100) * rem);
+  const q = optionQ(m);
   const px = bsm(L.type as OptType, spot + (m.basis ?? 0), L.strike, rem, Math.max(0.01, (L.iv as number) + dIV / 100), r, q).price;
   if (!L.anchor || m.dte <= 0) return px;
   return Math.max(0, px + L.anchor * Math.min(1, Math.max(0, Math.max(0, m.dte - days) / m.dte)));
@@ -406,7 +416,7 @@ export interface GreekRow {
 export function greeksNow(P: PreparedLeg[], m: Market): { rows: GreekRow[]; net: { delta: number; gamma: number; theta: number; vega: number } } {
   const T0 = m.dte / 365;
   const r = m.r / 100;
-  const q = m.q / 100;
+  const q = optionQ(m);
   const rows: GreekRow[] = [];
   const net = { delta: 0, gamma: 0, theta: 0, vega: 0 };
   for (const L of P) {

@@ -1,6 +1,6 @@
 import type { ExitStyle, Market } from "./engine";
 import { nf } from "./format";
-import { daysToExpiry, lastCloseTime, type FnoSnapshot } from "./snapshot";
+import { daysToExpiry, lastCloseTime, snapshotForward, type FnoSnapshot } from "./snapshot";
 
 /**
  * One snapshot, one analysis. The analyzer prices everything (cards, plain-words lines, tables, chart, strike comparison) from a
@@ -120,15 +120,20 @@ export function buildMarket(
   const feedIv = kind === "index" ? (snap.vix ?? snap.atmIv) : (snap.atmIv ?? snap.vix);
   const built = new Date(Date.parse(snap.asOf));
   const from = snap.source === "delayed" ? new Date(snap.feedAsOf ?? lastCloseTime(built)) : built;
+  const dte = ov.dte ?? daysToExpiry(snap.expiry, from);
+  // Chain prices are used only when nothing is typed over the feed. When the options agree with one another and their forward is outside what
+  // the carry band allows, they are priced off that forward (a call and a put at a strike then read the same volatility); see chainForwardCheck.
+  const fwd = manual || snap.source === "simulated" ? null : snapshotForward(snap, costs.r / 100, costs.q / 100, dte);
   return {
     // the index quote: the one spot shown anywhere; scenarios are measured from it
     spot: ov.spot ?? snap.spot,
     // the chain's own underlying level matters only inside the option pricing, as an offset from the spot shown
     basis: manual ? 0 : (snap.chainSpot ?? snap.spot) - snap.spot,
-    dte: ov.dte ?? daysToExpiry(snap.expiry, from),
+    dte,
     iv: ov.iv ?? feedIv ?? 16,
     r: costs.r,
     q: costs.q,
+    ...(fwd?.verdict === "offset" ? { qOpt: fwd.optionsQ * 100 } : {}),
     lot: ov.lot ?? snap.lot,
     step: ov.step ?? snap.step,
     brokerage: costs.brokerage,

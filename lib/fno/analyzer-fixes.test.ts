@@ -140,13 +140,13 @@ describe("low confidence", () => {
 });
 
 /** A chain priced consistently: every strike at 17% with the dividend yield the model uses, so parity holds. */
-function consistentChain(spot: number, dte: number): FnoStrike[] {
+function consistentChain(spot: number, dte: number, qChain = 0.013): FnoStrike[] {
   const T = dte / 365;
   const out: FnoStrike[] = [];
   for (let K = spot - 500; K <= spot + 500; K += 50) {
     const k = Math.round(K / 50) * 50;
-    const c = bsm("CE", spot, k, T, 0.17, 0.065, 0.013).price;
-    const p = bsm("PE", spot, k, T, 0.17, 0.065, 0.013).price;
+    const c = bsm("CE", spot, k, T, 0.17, 0.065, qChain).price;
+    const p = bsm("PE", spot, k, T, 0.17, 0.065, qChain).price;
     out.push({
       strike: k,
       ce: leg({ ltp: c, bid: c - 0.4, ask: c + 0.4, lastTrade: NOW }),
@@ -163,19 +163,23 @@ const snap = (spot: number, chain: FnoStrike[], source: FnoSnapshot["source"] = 
 describe("chain forward check (spot and option prices describe the same moment?)", () => {
   const dte = 6;
   const chain = consistentChain(25250, dte);
-  it("is in step when prices and spot agree", () => {
+  it("is consistent when prices and spot agree: nothing to say", () => {
     const f = chainForwardCheck(snap(25250, chain), 0.065, 0.013, dte)!;
     near(f.gapPoints, 0, 0.5, "gap");
-    assert.equal(f.outOfSync, false);
+    assert.equal(f.verdict, "consistent");
+    assert.equal(f.note, null);
+    assert.equal(f.warning, null);
   });
-  it("flags spot read 60 points away from the option prices", () => {
+  it("spot read 60 points away from option prices that agree with each other is an offset, said as a note, not a warning", () => {
     const f = chainForwardCheck(snap(25310, chain), 0.065, 0.013, dte)!;
-    assert.equal(f.outOfSync, true);
+    assert.equal(f.verdict, "offset");
     assert.ok(f.gapPoints < -50 && f.gapPoints > -70, String(f.gapPoints));
+    assert.equal(f.warning, null);
+    assert.match(f.note!, /^The options imply a forward [0-9]+ points below the index; carry at the assumed rate would be [0-9]+ points[.]$/);
   });
   it("tolerates a small rate/yield error", () => {
-    // the chain uses q=1.3%; the model assumes 0.8%: a few points of forward, not a flag
-    assert.equal(chainForwardCheck(snap(25250, chain), 0.065, 0.008, dte)!.outOfSync, false);
+    // the chain uses q=1.3%; the model assumes 0.8%: a few points of forward, inside the carry band
+    assert.equal(chainForwardCheck(snap(25250, chain), 0.065, 0.008, dte)!.verdict, "consistent");
   });
   it("returns null with too little data", () => assert.equal(chainForwardCheck(snap(25250, chain.slice(0, 1)), 0.065, 0.013, dte), null));
 });
@@ -210,9 +214,9 @@ describe("quotes from the chain", () => {
     assert.ok(q.low?.includes("minutes older"));
     assert.equal(quoteFromSnapshot(snap(25250, chain), ctx)!("CE", 25250)!.low, undefined, "the neighbour is unaffected");
   });
-  it("marks every strike when spot and option prices are out of step", () => {
+  it("does not mark strikes when the index is away from options that agree with each other: that is priced, not warned", () => {
     const q = quoteFromSnapshot(snap(25320, base), ctx)!;
-    for (const K of [25000, 25250, 25500]) assert.ok(q("CE", K)?.low?.includes("out of step"), `strike ${K}`);
+    for (const K of [25000, 25250, 25500]) assert.equal(q("CE", K)?.low, undefined, `strike ${K}`);
   });
   it("gives nothing for a contract with no price at all, and nothing at all for a simulated chain", () => {
     const chain = withLeg(25250, { ltp: 0, bid: null, ask: null });
@@ -257,15 +261,15 @@ describe("the real chain behind the low 25,000-call volatility", () => {
     near(f.modelForward, 25276.6, 1, "model forward");
     near(f.impliedForward, 25212.3, 2, "parity forward");
     near(f.gapPoints, -64.3, 3, "gap");
-    assert.equal(f.outOfSync, true);
+    assert.equal(f.verdict, "offset");
   });
-  it("so every strike is marked low confidence, with the reason", () => {
+  it("it is no longer a warning on every strike: the price is the mid, and the note states the two numbers", () => {
     const q = quoteFromSnapshot(realSnap, { r: 0.065, q: 0.013, dte: realDte })!;
     const c = q("CE", 25000)!;
     assert.equal(c.basis, "mid");
     near(c.ltp, 342.2, 1e-9, "mid of 341.05 and 343.35");
-    assert.ok(c.low?.includes("out of step"), c.low);
-    assert.ok(c.low?.includes("most in the money"));
+    assert.equal(c.low, undefined);
+    assert.match(chainForwardCheck(realSnap, 0.065, 0.013, realDte, realSnap.spot)!.note!, /forward 43 points below the index; carry at the assumed rate would be 22 points/);
   });
   it("last trade times and spreads on their own would not have flagged it", () => {
     const f = freshestTrade(realSnap.chain);
