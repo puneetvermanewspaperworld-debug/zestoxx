@@ -45,7 +45,9 @@ export async function openApp(page: Page, path = "/app/watchlist", portfolio: Po
   await hydrated(page.getByTestId("app-content"));
   // (on a screen without the notice, such as the option chain, it is in the page but hidden: only a visible one is dismissed)
   const x = page.getByTestId("guest-notice-dismiss");
-  if (await x.isVisible()) await x.click();
+  // (a click event rather than a mouse click: once the page is hydrated the notice is drawn, and on an address that opens an action
+  // screen that layer covers it, so a real click would be refused as "intercepted" although the notice only has to be dismissed)
+  if (await x.isVisible()) await x.dispatchEvent("click");
   await page.waitForTimeout(1000);
   return { puts, px };
 }
