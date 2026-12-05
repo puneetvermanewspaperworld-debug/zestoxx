@@ -86,6 +86,7 @@ test("the wording: 'See how MTF works', never 'Buy with MTF', and the risk text 
   await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
   const how = page.getByRole("button", { name: "See how MTF works" });
   await expect(how).toBeVisible();
+  await hydrated(how); // a tap before React has hydrated the button does nothing
   await how.click();
   await expect(page.locator("#mtf-how")).toContainText("pledged to the broker");
   await expect(page.getByText("Buy with MTF")).toHaveCount(0);
