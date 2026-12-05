@@ -18,6 +18,7 @@ import {
   type Trade,
 } from "@/lib/journal";
 import { EQUITY_RATES, estimateTradeCharges } from "@/lib/journal-charges";
+import { ORDER_LOG_LIMIT } from "@/lib/orders";
 import { maskPnl } from "@/lib/privacy";
 
 /**
@@ -231,7 +232,7 @@ export default function JournalView() {
           it. Profit is worked against your average cost.
         </p>
         <p className="mt-1 text-[12px] text-slate-500" data-testid="j-basis">
-          Based on your last {built.fills} filled orders (the account keeps the latest 100, so older trades drop off).
+          Based on your last {built.fills} filled orders (the account keeps its latest {ORDER_LOG_LIMIT} orders, filled, cancelled and expired, so older trades drop off).
           {built.unpriced > 0 ? ` ${built.unpriced} ${built.unpriced === 1 ? "sale has" : "sales have"} no purchase in that history and ${built.unpriced === 1 ? "is" : "are"} left out.` : ""}
         </p>
       </div>

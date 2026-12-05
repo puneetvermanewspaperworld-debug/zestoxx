@@ -7,11 +7,13 @@ import { useScreenMode } from "@/lib/useScreenMode";
 import React, { useState } from "react";
 import { useActionOpener } from "@/components/action/useAction";
 import PromoCard from "@/components/PromoCard";
+import ShowOlder from "@/components/ShowOlder";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { displayName } from "@/lib/contract";
 import { fmt, fmtINR, fmtIsoDate, istClock } from "@/lib/helpers";
 import {
   MAX_SIPS,
+  ORDER_LIST_PAGE,
   ORDER_TYPE_LABEL,
   SIP_MIN_AMOUNT,
   gtdBounds,
@@ -483,6 +485,9 @@ function DesktopOrdersView() {
   const { orderLog, openOrders, cancelOrder, setActiveView } = useZestoxx();
   const [top, setTop] = useState<Top>("orderbook");
   const [sub, setSub] = useState<Sub>("open");
+  // the first ORDER_LIST_PAGE of the history; the rest on request
+  const [allClosed, setAllClosed] = useState(false);
+  const closedShown = allClosed ? orderLog : orderLog.slice(0, ORDER_LIST_PAGE);
   const gtd = openOrders.filter((o) => o.orderType === "GTD");
 
   return (
@@ -550,7 +555,12 @@ function DesktopOrdersView() {
                   />
                 </Empty>
               ) : (
-                <ClosedOrdersTable log={orderLog} />
+                <>
+                  <ClosedOrdersTable log={closedShown} />
+                  <div className="p-2">
+                    <ShowOlder hidden={orderLog.length - closedShown.length} onClick={() => setAllClosed(true)} />
+                  </div>
+                </>
               ))}
             {sub === "sip" && <SipTab />}
           </div>

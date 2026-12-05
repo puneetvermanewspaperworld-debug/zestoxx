@@ -1,0 +1,54 @@
+import { describe, it, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { KEEPALIVE_MAX_BYTES, storage } from "./storage";
+
+/** The save of the portfolio must reach the server however big the account is: see KEEPALIVE_MAX_BYTES. */
+describe("storage.set", () => {
+  const g = globalThis as unknown as { window?: unknown; fetch: typeof fetch };
+  const real = { window: g.window, fetch: g.fetch };
+  let sent: { url: string; init: RequestInit }[] = [];
+  beforeEach(() => {
+    sent = [];
+    g.window = {};
+    g.fetch = (async (url: string, init: RequestInit) => {
+      sent.push({ url, init });
+      return new Response("{}");
+    }) as typeof fetch;
+  });
+  afterEach(() => {
+    g.window = real.window;
+    g.fetch = real.fetch;
+  });
+
+  it("a small account is sent with keepalive, so a save made as the page closes still finishes", async () => {
+    await storage.set("zestoxx:portfolio", JSON.stringify({ orderLog: [] }));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].init.method, "PUT");
+    assert.equal(sent[0].init.keepalive, true);
+  });
+
+  it("an account over the limit is sent without it, because the browser would refuse it and the save would be lost", async () => {
+    const big = "x".repeat(KEEPALIVE_MAX_BYTES + 1);
+    await storage.set("zestoxx:portfolio", big);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].init.keepalive, false);
+    assert.equal(sent[0].init.body, big);
+  });
+
+  it("the size is in bytes, not characters: a note in another script counts for more", async () => {
+    await storage.set("zestoxx:portfolio", "é".repeat(KEEPALIVE_MAX_BYTES / 2 + 1)); // 2 bytes each
+    assert.equal(sent[0].init.keepalive, false);
+    await storage.set("zestoxx:portfolio", "é".repeat(KEEPALIVE_MAX_BYTES / 2));
+    assert.equal(sent[1].init.keepalive, true);
+  });
+
+  it("a full account of 500 orders is over the limit, so this matters", () => {
+    const entry = JSON.stringify({ id: 1733480000000.123456, symbol: "RELIANCE", side: "buy", qty: 10, price: 1341.6, mode: "market", time: "10:00:11 AM", orderType: "MARKET", status: "filled", date: "2026-11-02" });
+    assert.ok(Buffer.byteLength(entry) * 500 > KEEPALIVE_MAX_BYTES);
+  });
+
+  it("any other key is ignored", async () => {
+    await storage.set("something-else", "x");
+    assert.equal(sent.length, 0);
+  });
+});

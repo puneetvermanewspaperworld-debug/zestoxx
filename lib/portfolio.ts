@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { journalMap, type Journal } from "@/lib/journal";
-import { MAX_SIPS, type OrderStatus, type OrderType, type SipFrequency, type SipStatus } from "@/lib/orders";
+import { MAX_SIPS, ORDER_LOG_LIMIT, type OrderStatus, type OrderType, type SipFrequency, type SipStatus } from "@/lib/orders";
 import { MAX_LISTS, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, isWatchSymbol, type CustomList } from "@/lib/watchlists";
 
 /**
@@ -13,7 +13,6 @@ import { MAX_LISTS, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, isWatchSymbol, type Cust
 /** A saved portfolio over this size is refused: guests write their own, so it has to be bounded. */
 export const MAX_BODY_BYTES = 1_000_000;
 const MAX_HOLDINGS = 500;
-const MAX_ORDERS = 500;
 const MAX_ALERTS = 200;
 const MAX_WATCHLIST = 500;
 const MAX_NOTES = 100;
@@ -99,11 +98,13 @@ export function noteMap(raw: unknown): Record<string, string> {
 
 /** Returns null when the user has never saved anything, so the client keeps its defaults. */
 export async function loadPortfolio(userId: string): Promise<PortfolioBlob | null> {
-  const [user, watchlist, holdings, orders, alerts, sips] = await Promise.all([
+  const [user, watchlist, holdings, orders, openRows, alerts, sips] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId } }),
     prisma.watchlist.findMany({ where: { userId }, orderBy: { position: "asc" } }),
     prisma.holding.findMany({ where: { userId } }),
-    prisma.order.findMany({ where: { userId }, orderBy: { placedAt: "desc" }, take: 200 }),
+    // the resting orders and the history are read separately, so a resting order never takes a place in the history's limit
+    prisma.order.findMany({ where: { userId, status: { not: "open" } }, orderBy: { placedAt: "desc" }, take: ORDER_LOG_LIMIT }),
+    prisma.order.findMany({ where: { userId, status: "open" }, orderBy: { placedAt: "desc" } }),
     prisma.alert.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
     prisma.sip.findMany({ where: { userId }, orderBy: { position: "asc" } }),
   ]);
@@ -117,6 +118,7 @@ export async function loadPortfolio(userId: string): Promise<PortfolioBlob | nul
     watchlist.length === 0 &&
     holdings.length === 0 &&
     orders.length === 0 &&
+    openRows.length === 0 &&
     sips.length === 0 &&
     alerts.length === 0;
   if (isEmpty) return null;
@@ -137,8 +139,6 @@ export async function loadPortfolio(userId: string): Promise<PortfolioBlob | nul
       holdings.map((h) => [h.symbol, { qty: h.qty, avgPrice: h.avgPrice }])
     ),
     orderLog: orders
-      .filter((o) => o.status !== "open")
-      .slice(0, 100)
       .map((o) => ({
         id: o.id,
         symbol: o.symbol,
@@ -156,8 +156,8 @@ export async function loadPortfolio(userId: string): Promise<PortfolioBlob | nul
         simulated: o.simulated || undefined,
         reason: o.reason ?? undefined,
       })),
-    openOrders: orders
-      .filter((o) => o.status === "open" && o.limitPrice != null)
+    openOrders: openRows
+      .filter((o) => o.limitPrice != null)
       .map((o) => ({
         symbol: o.symbol,
         side: o.side as "buy" | "sell",
@@ -215,7 +215,7 @@ export async function savePortfolio(userId: string, blob: PortfolioBlob): Promis
     lists.push({ name, symbols });
   }
   const holdings = Object.fromEntries(Object.entries(blob.holdings && typeof blob.holdings === "object" ? blob.holdings : {}).slice(0, MAX_HOLDINGS));
-  const orderLog = (Array.isArray(blob.orderLog) ? blob.orderLog : []).slice(0, MAX_ORDERS);
+  const orderLog = (Array.isArray(blob.orderLog) ? blob.orderLog : []).slice(0, ORDER_LOG_LIMIT);
   const ISO = /^\d{4}-\d{2}-\d{2}$/;
   // Resting orders and SIPs are client input too — keep only well-formed ones.
   const openOrdersValid = (Array.isArray(blob.openOrders) ? blob.openOrders : []).filter(

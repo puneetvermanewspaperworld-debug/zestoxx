@@ -20,6 +20,7 @@ import { parseContractId } from "@/lib/contract";
 import { simulateChain } from "@/lib/options";
 import { resampleToDaily } from "@/lib/resample";
 import {
+  ORDER_LOG_LIMIT,
   isRestingOrderExpired,
   isSipExecutable,
   nextSipDate,
@@ -333,7 +334,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             simulated: extra?.simulated || undefined,
           },
           ...log,
-        ].slice(0, 100)
+        ].slice(0, ORDER_LOG_LIMIT)
       );
     },
     []
@@ -951,7 +952,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           reason,
         })),
         ...log,
-      ].slice(0, 100)
+      ].slice(0, ORDER_LOG_LIMIT)
     );
   }, []);
 

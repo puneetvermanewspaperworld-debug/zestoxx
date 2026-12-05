@@ -10,7 +10,7 @@ import { estimateTradeCharges } from "./journal-charges";
  * cost the account holds, the way the engine itself prices a sale, so a trade's profit is the sum of its sells' (price - average cost) x quantity.
  * A position still open is a trade with `status: "open"`: it can carry notes and tags, but it is not in any statistic.
  *
- * The account keeps only its latest 100 orders. A sell whose buy is older than that cannot be priced, so it is left out and counted
+ * The account keeps only its latest ORDER_LOG_LIMIT orders (lib/orders.ts). A sell whose buy is older than that cannot be priced, so it is left out and counted
  * (`unpriced`), never guessed at. Nothing is estimated except the charges, and those are labelled (lib/journal-charges.ts).
  */
 

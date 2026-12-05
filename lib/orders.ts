@@ -21,6 +21,15 @@ export const ORDER_TYPE_LABEL: Record<OrderType, string> = {
   SIP: "SIP",
 };
 
+/**
+ * How many orders an account keeps: the latest ORDER_LOG_LIMIT filled, cancelled and expired orders, newest first. Older ones are deleted when
+ * the account is next saved, and the trade journal can only see what is kept. The client trims to it, the server stores and loads at most this
+ * many (resting orders are on top of it, never counted in it).
+ */
+export const ORDER_LOG_LIMIT = 500;
+/** The Orders page lists this many of them at first, with a button for the rest (a long list of cards is slow to draw on a phone). */
+export const ORDER_LIST_PAGE = 100;
+
 /** A resting order: only limit-style orders can rest. */
 export interface RestingOrder {
   orderType: "LIMIT" | "GTD" | "GTT";

@@ -8,7 +8,8 @@ import AlertsView from "@/components/views/AlertsView";
 import { SipTab } from "@/components/views/OrdersView";
 import { fmt, fmtIsoDate } from "@/lib/helpers";
 import { stopLabel } from "@/lib/stops";
-import { ORDER_TYPE_LABEL } from "@/lib/orders";
+import { ORDER_LIST_PAGE, ORDER_TYPE_LABEL } from "@/lib/orders";
+import ShowOlder from "@/components/ShowOlder";
 import { typeOf } from "@/lib/symbols";
 import { displayName } from "@/lib/contract";
 import type { OpenOrder, OrderLogEntry } from "@/lib/types";
@@ -121,6 +122,9 @@ export default function PhoneOrders() {
   const resting = openOrders.filter((o) => o.orderType !== "GTT");
   const gttOpen = openOrders.filter((o) => o.orderType === "GTT");
   const gttDone = orderLog.filter((o) => o.orderType === "GTT");
+  // the first ORDER_LIST_PAGE of the history; the rest on request
+  const [allExecuted, setAllExecuted] = useState(false);
+  const executed = allExecuted ? orderLog : orderLog.slice(0, ORDER_LIST_PAGE);
   return (
     <div className="space-y-2.5" data-testid="phone-orders">
       <h1 className="font-display text-[20px] font-semibold text-slate-900">Orders</h1>
@@ -153,7 +157,10 @@ export default function PhoneOrders() {
           (orderLog.length === 0 ? (
             <Empty id="no-executed" title="Nothing executed yet">Filled, cancelled and expired orders are listed here, newest first.</Empty>
           ) : (
-            <ul className="space-y-2">{orderLog.map((o) => <LogCard key={o.id} o={o} />)}</ul>
+            <>
+              <ul className="space-y-2">{executed.map((o) => <LogCard key={o.id} o={o} />)}</ul>
+              <ShowOlder hidden={orderLog.length - executed.length} onClick={() => setAllExecuted(true)} />
+            </>
           ))}
         {tab === "gtt" && (
           <>

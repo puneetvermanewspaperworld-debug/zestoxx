@@ -29,6 +29,9 @@ const matches = (row: Row, where: Where = {}): boolean =>
       const c = cond as Record<string, unknown>;
       if ("lt" in c && !((v as Date) < (c.lt as Date))) return false;
       if ("gte" in c && !((v as Date) >= (c.gte as Date))) return false;
+      if ("not" in c && v === c.not) return false;
+      const unknown = Object.keys(c).filter((k) => !["lt", "gte", "not"].includes(k));
+      if (unknown.length) throw new Error(`fake prisma: the filter operator ${unknown.join(", ")} is not supported here, so a test would pass on rows it should not`);
       return true;
     }
     return v === cond;
