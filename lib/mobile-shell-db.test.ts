@@ -127,6 +127,23 @@ describe("what the phone shell saves", () => {
     assert.ok(!("TCS" in notes));
     assert.ok(Object.keys(notes).length <= 100);
   });
+  it("journal notes and tags are the guest's own, cleaned on the way in, and kept when a later save sends none", async () => {
+    const a = await save({ journal: { "TCS|2026-11-02|10:00:01 am|10": { note: "bought the dip", tags: ["Dip", "dip", "swing"], at: 5 }, empty: { note: " ", tags: [] }, long: { note: "x".repeat(900), at: 1 } } }, undefined, "198.51.100.1");
+    const b = await save({ journal: { other: { note: "B's", at: 2 } } }, undefined, "198.51.100.2");
+    const ra = (await read(a))!;
+    assert.deepEqual(Object.keys(ra.journal!).sort(), ["TCS|2026-11-02|10:00:01 am|10", "long"]);
+    assert.deepEqual(ra.journal!["TCS|2026-11-02|10:00:01 am|10"], { note: "bought the dip", tags: ["dip", "swing"], at: 5 });
+    assert.equal(ra.journal!.long.note!.length, 500);
+    assert.deepEqual(Object.keys((await read(b))!.journal!), ["other"]);
+    assert.ok(!JSON.stringify(ra).includes("B's"));
+    // a client from before the journal existed sends no journal: what is stored stays
+    await save({ cash: 900_000 }, a);
+    assert.equal(Object.keys((await read(a))!.journal!).length, 2);
+    // sending an empty one clears it
+    await save({ journal: {} }, a);
+    const cleared = await read(a); // an account with nothing left in it reads back as nothing
+    assert.ok(cleared === null || Object.keys(cleared.journal ?? {}).length === 0);
+  });
   it("a list holds up to 250 symbols; the rest are dropped; a symbol that is not a symbol is dropped", async () => {
     const a = await save({ lists: [{ name: "Big", symbols: [...syms(260, "S"), "lower", "IDX ", "<x>"] }] });
     const l = (await read(a))!.lists![0];

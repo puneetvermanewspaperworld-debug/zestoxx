@@ -38,6 +38,8 @@ model User {
   claimedAt  DateTime?
   // The guest's notes on symbols, { "RELIANCE": "text" }; null until one is written.
   notes      Json?
+  // The guest's notes and tags on their trades, { "<trade key>": { note, tags, at } } (lib/journal.ts); null until one is written.
+  journal    Json?
 
   watchlist Watchlist[]
   holdings  Holding[]

@@ -15,6 +15,7 @@ import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isTradableId, type Dynamic
 import { buildHistory } from "@/lib/history";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
 import { storage } from "@/lib/storage";
+import { journalMap, withEntry, type Journal } from "@/lib/journal";
 import { parseContractId } from "@/lib/contract";
 import { simulateChain } from "@/lib/options";
 import { resampleToDaily } from "@/lib/resample";
@@ -59,6 +60,7 @@ type ViewId =
   | "fiidii"
   | "mtf"
   | "calendar"
+  | "journal"
   | "news"
   | "alerts"
   | "orders"
@@ -141,6 +143,9 @@ interface ZestoxxContextValue {
   /** the guest's notes on symbols */
   notes: Record<string, string>;
   setNote: (symbol: string, text: string) => void;
+  /** the guest's notes and tags on their trades, by trade key (lib/journal.ts), and a setter that removes the entry when both are empty */
+  journal: Journal;
+  setJournalEntry: (key: string, note: string, tags: string[]) => void;
   /** Add to any list, the primary one included (which holds only symbols the app can chart). Returns an error message, or null when added. */
   addToAnyList: (list: string, symbol: string) => string | null;
   removeFromAnyList: (list: string, symbol: string) => void;
@@ -226,6 +231,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const [sips, setSips] = useState<SipPlan[]>([]);
   const [orderLog, setOrderLog] = useState<OrderLogEntry[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [journal, setJournal] = useState<Journal>({});
   const [openOrders, setOpenOrders] = useState<OpenOrder[]>([]);
   const openOrdersRef = useRef(openOrders);
   const [compareWith, setCompareWith] = useState<string | null>(null);
@@ -572,6 +578,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           if (saved.orderLog) setOrderLog(saved.orderLog);
           if (saved.alerts) setAlerts(saved.alerts);
           if (saved.notes && typeof saved.notes === "object") setNotes(saved.notes);
+          if (saved.journal && typeof saved.journal === "object") setJournal(journalMap(saved.journal));
         }
       } catch {
         // no saved data yet — start fresh
@@ -596,11 +603,12 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             sips: sips.map(withoutId),
             alerts,
             notes,
+            journal,
           }))
         .catch(() => {});
     }, 600);
     return () => clearTimeout(t);
-  }, [watchlist, lists, cash, holdings, orderLog, openOrders, sips, alerts, notes]);
+  }, [watchlist, lists, cash, holdings, orderLog, openOrders, sips, alerts, notes, journal]);
 
   useEffect(() => {
     if (toasts.length === 0) return;
@@ -1090,6 +1098,10 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     [closeOrders]
   );
 
+  const setJournalEntry = useCallback((key: string, note: string, tags: string[]) => {
+    setJournal((cur) => withEntry(cur, key, note, tags, Date.now()));
+  }, []);
+
   const setNote = useCallback((symbol: string, text: string) => {
     setNotes((cur) => {
       const next = { ...cur };
@@ -1433,6 +1445,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     placeExit,
     notes,
     setNote,
+    journal,
+    setJournalEntry,
     watchQuotes,
     quoteStateOf,
     addToAnyList,

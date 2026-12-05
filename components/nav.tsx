@@ -15,6 +15,7 @@ import {
   Calculator,
   Percent,
   CalendarDays,
+  BookOpen,
   type LucideIcon,
 } from "lucide-react";
 
@@ -39,6 +40,7 @@ export const NAV: NavItem[] = [
   { id: "fiidii", label: "FII/DII", icon: Landmark, href: "/app/fiidii" },
   { id: "mtf", label: "MTF", icon: Percent, href: "/app/mtf" },
   { id: "calendar", label: "Expiry calendar", icon: CalendarDays, href: "/app/calendar" },
+  { id: "journal", label: "Journal", icon: BookOpen, href: "/app/journal" },
   { id: "news", label: "News", icon: Newspaper, href: "/app/news" },
   { id: "alerts", label: "Alerts", icon: Bell, href: "/app/alerts" },
   { id: "orders", label: "Orders", icon: ListOrdered, href: "/app/orders" },

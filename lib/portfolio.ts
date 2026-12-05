@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { journalMap, type Journal } from "@/lib/journal";
 import { MAX_SIPS, type OrderStatus, type OrderType, type SipFrequency, type SipStatus } from "@/lib/orders";
 import { MAX_LISTS, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, isWatchSymbol, type CustomList } from "@/lib/watchlists";
 
@@ -63,6 +65,8 @@ export interface PortfolioBlob {
   }[];
   /** the guest's notes on symbols */
   notes?: Record<string, string>;
+  /** the guest's notes and tags on their trades (lib/journal.ts), by trade key */
+  journal?: Journal;
   sips?: {
     symbol: string;
     amount: number;
@@ -106,8 +110,10 @@ export async function loadPortfolio(userId: string): Promise<PortfolioBlob | nul
 
   if (!user) return null;
   const notes = noteMap(user.notes);
+  const journal = journalMap(user.journal);
   const isEmpty =
     Object.keys(notes).length === 0 &&
+    Object.keys(journal).length === 0 &&
     watchlist.length === 0 &&
     holdings.length === 0 &&
     orders.length === 0 &&
@@ -168,6 +174,7 @@ export async function loadPortfolio(userId: string): Promise<PortfolioBlob | nul
         workingSince: o.workingSince ?? undefined,
       })),
     notes,
+    journal,
     sips: sips.map((p) => ({
       symbol: p.symbol,
       amount: p.amount,
@@ -250,7 +257,8 @@ export async function savePortfolio(userId: string, blob: PortfolioBlob): Promis
   await prisma.$transaction([
     prisma.user.update({
       where: { id: userId },
-      data: { cash: typeof blob.cash === "number" ? blob.cash : 1000000, notes: noteMap(blob.notes) },
+      // `journal` is left as it is when the client sent none (a client from before the journal existed)
+      data: { cash: typeof blob.cash === "number" ? blob.cash : 1000000, notes: noteMap(blob.notes), ...(blob.journal === undefined ? {} : { journal: journalMap(blob.journal) as unknown as Prisma.InputJsonObject }) },
     }),
 
     prisma.watchlist.deleteMany({ where: { userId } }),
