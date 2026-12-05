@@ -97,6 +97,17 @@ body {
   }
 }
 
+/* Green and red text on every screen width: the deeper step (4.5:1 on white and on the tinted cards) instead of Tailwind's emerald-500/600 and
+   rose-500/600 (2.5 to 3.8:1 on white). Unlayered so it beats the utilities; the colour-blind look and dark mode change the variables. */
+.text-emerald-500,
+.text-emerald-600 {
+  color: var(--phone-up);
+}
+.text-rose-500,
+.text-rose-600 {
+  color: var(--phone-down);
+}
+
 /* ==========================================================================================
    PHONES (below 768px) — everything here is scoped to the media query, so desktop is untouched.
    These rules are deliberately *unlayered*: they have to beat Tailwind's layered utilities
@@ -239,14 +250,6 @@ body {
   .text-slate-400,
   .text-slate-500 {
     color: var(--phone-quiet);
-  }
-  .text-emerald-500,
-  .text-emerald-600 {
-    color: var(--phone-up);
-  }
-  .text-rose-500,
-  .text-rose-600 {
-    color: var(--phone-down);
   }
   .text-amber-500,
   .text-amber-600 {

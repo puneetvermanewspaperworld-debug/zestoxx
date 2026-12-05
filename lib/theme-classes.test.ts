@@ -97,14 +97,8 @@ function pairs(): Found[] {
 }
 
 const LOOKS: Look[] = ["light", "dark", "cbLight", "cbDark"];
-// Tailwind's own wide-screen pairs that were below 4.5:1 before the themes (a light grey or a mid green on a tint). Kept so a new failure shows up.
-const KNOWN = new Set<string>([
-  // the option order sheet's Buy button: white on Tailwind's emerald-600 (3.8:1), as it has always been. Not changed here (it would change the light look); see the report.
-  "components/OptionOrderSheet.tsx bg-up-600 text-white",
-  // the formula and readout line: cyan-600 on the slate-50 field (3.5:1), as it has always been
-  "components/chart/PhoneBars.tsx bg-slate-50 text-cyan-600",
-  "components/views/TradeView.tsx bg-slate-50 text-cyan-600",
-]);
+// Pairs below 4.5:1 that are known and left alone. None: the three that were here (the option order sheet Buy button, the cyan formula text, the wide-screen green and red text) are fixed.
+const KNOWN = new Set<string>([]);
 
 describe("class pairs: text on its background reads in every look and with every accent", () => {
   const found = pairs();

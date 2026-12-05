@@ -175,7 +175,7 @@ function MoreSheet({ p, extras, onClose }: { p: ChartControlsProps; extras: Phon
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-[13px] text-cyan-600 placeholder-slate-400 outline-none focus:border-cyan-400"
+            className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-[13px] text-cyan-700 placeholder-slate-400 outline-none focus:border-cyan-400"
           />
           {extras.formulaError && (
             <p role="alert" data-testid="formula-error" className="pt-1 text-[11.5px] text-rose-500">

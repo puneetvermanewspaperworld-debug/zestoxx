@@ -105,3 +105,62 @@ for (const screen of SCREENS) {
     }
   });
 }
+
+/**
+ * Green and red text and the white-on-green Buy button on a wide screen (where Tailwind's own emerald-500/600 and rose-500/600 are lighter than
+ * 4.5:1 on white): probes built from the real classes, set on the page's own backgrounds, in light and dark and with the colour-blind look.
+ */
+test.describe("wide screen", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  const LOOKS: { name: string; prefs: Partial<ThemePrefs> }[] = [
+    { name: "light", prefs: {} },
+    { name: "dark", prefs: { mode: "dark" } },
+    { name: "light, colour-blind", prefs: { colourBlind: true } },
+    { name: "dark, colour-blind", prefs: { mode: "dark", colourBlind: true } },
+  ];
+  for (const look of LOOKS) {
+    test(`green and red text reads at 4.5:1 on white, the tinted cards and the page (${look.name})`, async ({ page }) => {
+      await withTheme(page, look.prefs);
+      await SCREENS[0].open(page);
+      const bad = await page.evaluate(() => {
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        const rgb = (css: string) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = "#000";
+          ctx.fillStyle = css;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        };
+        const lum = (c: number[]) => {
+          const f = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+        };
+        const ratio = (a: number[], b: number[]) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+        const out: string[] = [];
+        const host = document.createElement("div");
+        document.body.appendChild(host);
+        for (const bg of ["bg-surface", "bg-slate-50", "bg-emerald-50", "bg-rose-50"]) {
+          for (const fg of ["text-emerald-500", "text-emerald-600", "text-rose-500", "text-rose-600"]) {
+            if ((bg === "bg-emerald-50" && fg.includes("rose")) || (bg === "bg-rose-50" && fg.includes("emerald"))) continue;
+            const el = document.createElement("span");
+            el.className = `${bg} ${fg}`;
+            el.textContent = "1,234.50";
+            host.appendChild(el);
+            const cs = getComputedStyle(el);
+            const r = ratio(rgb(cs.color), rgb(cs.backgroundColor));
+            if (r < 4.5) out.push(`${bg} ${fg} ${r.toFixed(2)}`);
+          }
+        }
+        const btn = document.createElement("button");
+        btn.className = "bg-up-600 text-white";
+        host.appendChild(btn);
+        const bs = getComputedStyle(btn);
+        const rb = ratio(rgb(bs.color), rgb(bs.backgroundColor));
+        if (rb < 4.5) out.push(`bg-up-600 text-white ${rb.toFixed(2)}`);
+        host.remove();
+        return out;
+      });
+      expect(bad).toEqual([]);
+    });
+  }
+});

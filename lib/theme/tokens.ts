@@ -80,7 +80,7 @@ export const FILL: Record<Exclude<Look, "light">, { up: string; down: string }> 
   cbDark: { up: "#0b68a6", down: "#a63f00" },
 };
 export const LIGHT_FILL = {
-  up: { 500: "oklch(69.6% 0.17 162.48)", 600: "oklch(59.6% 0.145 163.225)", 700: "oklch(50.8% 0.118 165.612)" },
+  up: { 500: "oklch(69.6% 0.17 162.48)", 600: "oklch(50.8% 0.118 165.612)", 700: "oklch(50.8% 0.118 165.612)" },
   down: { 500: "oklch(64.5% 0.246 16.439)", 600: "oklch(58.6% 0.253 17.585)", 700: "oklch(51.4% 0.222 16.935)" },
 } as const;
 

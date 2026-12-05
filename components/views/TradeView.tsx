@@ -328,7 +328,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
                 value={formula}
                 onChange={(e) => setFormula(e.target.value)}
                 placeholder="Custom formula, e.g. sma(20) or (high+low)/2"
-                className="w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[11px] text-cyan-600 placeholder-slate-400 outline-none focus:border-cyan-400"
+                className="w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[11px] text-cyan-700 placeholder-slate-400 outline-none focus:border-cyan-400"
               />
             </div>
           </div>
@@ -341,7 +341,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
             </div>
           )}
           {customSeries && (
-            <div className="mt-1 text-[10.5px] text-cyan-600">— cyan line = your custom formula</div>
+            <div className="mt-1 text-[10.5px] text-cyan-700">— cyan line = your custom formula</div>
           )}
         </div>
 
