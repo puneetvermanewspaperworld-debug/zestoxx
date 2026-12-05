@@ -58,6 +58,7 @@ type ViewId =
   | "buildup"
   | "fiidii"
   | "mtf"
+  | "calendar"
   | "news"
   | "alerts"
   | "orders"

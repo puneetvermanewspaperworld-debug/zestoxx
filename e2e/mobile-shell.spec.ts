@@ -683,11 +683,11 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
 test.describe("explore", () => {
   test.use(phone(390, 844));
 
-  test("a grid of Pulse, F&O Analyzer, MTF, FII/DII, Movers, Options and Buildup that open their pages", async ({ page }) => {
+  test("a grid of Pulse, F&O Analyzer, MTF, FII/DII, Expiry calendar, Movers, Options and Buildup that open their pages", async ({ page }) => {
     await go(page, "/app/explore");
     await dismissNotice(page);
-    const labels = ["Pulse", "F&O Analyzer", "MTF", "FII/DII", "Movers", "Options", "Buildup"];
-    await expect(page.getByTestId("explore-grid").getByRole("link")).toHaveCount(7);
+    const labels = ["Pulse", "F&O Analyzer", "MTF", "FII/DII", "Expiry calendar", "Movers", "Options", "Buildup"];
+    await expect(page.getByTestId("explore-grid").getByRole("link")).toHaveCount(8);
     for (const l of labels) await expect(page.getByTestId("explore-grid").getByRole("link", { name: new RegExp("^" + l.replace(/[/&]/g, "\\$&")) })).toBeVisible();
     for (const l of await page.getByTestId("explore-grid").getByRole("link").all()) expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await page.getByTestId("explore-mtf").click();

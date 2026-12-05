@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Activity, Calculator, Flame, Landmark, LayoutDashboard, Newspaper, Percent, SlidersHorizontal, Store, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Calculator, CalendarDays, Flame, Landmark, LayoutDashboard, Newspaper, Percent, SlidersHorizontal, Store, Zap, type LucideIcon } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmt, fmtSigned } from "@/lib/helpers";
 import { SYMBOL_MAP } from "@/lib/symbols";
@@ -13,6 +13,7 @@ const TOOLS: { id: string; label: string; blurb: string; href: string; icon: Luc
   { id: "fno", label: "F&O Analyzer", blurb: "Strategies, payoffs and risk", href: "/app/fno", icon: Calculator },
   { id: "mtf", label: "MTF", blurb: "Margin funding cost calculator", href: "/app/mtf", icon: Percent },
   { id: "fiidii", label: "FII/DII", blurb: "Institutional buying and selling", href: "/app/fiidii", icon: Landmark },
+  { id: "calendar", label: "Expiry calendar", blurb: "Next expiries, holidays and special sessions", href: "/app/calendar", icon: CalendarDays },
   { id: "movers", label: "Movers", blurb: "Gainers and losers, stocks and F&O", href: "/app/movers", icon: Flame },
   { id: "options", label: "Options", blurb: "Option chain and ATM trades", href: "/app/options", icon: SlidersHorizontal },
   { id: "buildup", label: "Buildup", blurb: "Open-interest buildup heatmap", href: "/app/buildup", icon: Activity },

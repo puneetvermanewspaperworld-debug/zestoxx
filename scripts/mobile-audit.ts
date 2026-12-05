@@ -24,6 +24,7 @@ export const ROUTES: { path: string; name: string; ready?: string }[] = [
   { path: "/app/options", name: "options" },
   { path: "/app/buildup", name: "buildup" },
   { path: "/app/fiidii", name: "fiidii" },
+  { path: "/app/calendar", name: "calendar" },
   { path: "/app/fno", name: "fno", ready: "#fno-und" },
   { path: "/app/news", name: "news" },
   { path: "/app/alerts", name: "alerts" },
