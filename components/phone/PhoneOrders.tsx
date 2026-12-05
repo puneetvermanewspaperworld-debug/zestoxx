@@ -7,7 +7,7 @@ import { useZestoxx } from "@/components/ZestoxxProvider";
 import AlertsView from "@/components/views/AlertsView";
 import { SipTab } from "@/components/views/OrdersView";
 import { fmt, fmtIsoDate } from "@/lib/helpers";
-import { gttKind } from "@/lib/gtt";
+import { stopLabel } from "@/lib/stops";
 import { ORDER_TYPE_LABEL } from "@/lib/orders";
 import { typeOf } from "@/lib/symbols";
 import { displayName } from "@/lib/contract";
@@ -40,10 +40,17 @@ function OpenCard({ o, onCancel }: { o: OpenOrder; onCancel: (id: number) => voi
           <p className="mt-0.5 font-mono text-[12.5px] text-slate-600">
             {gtt ? `Trigger ${o.trigger === "above" ? "at or above" : "at or below"} ` : "Limit "}
             {fmt(o.limitPrice, typeOf(o.symbol))}
+            {o.stopLimit != null ? ` · limit ${fmt(o.stopLimit, typeOf(o.symbol))}` : ""}
           </p>
+          {gtt && (o.workingSince != null || o.pairId) && (
+            <p data-testid={`open-note-${o.id}`} className="mt-0.5 text-[11.5px] leading-snug text-slate-500">
+              {o.workingSince != null ? "Triggered, but the price was under its limit: waiting for the limit. " : ""}
+              {o.pairId ? "A pair: when one sells, the other is cancelled." : ""}
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <Chip tone={gtt ? "amber" : "slate"}>{gtt ? gttKind(o.side, o.trigger ?? "above") : ORDER_TYPE_LABEL[o.orderType]}</Chip>
+          <Chip tone={gtt ? "amber" : "slate"}>{gtt ? stopLabel(o) : ORDER_TYPE_LABEL[o.orderType]}</Chip>
           <span className="text-[11px] text-slate-400">{o.orderType === "GTD" && o.expiryDate ? `till ${fmtIsoDate(o.expiryDate)}` : o.orderType === "GTT" ? "till triggered" : "today"}</span>
         </div>
       </div>
@@ -83,6 +90,11 @@ function LogCard({ o }: { o: OrderLogEntry }) {
           </span>
         </div>
       </div>
+      {status !== "filled" && o.reason && (
+        <p data-testid={`log-reason-${o.id}`} className="mt-1.5 text-[12px] leading-snug text-slate-600">
+          Cancelled: {o.reason}.
+        </p>
+      )}
       {(o.orderType === "GTT" || o.simulated) && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {o.orderType === "GTT" && <Chip tone="amber">GTT</Chip>}

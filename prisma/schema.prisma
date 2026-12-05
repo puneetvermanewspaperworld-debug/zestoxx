@@ -106,6 +106,10 @@ model Order {
   triggerSide String? // "above" | "below" — GTT orders: which way the price has to cross limitPrice (the trigger)
   placedAtMs  Float? // epoch ms the order was really placed — GTT orders, so the next visit knows which candles to check
   simulated   Boolean  @default(false) // a GTT filled from candles on a later visit, not watched live
+  stopLimit    Float? // a stop-loss with a limit price (SL, not SL-M): after the trigger it sells only at this price or better
+  pairId       String? // a stop-loss and a target placed as a pair share this id: when one fills, the other is cancelled
+  workingSince Float? // epoch ms a stop-loss limit was triggered but could not sell (the price gapped under its limit): it waits for the limit
+  reason       String? // why the engine cancelled an order (the shares or cash were missing when it triggered, its pair filled)
   placedAt    DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

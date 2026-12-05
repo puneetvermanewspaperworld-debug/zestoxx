@@ -40,6 +40,8 @@ export interface PortfolioBlob {
     date?: string;
     /** a GTT filled from candles on a later visit */
     simulated?: boolean;
+    /** why the engine cancelled it */
+    reason?: string;
   }[];
   /** resting LIMIT / GTD / GTT orders */
   openOrders?: {
@@ -54,6 +56,10 @@ export interface PortfolioBlob {
     /** GTT: which way the price has to cross limitPrice (the trigger), and when the order was placed (epoch ms) */
     trigger?: "above" | "below";
     placedAtMs?: number;
+    /** a stop-loss with a limit (SL), a pair id shared by a stop-loss and a target, and when a stop-loss limit began to wait */
+    stopLimit?: number;
+    pairId?: string;
+    workingSince?: number;
   }[];
   /** the guest's notes on symbols */
   notes?: Record<string, string>;
@@ -142,6 +148,7 @@ export async function loadPortfolio(userId: string): Promise<PortfolioBlob | nul
         expiryDate: o.expiryDate ?? undefined,
         date: o.placedDate ?? undefined,
         simulated: o.simulated || undefined,
+        reason: o.reason ?? undefined,
       })),
     openOrders: orders
       .filter((o) => o.status === "open" && o.limitPrice != null)
@@ -156,6 +163,9 @@ export async function loadPortfolio(userId: string): Promise<PortfolioBlob | nul
         expiryDate: o.expiryDate ?? undefined,
         trigger: o.triggerSide === "above" || o.triggerSide === "below" ? o.triggerSide : undefined,
         placedAtMs: o.placedAtMs ?? undefined,
+        stopLimit: o.stopLimit ?? undefined,
+        pairId: o.pairId ?? undefined,
+        workingSince: o.workingSince ?? undefined,
       })),
     notes,
     sips: sips.map((p) => ({
@@ -213,7 +223,11 @@ export async function savePortfolio(userId: string, blob: PortfolioBlob): Promis
       (o.orderType === "LIMIT" || o.orderType === "GTD" || o.orderType === "GTT") &&
       ISO.test(o.placedDate) &&
       (o.orderType !== "GTD" || (typeof o.expiryDate === "string" && ISO.test(o.expiryDate))) &&
-      (o.orderType !== "GTT" || ((o.trigger === "above" || o.trigger === "below") && typeof o.placedAtMs === "number" && Number.isFinite(o.placedAtMs)))
+      (o.orderType !== "GTT" || ((o.trigger === "above" || o.trigger === "below") && typeof o.placedAtMs === "number" && Number.isFinite(o.placedAtMs))) &&
+      // a stop-loss limit is a sale below the trigger; a pair id is a short string; "working since" is a time
+      (o.stopLimit == null || (o.orderType === "GTT" && o.side === "sell" && o.trigger === "below" && Number.isFinite(o.stopLimit) && o.stopLimit > 0 && o.stopLimit <= o.limitPrice)) &&
+      (o.pairId == null || (typeof o.pairId === "string" && o.pairId.length >= 1 && o.pairId.length <= 40)) &&
+      (o.workingSince == null || (o.stopLimit != null && typeof o.workingSince === "number" && Number.isFinite(o.workingSince)))
   );
   // a paper account keeps at most MAX_OPEN_GTT trigger orders open
   let gttKept = 0;
@@ -281,6 +295,9 @@ export async function savePortfolio(userId: string, blob: PortfolioBlob): Promis
           expiryDate: o.orderType === "GTD" ? o.expiryDate : null,
           triggerSide: o.orderType === "GTT" ? o.trigger : null,
           placedAtMs: o.orderType === "GTT" ? o.placedAtMs : null,
+          stopLimit: o.orderType === "GTT" ? (o.stopLimit ?? null) : null,
+          pairId: o.orderType === "GTT" ? (o.pairId ?? null) : null,
+          workingSince: o.orderType === "GTT" ? (o.workingSince ?? null) : null,
         })),
         ...orderLog.map((o) => {
           const status = o.status === "cancelled" || o.status === "expired" ? o.status : "filled";
@@ -298,6 +315,7 @@ export async function savePortfolio(userId: string, blob: PortfolioBlob): Promis
             expiryDate: o.expiryDate ?? null,
             placedDate: typeof o.date === "string" && ISO.test(o.date) ? o.date : null,
             simulated: o.simulated === true,
+            reason: typeof o.reason === "string" ? o.reason.slice(0, 200) : null,
           };
         }),
       ].map((row, i) => ({ ...row, placedAt: new Date(placedBase - i * 1000) })),

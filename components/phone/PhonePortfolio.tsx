@@ -8,6 +8,7 @@ import { useZestoxx } from "@/components/ZestoxxProvider";
 import { useAction } from "@/components/action/useAction";
 import { contractFromHolding, displayName } from "@/lib/contract";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
+import { stopLabel } from "@/lib/stops";
 import { maskPnl, maskValue } from "@/lib/privacy";
 import { EQUITY_SETTLEMENT_DAYS, splitHoldings } from "@/lib/settlement";
 import { typeOf } from "@/lib/symbols";
@@ -23,7 +24,7 @@ const signedINR = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmtINR(Mat
  * ***, here and everywhere else they are shown; the choice is remembered on this device.
  */
 export default function PhonePortfolio() {
-  const { cash, holdings, orderLog, live } = useZestoxx();
+  const { cash, holdings, orderLog, live, openOrders } = useZestoxx();
   const { openAction } = useAction();
   const [none, setNone] = useState<string | null>(null);
   const { hidden } = usePrivacy();
@@ -51,6 +52,13 @@ export default function PhonePortfolio() {
     const c = contractFromHolding(id, istClock().date);
     if (c) return openAction({ kind: "option", ...c, side });
     openAction(side === "sell" ? { kind: "order", symbol: id, side, qty: total } : { kind: "order", symbol: id, side });
+  };
+  // Add stop-loss / Add target open the order screen on a sale of what is held, on that choice, filled in. Shares only (a contract has no price to watch).
+  const exitOn = (id: string, mode: "stoploss" | "target") => {
+    const total = holdings[id]?.qty ?? 0;
+    if (!(total >= 1)) return setNone(`You don't hold ${displayName(id)} now, so there is nothing to protect.`);
+    setNone(null);
+    openAction({ kind: "order", symbol: id, side: "sell", qty: total, mode });
   };
   return (
     <div className="space-y-2.5" data-testid="phone-portfolio">
@@ -90,6 +98,8 @@ export default function PhonePortfolio() {
         <ul className="space-y-2" data-testid={`pf-rows-${tab}`}>
           {shown.map((r) => {
             const type = typeOf(r.id);
+            const isContract = contractFromHolding(r.id, istClock().date) != null;
+            const exits = openOrders.filter((o) => o.orderType === "GTT" && o.side === "sell" && o.symbol === r.id).sort((a, b) => (a.trigger === "below" ? 0 : 1) - (b.trigger === "below" ? 0 : 1));
             return (
               <li key={r.id} data-testid={`pf-row-${displayName(r.id)}`} className="rounded-xl border border-slate-200 bg-surface p-3">
                 <div className="flex items-center justify-between gap-2">
@@ -113,6 +123,32 @@ export default function PhonePortfolio() {
                     Add
                   </button>
                 </div>
+                {!isContract && (
+                  <>
+                    {exits.length > 0 && (
+                      <p data-testid={`pf-exits-${displayName(r.id)}`} className="mt-2 font-mono text-[11.5px] leading-snug text-slate-600">
+                        {exits.map((o, i) => (
+                          <span key={o.id}>
+                            {i > 0 ? " · " : ""}
+                            {stopLabel(o)} {fmt(o.limitPrice, type)}
+                            {o.stopLimit != null ? ` (limit ${fmt(o.stopLimit, type)})` : ""}
+                            {o.qty !== r.qty ? ` ×${o.qty}` : ""}
+                            {o.workingSince != null ? " (waiting for its limit)" : ""}
+                          </span>
+                        ))}
+                        {exits.some((o) => o.pairId) ? " · a pair: one cancels the other" : ""}
+                      </p>
+                    )}
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button type="button" data-testid={`pf-stop-${displayName(r.id)}`} aria-label={`Add a stop-loss to ${displayName(r.id)}`} onClick={() => exitOn(r.id, "stoploss")} className="min-h-[44px] rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700">
+                        Add stop-loss
+                      </button>
+                      <button type="button" data-testid={`pf-target-${displayName(r.id)}`} aria-label={`Add a target to ${displayName(r.id)}`} onClick={() => exitOn(r.id, "target")} className="min-h-[44px] rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700">
+                        Add target
+                      </button>
+                    </div>
+                  </>
+                )}
               </li>
             );
           })}

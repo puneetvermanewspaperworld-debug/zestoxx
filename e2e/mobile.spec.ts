@@ -102,7 +102,12 @@ test("touching or scrolling past the payoff chart does not move the exit", async
 
 /** The analyzer's folded sections (Greeks, the profit grid, the strike comparison, the costs, the notes on the prices) open with a tap on a phone. */
 const openFolds = async (page: Page) => {
-  for (const b of await page.locator('button[data-fold][aria-expanded="false"]').all()) if (await b.isVisible()) await b.click();
+  // (the list of closed folds shrinks with every tap, so it is the first one that is tapped, until none is left)
+  for (let i = 0; i < 20; i++) {
+    const b = page.locator('button[data-fold][aria-expanded="false"]:visible').first();
+    if (!(await b.count())) break;
+    await b.click();
+  }
   await page.waitForTimeout(200);
 };
 

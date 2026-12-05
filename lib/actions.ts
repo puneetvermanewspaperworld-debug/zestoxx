@@ -6,7 +6,8 @@ import { isTradableId } from "./dynamic-symbols";
  * underneath is never unmounted: it keeps its tab, its scroll and its open sheet.
  */
 export type ActionSpec =
-  | { kind: "order"; symbol: string; side: "buy" | "sell"; qty?: number }
+  /** `mode`: the sheet opens on a stop-loss or a target (a sale), prefilled, instead of a market order */
+  | { kind: "order"; symbol: string; side: "buy" | "sell"; qty?: number; mode?: "stoploss" | "target" }
   | { kind: "option"; underlying: string; expiry: string; strike: number; type: "CE" | "PE"; side: "buy" | "sell" }
   /** a contract's own chart */
   | { kind: "ochart"; underlying: string; expiry: string; strike: number; type: "CE" | "PE" }
@@ -16,7 +17,7 @@ export type ActionSpec =
   | { kind: "sip" };
 
 /** every parameter an action uses, so they can all be cleared when it closes */
-export const ACTION_KEYS = ["act", "s", "side", "q", "u", "x", "k", "t", "e"] as const;
+export const ACTION_KEYS = ["act", "s", "side", "q", "u", "x", "k", "t", "e", "m"] as const;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const side = (v: string | null): "buy" | "sell" | null => (v === "buy" || v === "sell" ? v : null);
@@ -28,6 +29,7 @@ export function actionToParams(a: ActionSpec): URLSearchParams {
   if (a.kind === "order") {
     p.set("side", a.side);
     if (a.qty) p.set("q", String(a.qty));
+    if (a.mode) p.set("m", a.mode);
   }
   if (a.kind === "option" || a.kind === "ochart") {
     p.set("u", a.underlying);
@@ -51,7 +53,9 @@ export function paramsToAction(p: URLSearchParams): ActionSpec | null {
       const sd = side(p.get("side"));
       const q = Number(p.get("q"));
       if (!sd || !isTradableId(s)) return null;
-      return Number.isInteger(q) && q >= 1 && q <= 10_000_000 ? { kind: "order", symbol: s, side: sd, qty: q } : { kind: "order", symbol: s, side: sd };
+      const m = p.get("m");
+      const mode: { mode?: "stoploss" | "target" } = sd === "sell" && (m === "stoploss" || m === "target") ? { mode: m } : {};
+      return Number.isInteger(q) && q >= 1 && q <= 10_000_000 ? { kind: "order", symbol: s, side: sd, qty: q, ...mode } : { kind: "order", symbol: s, side: sd, ...mode };
     }
     case "option": {
       const sd = side(p.get("side"));

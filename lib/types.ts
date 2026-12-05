@@ -52,6 +52,8 @@ export interface OrderLogEntry {
   date?: string;
   /** a GTT or stop-loss filled from candles on a later visit, at the first candle that crossed the trigger (not watched live) */
   simulated?: boolean;
+  /** why an order was cancelled, when the engine cancelled it (the shares or the cash were missing when it triggered, its pair filled, ...) */
+  reason?: string;
 }
 
 /** A resting order: a day LIMIT, a GTD good until `expiryDate`, or a GTT / stop-loss waiting for its trigger (lib/gtt.ts). */
@@ -71,6 +73,12 @@ export interface OpenOrder {
   trigger?: "above" | "below";
   /** GTT only: when it was placed (epoch ms), so the next visit knows which candles to look at */
   placedAtMs?: number;
+  /** a stop-loss with a limit price (SL, not SL-M): after the trigger it may only sell at this price or better. Absent = SL-M (trades at the price that crossed). */
+  stopLimit?: number;
+  /** a stop-loss and a target placed as a pair share this id: when one fills, the other is cancelled (one cancels the other) */
+  pairId?: string;
+  /** a stop-loss with a limit whose trigger was crossed but whose limit was not (the price gapped past it): when that happened (epoch ms). It waits for its limit. */
+  workingSince?: number;
 }
 
 export interface PriceAlert {

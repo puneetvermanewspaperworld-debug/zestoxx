@@ -4,6 +4,7 @@ import React, { useMemo, useReducer, useState } from "react";
 import PayoffChart, { chartRange } from "@/components/fno/PayoffChart";
 import LegGreeks from "@/components/fno/LegGreeks";
 import Fold from "@/components/fno/Fold";
+import PremiumFold from "@/components/fno/PremiumFold";
 import StrikeCompare, { type CmpState } from "@/components/fno/StrikeCompare";
 import { RATES } from "@/lib/fno/charges";
 import {
@@ -280,6 +281,9 @@ export default function FnoView() {
           <div>
             <h1 className="font-display text-[17px] font-semibold text-slate-900 max-md:text-[15px]">F&amp;O Analyzer</h1>
             <p className="mt-0.5 text-[12px] text-slate-500 max-md:text-[11px]">Test an options or futures trade: what it can make or lose, where it breaks even, and what the charges do to it.</p>
+            <p data-testid="fno-whatif" className="mt-1 text-[12px] text-slate-600 max-md:text-[11px]">
+              This is a what-if tool: nothing here is traded. A spread’s sold leg is a short option, and the paper account cannot hold one (there is no short selling), so the sold leg of a spread cannot be paper traded.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={"flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold " + badge.cls}>
@@ -654,6 +658,8 @@ function Analysis({
           </table>
         </section>
       </div>
+
+      <PremiumFold P={P} m={m} st={st} card={card} />
 
       <section aria-label="In plain words" className={card}>
         <h2 className="font-display text-[14px] font-semibold text-slate-900 max-md:text-[13px]">In plain words</h2>

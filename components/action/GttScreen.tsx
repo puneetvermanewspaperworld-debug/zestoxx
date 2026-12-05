@@ -100,11 +100,16 @@ export default function GttScreen({ symbol, editId, onClose, onLeave }: { symbol
         <FormRow label="Quantity" htmlFor="gtt-qty" hint={side === "sell" ? `You hold ${held}.` : undefined}>
           <Field id="gtt-qty" testId="gtt-qty" ariaLabel="Quantity" inputMode="numeric" value={qtyText} onChange={(v) => (setQtyText(v), setError(null))} error={qtyText !== "" && qty == null} />
         </FormRow>
-        <FormRow label="Limit price" hint="The same as the trigger: Zestoxx fills a GTT at the trigger price.">
+        <FormRow label="Limit price" hint={existing?.stopLimit != null ? "Your stop-loss limit: kept when you save, and the stop-loss never sells below it." : "The same as the trigger: Zestoxx fills a GTT at the trigger price."}>
           <p data-testid="gtt-limit" className="pt-2.5 font-mono text-[14px] text-slate-900">
-            {trigger > 0 ? fmt(trigger, type) : "--"}
+            {existing?.stopLimit != null ? fmt(existing.stopLimit, type) : trigger > 0 ? fmt(trigger, type) : "--"}
           </p>
         </FormRow>
+        {existing?.pairId && (
+          <FormRow label="Pair">
+            <p data-testid="gtt-pair" className="pt-2.5 text-[13px] text-slate-700">Paired with another order on these shares: when one sells, the other is cancelled.</p>
+          </FormRow>
+        )}
       </FormCard>
       {kind && qty != null && trigger > 0 && (
         <p data-testid="gtt-kind" className="px-1 text-[13px] text-slate-700">

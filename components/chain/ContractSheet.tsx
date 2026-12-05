@@ -21,8 +21,11 @@ const money = (n: number) => n.toFixed(2);
  * contract's quote really carry: open interest and its change, volume, IV, the Greeks, the best bid and ask, the day's range, and the book's depth.
  * Anything the feed did not send is left out, and a simulated chain says so: nothing is made up.
  *
- * Left out, because the paper engine cannot do them for a contract: Set alert and Create GTT (it watches the prices of stocks and ETFs, and a
- * contract has no price feed of its own to watch) and Add notes (notes belong to a stock or an ETF; a contract expires).
+ * Left out for a contract, for now: Set alert, Create GTT and a stop-loss. It is not that there is no price: the app does get one for a contract you
+ * hold (ZestoxxProvider marks held contracts to market every 30 seconds through /api/option-marks, and the feed also has candles for a live contract,
+ * which /api/option-candles serves for today). What is missing is the engine: the GTT, alert and stop-loss code watches the prices of shares and ETFs by
+ * their symbol, and a contract needs its own key, its lot size and an end at expiry (an expired contract leaves the feed, and its candles after expiry
+ * cost a paid Upstox plan). A stop-loss on a held contract is a later phase. Add notes is also left out (notes belong to a share or an ETF; a contract expires).
  */
 export default function ContractSheet({ chain, strike, type, onClose }: { chain: OptionChain; strike: number; type: "CE" | "PE"; onClose: () => void }) {
   const { openAction } = useAction();

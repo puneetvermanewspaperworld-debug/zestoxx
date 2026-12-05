@@ -263,9 +263,9 @@ describe("the next-visit check is bounded", () => {
     assert.match(gtt, /zestoxx-gtt-catchup/);
     assert.match(gtt, /ifAvailable: true/);
     assert.match(gtt, /GTT_CATCHUP_GAP_MS/);
-    assert.match(provider, /openOrdersRef\.current\.some\(\(x\) => x\.id === o\.id\) \|\| firedOrders\.current\.has\(o\.id\)/);
+    assert.match(provider, /const cur = openOrdersRef\.current\.find\(\(x\) => x\.id === o\.id\);\n\s+if \(!cur \|\| firedOrders\.current\.has\(o\.id\)\) continue;/);
     // the order is marked fired before it is filled
-    assert.ok(provider.indexOf("firedOrders.current.add(o.id);\n            if (short)") > 0);
+    assert.ok(provider.indexOf("firedOrders.current.add(o.id);\n            if (d.act === \"cancel\")") > 0);
   });
 });
 

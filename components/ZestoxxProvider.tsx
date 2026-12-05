@@ -33,7 +33,8 @@ import {
 import { MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, listNameError, type CustomList } from "@/lib/watchlists";
 import { fillShortfall, fundsError, type OrderRequest, type OrderResult } from "@/lib/order-check";
 import { ORDER_TYPE_LABEL } from "@/lib/orders";
-import { GTT_CATCHUP_KEY, GTT_CATCHUP_SYMBOLS, MAX_OPEN_GTT, catchUpOnce, catchUpWindow, firstCrossing, type CatchUpEnv, gttError, gttKind, triggerDirection } from "@/lib/gtt";
+import { GTT_CATCHUP_KEY, GTT_CATCHUP_SYMBOLS, MAX_OPEN_GTT, catchUpOnce, catchUpWindow, type CatchUpEnv, gttError, triggerDirection } from "@/lib/gtt";
+import { capToHeld, decideCatchUp, decideTick, oversellError, pairPeers, reservedQty, stopError, stopLabel, targetError } from "@/lib/stops";
 import type {
   Candle,
   Holdings,
@@ -124,6 +125,11 @@ interface ZestoxxContextValue {
    * placed resets). Returns an error message, or null when placed.
    */
   createGtt: (o: { symbol: string; side: "buy" | "sell"; qty: number; trigger: number }, replaceId?: number) => string | null;
+  /**
+   * Place a stop-loss (a trigger, and an optional limit price: SL, or none: SL-M), a target, or both as a pair (one cancels the other) on shares held.
+   * With `replaceId` it replaces that open stop-loss or target (and keeps its pair). Returns an error message, or null when placed.
+   */
+  placeExit: (o: { symbol: string; qty: number; stop?: { trigger: number; limit?: number | null }; target?: { trigger: number } }, replaceId?: number) => string | null;
   /**
    * Keep live quotes coming for these symbols while the caller is on screen (the owner key is the caller's own; an empty list stops it). Only
    * NSE equities and ETFs the app does not chart on its own need this: the twelve it charts are always priced.
@@ -220,6 +226,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const [orderLog, setOrderLog] = useState<OrderLogEntry[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [openOrders, setOpenOrders] = useState<OpenOrder[]>([]);
+  const openOrdersRef = useRef(openOrders);
   const [compareWith, setCompareWith] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<PriceAlert[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -235,7 +242,11 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const cashRef = useRef(cash);
   const holdingsRef = useRef(holdings);
   /** cancels a GTT that cannot trade when it triggers (set below, once closeOrders exists) */
-  const closeGttRef = useRef<(o: OpenOrder, status: "cancelled", text: string) => void>(() => {});
+  const closeGttRef = useRef<(o: OpenOrder, status: "cancelled", text: string, reason?: string) => void>(() => {});
+  /** after a sale: cuts the stop-loss and target orders back to the shares still held (set below, once closeOrders exists) */
+  const capOrdersRef = useRef<(symbol: string, left: number) => void>(() => {});
+  /** after a stop-loss or target sells: cancels the other order of its pair (set below) */
+  const cancelPeersRef = useRef<(o: OpenOrder, what: string) => void>(() => {});
   /** true once the first market-data pull has answered (or failed): until then `live` is just seed prices */
   const feedSettled = useRef(false);
   // Symbols that already have a live quote (price + previous close arrive as one unit).
@@ -277,6 +288,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       if (heldQty <= 0) delete nextHoldings[symbol];
       else nextHoldings[symbol] = { qty: heldQty, avgPrice: side === "buy" ? ((heldNow?.avgPrice ?? 0) * (heldNow?.qty ?? 0) + cost) / heldQty : (heldNow?.avgPrice ?? 0) };
       holdingsRef.current = nextHoldings;
+      // a sale that leaves fewer shares than the stop-loss and target orders cover cuts them back (a pair together)
+      if (side === "sell") queueMicrotask(() => capOrdersRef.current(symbol, nextHoldings[symbol]?.qty ?? 0));
       if (side === "buy") {
         setCash((c) => c - cost);
         setHoldings((h) => {
@@ -334,25 +347,53 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           const p = next[o.symbol];
           if (!(p > 0)) return;
           const gtt = o.orderType === "GTT";
-          const crossed = gtt ? (o.trigger === "above" ? p >= o.limitPrice : p <= o.limitPrice) : o.side === "buy" ? p <= o.limitPrice : p >= o.limitPrice;
+          if (gtt) {
+            // a stop-loss, a target or a buy trigger: lib/stops.ts decides (the gap rule, the limit, the account checked again at the moment it trades)
+            // (-id marks "went to working": it only stops a second 'working' before the order is updated, never a working order's own fill)
+            if (firedOrders.current.has(o.id) || (o.workingSince == null && firedOrders.current.has(-o.id))) return;
+            const d = decideTick(o, p, { cash: cashRef.current, held: holdingsRef.current[o.symbol]?.qty ?? 0 });
+            if (d.act === "wait") return;
+            const type = typeOf(o.symbol);
+            if (d.act === "working") {
+              // the stop-loss's limit is above the price (it gapped): it does not sell below its limit, so it waits for the limit
+              firedOrders.current.add(-o.id);
+              const at = Date.now();
+              queueMicrotask(() => {
+                setOpenOrders((cur) => cur.map((x) => (x.id === o.id ? { ...x, workingSince: at } : x)));
+                setToasts((t) => [...t, { id: Date.now() + Math.random(), text: `${stopLabel(o)} triggered on ${o.symbol} at ${fmt(p, type)}, under your limit of ${fmt(o.stopLimit ?? 0, type)}, so it did not sell. It waits, and sells at ${fmt(o.stopLimit ?? 0, type)} if the price comes back to it.` }]);
+              });
+              return;
+            }
+            firedOrders.current.add(o.id);
+            if (d.act === "cancel") {
+              queueMicrotask(() => closeGttRef.current(o, "cancelled", `${stopLabel(o)} ${o.side} ${o.qty} ${o.symbol} was cancelled when it triggered: ${d.reason}.`, d.reason));
+              return;
+            }
+            // its pair is cancelled in the same breath: nothing may fire it between this fill and that cancel
+            for (const peer of pairPeers(openOrdersRef.current, o)) firedOrders.current.add(peer.id);
+            fillOrder(o.symbol, o.side, o.qty, d.price, o.orderType);
+            setOpenOrders((cur) => cur.filter((x) => x.id !== o.id));
+            const text = `${stopLabel(o)} triggered: ${o.side} ${o.qty} ${o.symbol} @ ${fmt(d.price, type)}`;
+            queueMicrotask(() => {
+              setToasts((t) => [...t, { id: Date.now() + Math.random(), text }]);
+              cancelPeersRef.current(o, stopLabel(o));
+            });
+            return;
+          }
+          const crossed = o.side === "buy" ? p <= o.limitPrice : p >= o.limitPrice;
           // This runs inside a state updater, which React may invoke twice in dev — fire once.
           if (crossed && !firedOrders.current.has(o.id)) {
             firedOrders.current.add(o.id);
-            // Any resting order is checked again at the moment it fills (the account may have changed since it was placed): a GTT trades at the
-            // price that crossed its trigger, a limit or GTD order at its limit price. If the account cannot do it, the order is cancelled with the reason.
-            const at = gtt ? p : o.limitPrice;
+            // Any resting order is checked again at the moment it fills (the account may have changed since it was placed): a limit or GTD order
+            // trades at its limit price. If the account cannot do it, the order is cancelled with the reason.
+            const at = o.limitPrice;
             const short = fundsError({ side: o.side, qty: o.qty, price: at, cash: cashRef.current, held: holdingsRef.current[o.symbol]?.qty ?? 0, symbol: o.symbol });
             if (short) {
-              const label = gtt ? "GTT" : ORDER_TYPE_LABEL[o.orderType];
-              queueMicrotask(() => closeGttRef.current(o, "cancelled", `${label} ${o.side} ${o.qty} ${o.symbol} was cancelled when it triggered: ${fillShortfall(o.side)}.`));
+              queueMicrotask(() => closeGttRef.current(o, "cancelled", `${ORDER_TYPE_LABEL[o.orderType]} ${o.side} ${o.qty} ${o.symbol} was cancelled when it triggered: ${fillShortfall(o.side)}.`, fillShortfall(o.side)));
               return;
             }
             fillOrder(o.symbol, o.side, o.qty, at, o.orderType);
             setOpenOrders((cur) => cur.filter((x) => x.id !== o.id));
-            if (gtt) {
-              const text = `${gttKind(o.side, o.trigger ?? "above")} triggered: ${o.side} ${o.qty} ${o.symbol} @ ${fmt(p, typeOf(o.symbol))}`;
-              queueMicrotask(() => setToasts((t) => [...t, { id: Date.now() + Math.random(), text }]));
-            }
           }
         });
         alerts.forEach((a) => {
@@ -640,14 +681,14 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
         // a paper market order fills at the live price; with none (a symbol with no recent trades) there is no order
         const at = live[symbol];
         if (!(at > 0)) return refuse("There is no live price for this symbol, so there is nothing to fill an order at.");
-        const err = fundsError({ side, qty, price: at, cash: cashRef.current, held, symbol });
+        const err = fundsError({ side, qty, price: at, cash: cashRef.current, held, symbol }) ?? (side === "sell" ? oversellError({ qty, held, reserved: reservedQty(openOrdersRef.current, symbol) }) : null);
         if (err) return refuse(err);
         fillOrder(symbol, side, qty, at);
         return { status: "filled", symbol, side, qty, price: at, cashAfter: cashRef.current };
       }
       // a resting order is checked now, at its limit price, and again when it fills
       if (!(Number(limitPrice) > 0)) return refuse("Enter a limit price above 0.");
-      const err = fundsError({ side, qty, price: limitPrice as number, cash: cashRef.current, held, symbol });
+      const err = fundsError({ side, qty, price: limitPrice as number, cash: cashRef.current, held, symbol }) ?? (side === "sell" ? oversellError({ qty, held, reserved: reservedQty(openOrdersRef.current, symbol) }) : null);
       if (err) return refuse(err);
       const orderType = mode === "gtd" ? "GTD" : "LIMIT";
       setOpenOrders((cur) => [
@@ -689,7 +730,6 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
 
   /* ---- order lifecycle: cancel, expire, SIPs ---- */
 
-  const openOrdersRef = useRef(openOrders);
   const sipsRef = useRef(sips);
   useEffect(() => {
     openOrdersRef.current = openOrders;
@@ -881,7 +921,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
 
 
   /** Move resting orders into the history as cancelled/expired — they never filled. */
-  const closeOrders = useCallback((orders: OpenOrder[], status: Exclude<OrderStatus, "filled">) => {
+  const closeOrders = useCallback((orders: OpenOrder[], status: Exclude<OrderStatus, "filled">, reason?: string) => {
     if (orders.length === 0) return;
     const ids = new Set(orders.map((o) => o.id));
     setOpenOrders((cur) => cur.filter((o) => !ids.has(o.id)));
@@ -899,6 +939,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           expiryDate: o.expiryDate,
           time: new Date().toLocaleTimeString("en-IN"),
           date: istClock().date,
+          reason,
         })),
         ...log,
       ].slice(0, 100)
@@ -949,9 +990,29 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    closeGttRef.current = (o, status, text) => {
-      closeOrders([o], status);
+    closeGttRef.current = (o, status, text, reason) => {
+      closeOrders([o], status, reason);
       notify(text);
+    };
+    // a stop-loss or target sold: the other order of its pair is cancelled, with the reason
+    cancelPeersRef.current = (o, what) => {
+      const peers = pairPeers(openOrdersRef.current, o);
+      if (!peers.length) return;
+      closeOrders(peers, "cancelled", `the other order of its pair (the ${what.toLowerCase()}) filled`);
+      notify(`${peers.map((p) => stopLabel(p)).join(" and ")} on ${o.symbol} cancelled: your ${what.toLowerCase()} filled, and the two are one-cancels-the-other.`);
+    };
+    // a sale left fewer shares: the stop-loss and target orders are cut back to them (a pair together), and one left with none is cancelled
+    capOrdersRef.current = (symbol, left) => {
+      const r = capToHeld(openOrdersRef.current, symbol, left);
+      const changes = r.changes.filter((c) => !firedOrders.current.has(c.id));
+      if (!changes.length) return;
+      const byId = new Map(changes.map((c) => [c.id, c]));
+      const drop = openOrdersRef.current.filter((o) => byId.get(o.id)?.to === 0);
+      const cut = changes.filter((c) => c.to > 0);
+      if (drop.length) closeOrders(drop, "cancelled", "you no longer hold the shares");
+      if (cut.length) setOpenOrders((cur) => cur.map((o) => (byId.get(o.id)?.to ? { ...o, qty: byId.get(o.id)!.to } : o)));
+      const first = openOrdersRef.current.find((o) => byId.has(o.id));
+      if (first) notify(cut.length ? `Your ${stopLabel(first).toLowerCase()} on ${symbol} was reduced to ${byId.get(first.id)!.to} to match the ${left} you now hold.` : `Your ${stopLabel(first).toLowerCase()} on ${symbol} was cancelled: you no longer hold the shares.`);
     };
   }, [closeOrders, notify]);
 
@@ -964,14 +1025,65 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       if (!isTradableId(symbol)) return "Zestoxx cannot trade this symbol.";
       if (!(priceNow > 0)) return isDynamicEquity(symbol) ? "There is no live price for this symbol (no recent trades), so a GTT cannot be placed yet." : "There is no price for this symbol yet. Try again in a moment.";
       if (openOrdersRef.current.filter((o) => o.orderType === "GTT" && o !== old).length >= MAX_OPEN_GTT) return `You can have up to ${MAX_OPEN_GTT} open GTT orders. Cancel one first.`;
-      const err = gttError({ side, qty, trigger, priceNow, heldQty: holdingsRef.current[symbol]?.qty ?? 0, cash: cashRef.current });
+      const heldNow = holdingsRef.current[symbol]?.qty ?? 0;
+      const err = gttError({ side, qty, trigger, priceNow, heldQty: heldNow, cash: cashRef.current });
       if (err) return err;
+      // shares already set aside for other stop-loss and target orders cannot be promised twice
+      if (side === "sell") {
+        const over = oversellError({ qty, held: heldNow, reserved: reservedQty(openOrdersRef.current, symbol, old ? [old.id] : []), what: "sell" });
+        if (over) return over;
+      }
       const direction = triggerDirection(trigger, priceNow);
-      if (old) closeOrders([old], "cancelled"); // an edit is a cancel and a new order: the old one stays in the history as cancelled
+      if (old) closeOrders([old], "cancelled", "edited: replaced by a new order"); // an edit is a cancel and a new order: the old one stays in the history as cancelled
+      // an edit of a stop-loss keeps its limit and its pair, if the new trigger is still a stop-loss
+      const keep = old && old.side === side && old.trigger === direction ? { stopLimit: old.stopLimit != null && old.stopLimit <= trigger ? old.stopLimit : undefined, pairId: old.pairId } : old?.pairId ? { pairId: old.pairId } : {};
       setOpenOrders((cur) => [
-        { id: Date.now() + Math.random(), symbol, side, qty, limitPrice: trigger, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, trigger: direction, placedAtMs: Date.now() },
+        { id: Date.now() + Math.random(), symbol, side, qty, limitPrice: trigger, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, trigger: direction, placedAtMs: Date.now(), ...keep },
         ...cur,
       ]);
+      return null;
+    },
+    [closeOrders]
+  );
+
+  /**
+   * A stop-loss and / or a target on shares held. Both given: they are a pair (one cancels the other, and they count once against the shares).
+   * Only one given, while the other is already open on the same shares in the same quantity and not yet paired: the two are paired.
+   * With `replaceId` it replaces that open order (an edit is a cancel and a new order) and keeps its pair.
+   */
+  const placeExit = useCallback(
+    ({ symbol, qty, stop, target }: { symbol: string; qty: number; stop?: { trigger: number; limit?: number | null }; target?: { trigger: number } }, replaceId?: number): string | null => {
+      const open = openOrdersRef.current;
+      const old = replaceId == null ? undefined : open.find((o) => o.id === replaceId && o.orderType === "GTT" && o.side === "sell");
+      if (replaceId != null && !old) return "That order is no longer open: it may have triggered or been cancelled.";
+      if (!stop && !target) return "Enter a stop-loss or a target.";
+      if (!isTradableId(symbol)) return "Zestoxx cannot trade this symbol.";
+      const priceNow = liveRef.current[symbol];
+      if (!(priceNow > 0)) return isDynamicEquity(symbol) ? "There is no live price for this symbol (no recent trades), so a stop-loss or target cannot be placed yet." : "There is no price for this symbol yet. Try again in a moment.";
+      const ignore = [old?.id, ...(old ? pairPeers(open, old).map((p) => p.id) : [])].filter((x): x is number => x != null);
+      const held = holdingsRef.current[symbol]?.qty ?? 0;
+      // the other leg: one already open on these shares (same quantity, not yet in a pair) is paired with the one placed now, and the two count once
+      const lone = !(stop && target) ? open.find((o) => o.orderType === "GTT" && o.side === "sell" && o.symbol === symbol && !o.pairId && !ignore.includes(o.id) && o.qty === qty && (stop ? o.trigger === "above" : o.trigger === "below")) : undefined;
+      const reserved = reservedQty(open, symbol, lone ? [...ignore, lone.id] : ignore);
+      const limit = stop && stop.limit != null && Number.isFinite(stop.limit) ? stop.limit : null;
+      if (stop) {
+        const e = stopError({ qty, trigger: stop.trigger, limit, priceNow, held, reserved });
+        if (e) return e;
+      }
+      if (target) {
+        const e = targetError({ qty, trigger: target.trigger, priceNow, held, reserved });
+        if (e) return e;
+      }
+      const count = open.filter((o) => o.orderType === "GTT" && !ignore.includes(o.id)).length + (stop ? 1 : 0) + (target ? 1 : 0);
+      if (count > MAX_OPEN_GTT) return `You can have up to ${MAX_OPEN_GTT} open GTT orders. Cancel one first.`;
+      const pairId = old?.pairId ?? (stop && target ? `p${Date.now()}${Math.floor(Math.random() * 1e6)}` : lone ? `p${Date.now()}${Math.floor(Math.random() * 1e6)}` : undefined);
+      if (old) closeOrders([old], "cancelled", "edited: replaced by a new order");
+      const stamp = Date.now();
+      const base = { symbol, side: "sell" as const, qty, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, placedAtMs: stamp, ...(pairId ? { pairId } : {}) };
+      const made: OpenOrder[] = [];
+      if (stop) made.push({ id: stamp + Math.random(), ...base, limitPrice: stop.trigger, trigger: "below", ...(limit != null ? { stopLimit: limit } : {}) });
+      if (target) made.push({ id: stamp + Math.random(), ...base, limitPrice: target.trigger, trigger: "above" });
+      setOpenOrders((cur) => [...made, ...cur.map((o) => (lone && o.id === lone.id ? { ...o, pairId } : o))]);
       return null;
     },
     [closeOrders]
@@ -1001,7 +1113,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     sessionStart.current = Date.now();
     let tries = 0;
     const pass = async () => {
-      const pending = openOrdersRef.current.filter((o) => o.orderType === "GTT" && o.placedAtMs && o.placedAtMs < sessionStart.current - 30_000 && o.trigger);
+      const pending = openOrdersRef.current.filter((o) => o.orderType === "GTT" && o.placedAtMs && (o.workingSince ?? o.placedAtMs) < sessionStart.current - 30_000 && o.trigger);
       const bySymbol = new Map<string, OpenOrder[]>();
       for (const o of pending) {
         if (!isTradableId(o.symbol) || SYMBOL_MAP[o.symbol]?.type === "crypto") continue;
@@ -1011,7 +1123,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       for (const [symbol, orders] of bySymbol) {
         if (n++ >= GTT_CATCHUP_SYMBOLS) break; // the rest wait for the next visit
         if (n > 1) await new Promise((r) => setTimeout(r, 1000));
-        const earliest = Math.min(...orders.map((o) => o.placedAtMs as number));
+        const earliest = Math.min(...orders.map((o) => o.workingSince ?? (o.placedAtMs as number)));
         const win = catchUpWindow(earliest, Date.now());
         if (!win) continue;
         try {
@@ -1020,23 +1132,33 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           if (data?.source !== "live" || !Array.isArray(data.bars)) continue; // no candles now: they stay open, and the next visit tries again
           const bars = (data.bars as number[][]).map((r) => ({ t: r[0], o: r[1], h: r[2], l: r[3] }));
           for (const o of orders) {
-            // still open, and not fired by a live tick while the candles were on their way
-            if (!openOrdersRef.current.some((x) => x.id === o.id) || firedOrders.current.has(o.id)) continue;
-            const hit = firstCrossing(bars, { trigger: o.limitPrice, direction: o.trigger as "above" | "below", placedAtMs: o.placedAtMs as number });
-            if (!hit) continue;
+            // still open, and not fired by a live tick while the candles were on their way (the order in the list now, not the one asked about)
+            const cur = openOrdersRef.current.find((x) => x.id === o.id);
+            if (!cur || firedOrders.current.has(o.id)) continue;
             const type = typeOf(o.symbol);
-            const date = new Date(hit.t + 5.5 * 3_600_000).toISOString().slice(0, 10);
-            const time = new Date(hit.t).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" });
-            const short = o.side === "buy" ? o.qty * hit.price > cashRef.current : (holdingsRef.current[o.symbol]?.qty ?? 0) < o.qty;
-            firedOrders.current.add(o.id);
-            if (short) {
-              closeOrders([o], "cancelled");
-              notify(`GTT ${o.side} ${o.qty} ${o.symbol} was cancelled: it crossed its trigger while you were away, but ${o.side === "buy" ? "there was not enough virtual cash" : "you no longer hold enough"}.`);
+            const d = decideCatchUp(cur, bars, { cash: cashRef.current, held: holdingsRef.current[o.symbol]?.qty ?? 0 });
+            if (d.act === "none") continue;
+            const date = new Date(d.t + 5.5 * 3_600_000).toISOString().slice(0, 10);
+            const time = new Date(d.t).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" });
+            if (d.act === "working") {
+              // the stop-loss's trigger was crossed in the candles, but the price was under its limit: it does not sell there, and waits for the limit
+              if (firedOrders.current.has(-o.id)) continue;
+              firedOrders.current.add(-o.id);
+              setOpenOrders((c2) => c2.map((x) => (x.id === o.id ? { ...x, workingSince: d.t } : x)));
+              notify(`${stopLabel(o)} on ${o.symbol} was triggered while you were away (${time} candle on ${date}) but the price was under your limit of ${fmt(o.stopLimit ?? 0, type)}, so it did not sell. It waits, and sells at ${fmt(o.stopLimit ?? 0, type)} if the price comes back to it.`);
               continue;
             }
-            fillOrder(o.symbol, o.side, o.qty, hit.price, "GTT", { simulated: true, date, time });
-            setOpenOrders((cur) => cur.filter((x) => x.id !== o.id));
-            notify(`${gttKind(o.side, o.trigger as "above" | "below")} filled (simulated): ${o.side} ${o.qty} ${o.symbol} @ ${fmt(hit.price, type)}. It crossed ${fmt(o.limitPrice, type)} in the ${time} candle on ${date}. Zestoxx cannot watch prices while it is closed, so this fill is worked out from the candles.`);
+            firedOrders.current.add(o.id);
+            if (d.act === "cancel") {
+              closeOrders([o], "cancelled", d.reason);
+              notify(`${stopLabel(o)} ${o.side} ${o.qty} ${o.symbol} was cancelled: it crossed its trigger while you were away, but ${d.reason}.`);
+              continue;
+            }
+            for (const peer of pairPeers(openOrdersRef.current, o)) firedOrders.current.add(peer.id);
+            fillOrder(o.symbol, o.side, o.qty, d.price, "GTT", { simulated: true, date, time });
+            setOpenOrders((c2) => c2.filter((x) => x.id !== o.id));
+            notify(`${stopLabel(o)} filled (simulated): ${o.side} ${o.qty} ${o.symbol} @ ${fmt(d.price, type)}. ${d.note[0].toUpperCase()}${d.note.slice(1)} in the ${time} candle on ${date} (trigger ${fmt(o.limitPrice, type)}${o.stopLimit != null ? `, limit ${fmt(o.stopLimit, type)}` : ""}). Zestoxx cannot watch prices while it is closed, so this fill is worked out from the candles.`);
+            cancelPeersRef.current(o, stopLabel(o));
           }
         } catch {
           // candles not reachable: the orders stay open for the next visit
@@ -1307,6 +1429,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     onAddAlert,
     cancelOrder,
     createGtt,
+    placeExit,
     notes,
     setNote,
     watchQuotes,

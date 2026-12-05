@@ -79,6 +79,35 @@ describe("what the phone shell saves", () => {
     const a = await save({ openOrders: [{ ...base, placedAtMs: 1 }, { ...base, trigger: "sideways" as never, placedAtMs: 1 }, { ...base, trigger: "above" }, { ...base, trigger: "above", placedAtMs: NaN }, { ...base, trigger: "above", placedAtMs: 5 }] });
     assert.equal((await read(a))!.openOrders!.length, 1);
   });
+  it("a stop-loss keeps its limit, its pair and when it began to wait; a target keeps its pair", async () => {
+    const base = { symbol: "RELIANCE", side: "sell" as const, qty: 5, time: "x", orderType: "GTT" as const, placedDate: "2026-11-11", placedAtMs: 1_700_000_000_000 };
+    const a = await save({ openOrders: [{ ...base, limitPrice: 1450, trigger: "below", stopLimit: 1440, pairId: "p1", workingSince: 1_700_000_500_000 }, { ...base, limitPrice: 1600, trigger: "above", pairId: "p1" }] });
+    const open = (await read(a))!.openOrders!;
+    const stop = open.find((o) => o.trigger === "below")!;
+    assert.deepEqual([stop.stopLimit, stop.pairId, stop.workingSince], [1440, "p1", 1_700_000_500_000]);
+    const target = open.find((o) => o.trigger === "above")!;
+    assert.deepEqual([target.stopLimit, target.pairId, target.workingSince], [undefined, "p1", undefined]);
+  });
+  it("a stop-loss limit above its trigger, on a target, on a buy, or a bad pair id or waiting time, is dropped, not saved half-made", async () => {
+    const base = { symbol: "RELIANCE", side: "sell" as const, qty: 5, limitPrice: 1450, time: "x", orderType: "GTT" as const, placedDate: "2026-11-11", placedAtMs: 1, trigger: "below" as const };
+    const a = await save({
+      openOrders: [
+        { ...base, stopLimit: 1455 },
+        { ...base, stopLimit: 0 },
+        { ...base, trigger: "above", stopLimit: 1440 },
+        { ...base, side: "buy", stopLimit: 1440 },
+        { ...base, pairId: "x".repeat(41) },
+        { ...base, workingSince: 5 },
+        { ...base, stopLimit: 1440, workingSince: "soon" as never },
+        { ...base, stopLimit: 1440, workingSince: 5 },
+      ],
+    });
+    assert.equal((await read(a))!.openOrders!.length, 1);
+  });
+  it("a cancelled order keeps the reason the engine gave", async () => {
+    const a = await save({ orderLog: [{ id: "1", symbol: "RELIANCE", side: "sell", qty: 5, price: 1450, mode: "limit", time: "x", orderType: "GTT", status: "cancelled", reason: "you no longer hold enough" }] });
+    assert.equal((await read(a))!.orderLog[0].reason, "you no longer hold enough");
+  });
   it("an executed order keeps its fill date and whether it was simulated; a bad date is not saved", async () => {
     const a = await save({ orderLog: [{ id: "1", symbol: "RELIANCE", side: "sell", qty: 5, price: 1400, mode: "market", time: "10:35:00 am", orderType: "GTT", status: "filled", date: "2026-11-11", simulated: true }, { id: "2", symbol: "TCS", side: "buy", qty: 1, price: 4000, mode: "market", time: "x", date: "11/11/2026" }] });
     const log = (await read(a))!.orderLog;

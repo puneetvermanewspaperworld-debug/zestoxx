@@ -9,6 +9,8 @@ describe("an action screen is named by the address", () => {
     for (const a of [
       { kind: "order", symbol: "RELIANCE", side: "buy", qty: 10 },
       { kind: "order", symbol: "ITC", side: "sell" },
+      { kind: "order", symbol: "RELIANCE", side: "sell", qty: 10, mode: "stoploss" },
+      { kind: "order", symbol: "RELIANCE", side: "sell", qty: 10, mode: "target" },
       { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "CE", side: "buy" },
       { kind: "ochart", underlying: "RELIANCE", expiry: "2026-11-23", strike: 1380, type: "PE" },
       { kind: "gtt", symbol: "TCS" },
@@ -17,6 +19,11 @@ describe("an action screen is named by the address", () => {
       { kind: "note", symbol: "SBIN" },
       { kind: "sip" },
     ] as ActionSpec[]) assert.deepEqual(back(a), a);
+  });
+  it("a stop-loss or target mode is only for a sale, and an unknown mode is ignored", () => {
+    const p = (q: string) => paramsToAction(new URLSearchParams(q));
+    assert.deepEqual(p("act=order&s=ITC&side=buy&m=stoploss"), { kind: "order", symbol: "ITC", side: "buy" });
+    assert.deepEqual(p("act=order&s=ITC&side=sell&m=sideways"), { kind: "order", symbol: "ITC", side: "sell" });
   });
   it("a made-up or damaged address opens nothing", () => {
     const p = (q: string) => paramsToAction(new URLSearchParams(q));

@@ -33,7 +33,7 @@ async function open(page: Page, w: number, h: number) {
   await page.getByRole("button", { name: "Iron condor", exact: true }).click();
   await page.waitForTimeout(700);
 }
-const FOLDS = ["Greeks", "Profit grid", "Strike comparison"];
+const FOLDS = ["Premium and limits", "Greeks", "Profit grid", "Strike comparison"];
 const fold = (page: Page, label: string) => page.locator(`button[data-fold="${label}"]`);
 const body = (page: Page, label: string) => page.locator(`[aria-label="${label}"] > div`);
 const scrollHeight = (page: Page) => page.getByTestId("app-content").evaluate((e) => e.scrollHeight);
