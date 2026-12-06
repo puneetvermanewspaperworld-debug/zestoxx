@@ -54,7 +54,10 @@ function Fig({ label, value, sub, testid }: { label: string; value: string; sub?
   );
 }
 
-const PAD = { left: 40, right: 6, top: 42, plot: 196, bottom: 46 };
+// All text in the chart is 11px: the phone type scale (e2e/type-scale.spec.ts) has nothing smaller, and a strike label is the thing to read.
+const FONT = 11;
+const CHAR = 6.7; // the width of a character of it, in the monospace face
+const PAD = { left: 48, right: 6, top: 46, plot: 196, bottom: 48 };
 
 /**
  * Open-interest change per strike, from the rows it is given (the page hands it the rows of the chosen time window, so the chart, the overview under
@@ -115,7 +118,7 @@ export default function OiChangeChart({
   const cx = (i: number) => PAD.left + slot * (i + 0.5);
   // A label under every strike where there is room for it. Where there is not (a narrow phone), the ATM strike comes first, then the strikes with the most
   // call and put open interest, then the rest in order, and a label is left out when it would touch one already placed.
-  const MIN_GAP = 10.5;
+  const MIN_GAP = 12.5;
   const shownLabels = new Set<number>();
   const placed: number[] = [];
   const priority = [...strikes.keys()].sort((a, b) => Number(!strikes[a].isAtm) - Number(!strikes[b].isAtm) || Number(!(strikes[a].mostCallOi || strikes[a].mostPutOi)) - Number(!(strikes[b].mostCallOi || strikes[b].mostPutOi)) || a - b);
@@ -152,7 +155,7 @@ export default function OiChangeChart({
   // they are spread to either side of the middle between them; each guide stays on its own strike.
   const rI = strikes.findIndex((s) => s.mostCallOi);
   const sI = strikes.findIndex((s) => s.mostPutOi);
-  const PILL = 16;
+  const PILL = 18;
   const clampX = (x: number) => Math.min(PAD.left + plotW - PILL, Math.max(PAD.left, x));
   const pillXs = (() => {
     const out: { R?: number; S?: number } = {};
@@ -170,9 +173,9 @@ export default function OiChangeChart({
     const x = pillXs[text] ?? clampX(cx(i) - PILL / 2);
     return (
       <g key={text}>
-        <line x1={cx(i)} x2={cx(i)} y1={PAD.top - 8} y2={PAD.top + PAD.plot} stroke="var(--color-slate-400)" strokeWidth={1} strokeDasharray="2 3" opacity={0.7} />
-        <rect x={x} y={PAD.top - 20} width={PILL} height={13} rx={3} fill="var(--color-slate-700)" />
-        <text x={x + PILL / 2} y={PAD.top - 10.5} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="var(--color-surface)" className="font-mono">
+        <line x1={cx(i)} x2={cx(i)} y1={PAD.top - 7} y2={PAD.top + PAD.plot} stroke="var(--color-slate-400)" strokeWidth={1} strokeDasharray="2 3" opacity={0.7} />
+        <rect x={x} y={PAD.top - 23} width={PILL} height={16} rx={3} fill="var(--color-slate-700)" />
+        <text x={x + PILL / 2} y={PAD.top - 15} textAnchor="middle" dominantBaseline="middle" fontSize={FONT} fontWeight={700} fill="var(--color-surface)" className="font-mono">
           {text}
         </text>
       </g>
@@ -181,7 +184,7 @@ export default function OiChangeChart({
 
   const spotX = spotIndex == null ? null : cx(spotIndex);
   const spotLabel = `Spot ${spotText(ov.spot)}`;
-  const spotLabelW = spotLabel.length * 5.8 + 10;
+  const spotLabelW = spotLabel.length * CHAR + 12;
   const spotLabelX = spotX == null ? 0 : Math.min(PAD.left + plotW - spotLabelW / 2, Math.max(PAD.left + spotLabelW / 2, spotX));
 
   return (
@@ -239,7 +242,7 @@ export default function OiChangeChart({
                 {scale?.ticks.map((t) => (
                   <g key={t}>
                     <line x1={PAD.left} x2={PAD.left + plotW} y1={yOf(t)} y2={yOf(t)} stroke="var(--color-slate-200)" strokeWidth={1} />
-                    <text x={PAD.left - 4} y={yOf(t)} textAnchor="end" dominantBaseline="middle" fontSize={9} fill="var(--color-slate-500)" className="font-mono">
+                    <text x={PAD.left - 4} y={yOf(t)} textAnchor="end" dominantBaseline="middle" fontSize={FONT} fill="var(--color-slate-500)" className="font-mono">
                       {fmtAxisOi(t)}
                     </text>
                   </g>
@@ -295,9 +298,9 @@ export default function OiChangeChart({
                 {/* the spot */}
                 {spotX != null && (
                   <g data-testid="oi-spot">
-                    <line x1={spotX} x2={spotX} y1={14} y2={PAD.top + PAD.plot} stroke="var(--color-accent)" strokeWidth={1.5} />
-                    <rect x={spotLabelX - spotLabelW / 2} y={1} width={spotLabelW} height={14} rx={7} fill="var(--color-surface)" stroke="var(--color-accent)" strokeWidth={1} />
-                    <text x={spotLabelX} y={8.5} textAnchor="middle" dominantBaseline="middle" fontSize={9.5} fontWeight={600} fill="var(--color-slate-900)" className="font-mono">
+                    <line x1={spotX} x2={spotX} y1={17} y2={PAD.top + PAD.plot} stroke="var(--color-accent)" strokeWidth={1.5} />
+                    <rect x={spotLabelX - spotLabelW / 2} y={1} width={spotLabelW} height={17} rx={8.5} fill="var(--color-surface)" stroke="var(--color-accent)" strokeWidth={1} />
+                    <text x={spotLabelX} y={9.5} textAnchor="middle" dominantBaseline="middle" fontSize={FONT} fontWeight={600} fill="var(--color-slate-900)" className="font-mono">
                       {spotLabel}
                     </text>
                   </g>
@@ -306,16 +309,16 @@ export default function OiChangeChart({
                 {/* the strike axis: rotated labels, the ATM strike on a filled tag */}
                 {strikes.map((s, i) => {
                   if (!shownLabels.has(i)) return null;
-                  const len = String(s.strike).length * 5.4;
+                  const len = String(s.strike).length * CHAR;
                   const base = PAD.top + PAD.plot + 5;
                   return (
                     <g key={s.strike} data-testid={`oi-axis-${s.strike}`} data-atm={s.isAtm ? "1" : undefined}>
-                      {s.isAtm && <rect x={cx(i) - 6.5} y={base - 2} width={13} height={len + 9} rx={3} fill="var(--color-accent)" />}
+                      {s.isAtm && <rect x={cx(i) - 7.5} y={base - 2} width={15} height={len + 10} rx={3} fill="var(--color-accent)" />}
                       <text
-                        transform={`translate(${cx(i)},${base + len + 5}) rotate(-90)`}
+                        transform={`translate(${cx(i)},${base + len + 4}) rotate(-90)`}
                         textAnchor="start"
                         dominantBaseline="middle"
-                        fontSize={9.5}
+                        fontSize={FONT}
                         fontWeight={s.isAtm ? 700 : 500}
                         fill={s.isAtm ? "#fff" : "var(--color-slate-700)"}
                         className="font-mono"

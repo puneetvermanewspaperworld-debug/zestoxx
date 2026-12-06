@@ -42,7 +42,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       const chart = await box(page, '[data-testid="oi-chart"]');
       const win = (await page.getByRole("region", { name: "Time window" }).boundingBox())!;
       expect(chart.y + chart.height, "above the time window").toBeLessThanOrEqual(win.y);
-      expect(await page.locator('[data-testid^="oi-axis-"]').count()).toBeGreaterThanOrEqual(13); // a label under every strike, or every other one where there is no room
+      expect(await page.locator('[data-testid^="oi-axis-"]').count()).toBeGreaterThanOrEqual(8); // a label under every strike where there is room, about every other one on a phone
       await expect(page.getByTestId("oi-axis-24800")).toHaveAttribute("data-atm", "1");
       await expect(page.locator('[data-atm="1"]')).toHaveCount(1);
       // the ATM label is on a filled tag, the others are not
@@ -115,13 +115,13 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       }
     });
 
-    test("the strike labels are readable: rotated, at least 9 px, none on top of another, none outside the chart", async ({ page }) => {
+    test("the strike labels are readable: rotated, at least 11 px, none on top of another, none outside the chart", async ({ page }) => {
       await open(page);
       const labels = await page.locator('[data-testid^="oi-axis-"] text').evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent, x: b.x, y: b.y, w: b.width, h: b.height, fs: parseFloat(getComputedStyle(e).fontSize) }; }));
-      expect(labels.length).toBeGreaterThanOrEqual(13);
+      expect(labels.length).toBeGreaterThanOrEqual(8);
       const svg = (await page.getByTestId("oi-svg").boundingBox())!;
       for (const l of labels) {
-        expect(l.fs, `${l.t} font size`).toBeGreaterThanOrEqual(9);
+        expect(l.fs, `${l.t} font size`).toBeGreaterThanOrEqual(11);
         expect(l.h, `${l.t} is rotated (taller than wide)`).toBeGreaterThan(l.w);
         expect(l.x).toBeGreaterThanOrEqual(svg.x - 0.5);
         expect(l.x + l.w).toBeLessThanOrEqual(svg.x + svg.width + 0.5);
