@@ -5,6 +5,8 @@ import React, { useMemo, useRef, useState } from "react";
 import { CircleHelp, X } from "lucide-react";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import OptionsStatsStrip from "@/components/OptionsStatsStrip";
+import OiChangeChart from "@/components/OiChangeChart";
+import { BADGE_BG, BADGE_TEXT, tintRgb } from "@/components/buildup-style";
 import TimeRangeBar from "@/components/TimeRangeBar";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmtIsoDate, fmtOiChange } from "@/lib/helpers";
@@ -116,22 +118,6 @@ function HelpModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Text colour that stays readable on each class's solid badge. */
-const BADGE_TEXT: Record<Buildup, string> = {
-  "long-buildup": "text-white",
-  "short-covering": "text-ink",
-  "short-buildup": "text-white",
-  "long-unwinding": "text-ink",
-};
-
-/** Badge fills: darker than the heatmap swatches where the label is white, so it reads at 4.5:1 or better. */
-const BADGE_BG: Record<Buildup, string> = {
-  "long-buildup": "bg-up-700",
-  "short-covering": "bg-teal-300",
-  "short-buildup": "bg-down-700",
-  "long-unwinding": "bg-orange-300",
-};
-
 /** How many strikes either side of ATM the heatmap shows. */
 const HEAT_WINDOW = 6;
 
@@ -160,7 +146,7 @@ function HeatSide({ b, maxOi, side }: { b: LegBuildup; maxOi: number; side: "cal
       <div
         className={"absolute inset-y-1.5 rounded " + (call ? "right-0" : "left-0")}
         // always wide enough to sit behind the badge + figures, then grows with the OI change
-        style={{ width: `calc(104px + (100% - 104px) * ${ratio.toFixed(3)})`, background: `rgb(${b.kind === "long-buildup" ? "var(--cell-up)" : b.kind === "short-buildup" ? "var(--cell-down)" : meta.rgb.join(" ")} / ${0.16 + ratio * 0.3})` }}
+        style={{ width: `calc(104px + (100% - 104px) * ${ratio.toFixed(3)})`, background: `rgb(${tintRgb(b.kind)} / ${0.16 + ratio * 0.3})` }}
         aria-hidden
       />
       <div
@@ -418,6 +404,8 @@ export default function BuildupView() {
         ) : (
           <div className="space-y-6 p-4">
             <OptionsStatsStrip chain={chain} />
+
+            <OiChangeChart chain={chain} />
 
             <TimeRangeBar
               value={activeRange}
