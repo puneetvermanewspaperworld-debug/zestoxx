@@ -3,7 +3,7 @@
 import React from "react";
 import { Clock } from "lucide-react";
 import { SESSION_CLOSE, SESSION_OPEN, fromHHMM, toHHMM } from "@/lib/buildup-window";
-import { fmtIsoDate } from "@/lib/helpers";
+import { fmtWeekdayDate } from "@/lib/helpers";
 import type { RangeSel } from "@/lib/useBuildupWindow";
 
 const PRESETS: { label: string; minutes: number }[] = [
@@ -92,9 +92,6 @@ const chip = (on: boolean, disabled: boolean) =>
     : on
       ? "bg-accent text-white"
       : "text-slate-500 hover:text-slate-900");
-
-const dayLabel = (iso: string) =>
-  `${new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" })} ${fmtIsoDate(iso)}`;
 
 /**
  * "Time liner": pick the span the buildup is measured over — since the previous close, the last
@@ -221,7 +218,7 @@ export default function TimeRangeBar({
         {loading && value.kind !== "prev" && <span className="text-slate-400">updating…</span>}
         {value.kind !== "prev" && span && (
           <span className="text-slate-400">
-            · {dayLabel(span.date)}
+            · {fmtWeekdayDate(span.date)}
             {span.liveSession ? " · live session" : " · latest session with minute data"}
           </span>
         )}

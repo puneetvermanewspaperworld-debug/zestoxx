@@ -120,6 +120,13 @@ export function previousTradingDay(date: string): string {
   return d;
 }
 
+/** The trading day whose session an option chain read now belongs to: today once its session has opened, else the trading day before. From the calendar, not from the feed. */
+export function latestSessionDate(now: Date = new Date()): string {
+  const p = istParts(now);
+  const w = sessionOn(p.date).window;
+  return w && p.minutes >= w.open ? p.date : previousTradingDay(p.date);
+}
+
 /** The closest trading day strictly after `date`. */
 export function nextTradingDay(date: string): string {
   let d = shift(date, 1);

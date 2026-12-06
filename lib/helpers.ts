@@ -54,6 +54,12 @@ export function fmtOiChange(n: number | null | undefined): string {
   return (n > 0 ? "+" : "−") + fmtOi(Math.abs(n));
 }
 
+/** "2026-12-04" -> "Fri 04 Dec 2026" (the weekday of that calendar date; no timezone involved). */
+export function fmtWeekdayDate(iso: string): string {
+  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${iso}T00:00:00Z`).getUTCDay()];
+  return `${wd} ${fmtIsoDate(iso)}`;
+}
+
 /** "2026-11-03" -> "03 Nov 2026". Pure string math (no Date/timezone), safe for SSR. */
 export function fmtIsoDate(iso: string, withYear = true): string {
   const [y, m, d] = iso.split("-");

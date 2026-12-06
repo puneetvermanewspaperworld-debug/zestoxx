@@ -1,190 +1,316 @@
 import { test, expect, type Page } from "@playwright/test";
-import type { ChainRow, OptionChain, OptionLeg } from "../lib/options";
+import { fmtOiChange } from "../lib/helpers";
+import { oiChangeChart } from "../lib/oi-change";
+import { buildupGrid } from "../lib/options";
 import { account, openApp, phone } from "./action-helpers";
+import { ATM, SPOT, chainFor, lookOf, windowFor } from "./buildup-fixtures";
 import { legacyLook } from "./legacy-look";
+import { withTheme } from "./theme-helpers";
 
 /**
- * The Buildup page's open-interest change chart: above the time window, one bar per strike and side near the money, coloured by buildup state, with
- * the spot and the ATM strike marked, the strikes with the most call and put open interest tagged, and an overview of the whole chain. Phone first.
+ * The Buildup page's open-interest change chart: vertical bars per strike (call left, put right, up where open interest was added, down where it was
+ * shed), coloured by buildup state, with the spot, the ATM strike and the strikes with the most call and put open interest marked. The chart, its
+ * overview and the table below follow the time window, all from the same rows. Phone first.
  */
-const EXPIRIES = ["2026-12-31", "2027-01-28"];
-const leg = (ltp: number, prevClose: number, oi: number, prevOi: number): OptionLeg => ({ ltp, prevClose, oi, prevOi, volume: 500, iv: 15 });
-const flat = () => leg(20, 20, 100_000, 100_000);
-const UP = 24; // +20% on 20
-const DOWN = 16; // -20% on 20
+type Window = (url: string) => unknown | Promise<unknown>;
+const live: Window = (url) => {
+  const w = lookOf(url);
+  return windowFor(w.look, w.from, w.to);
+};
 
-/** A NIFTY chain at 24,810 (ATM 24,800) with known buildups at a few strikes; every other strike is unchanged. */
-function crafted(source: "live" | "simulated" = "live"): OptionChain {
-  const rows: ChainRow[] = [];
-  for (let k = 24000; k <= 25600; k += 50) rows.push({ strike: k, call: flat(), put: flat() });
-  const at = (k: number) => rows.find((r) => r.strike === k)!;
-  at(24800).call = leg(UP, 20, 600_000, 100_000); // long buildup +5.00 L
-  at(24800).put = leg(DOWN, 20, 900_000, 100_000); // short buildup +8.00 L, and the most put open interest
-  at(24850).call = leg(UP, 20, 1_200_000, 100_000); // long buildup +11.00 L, and the most call open interest
-  at(24850).put = leg(UP, 20, 40_000, 100_000); // short covering -60.0k
-  at(24750).call = leg(DOWN, 20, 40_000, 100_000); // long unwinding -60.0k
-  at(24900).call = leg(DOWN, 20, 300_000, 100_000); // short buildup +2.00 L
-  at(24700).put = leg(DOWN, 20, 50_000, 100_000); // long unwinding -50.0k
-  at(24650).call = leg(UP, 20, 500_000, 0); // no previous open interest: no bar, not counted
-  at(24000).call = leg(UP, 20, 700_000, 100_000); // long buildup +6.00 L, far from the money (not drawn, but in the overview)
-  return { underlying: "NIFTY", spot: 24810, expiry: EXPIRIES[0], expiries: EXPIRIES, lotSize: 75, rows, vix: 14, source } as OptionChain;
-}
-
-async function open(page: Page, chain: OptionChain | null = crafted()) {
+async function open(page: Page, o: { chain?: ReturnType<typeof chainFor> | null; window?: Window } = {}) {
   await openApp(page, "/app/buildup", account(), async (p) => {
-    await p.route("**/api/options-chain**", (r) => r.fulfill({ json: chain ?? { source: "unavailable" } }));
-    await p.route("**/api/buildup-window**", (r) => r.fulfill({ json: { source: "unavailable", reason: "not in this test" } }));
+    await p.route("**/api/options-chain**", (r) => r.fulfill({ json: o.chain === undefined ? chainFor() : (o.chain ?? { source: "unavailable" }) }));
+    await p.route("**/api/buildup-window**", async (r) => r.fulfill({ json: await (o.window ?? live)(r.request().url()) }));
   });
   await page.getByTestId("oi-chart").waitFor();
 }
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-const box = async (page: Page, id: string) => (await page.getByTestId(id).boundingBox())!;
+const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
+const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const text = (page: Page, id: string) => page.getByTestId(id).innerText();
+
+/** the numbers the page must show for a window, worked out from the same rows with the library the page uses */
+const expected = (rows: ReturnType<typeof chainFor>["rows"]) => oiChangeChart(rows, SPOT)!;
 
 for (const [w, h] of [[360, 800], [390, 844]] as const) {
   test.describe(`${w}x${h}`, () => {
     test.use(phone(w, h));
 
-    test("the chart sits above the time window, with 13 strikes around the money and the ATM and the spot marked", async ({ page }) => {
+    test("the chart sits above the time window: 25 strikes along the bottom, zero line, spot between 24,800 and 24,850, ATM on the axis, R and S labelled", async ({ page }) => {
       await open(page);
-      const chart = await box(page, "oi-chart");
+      const chart = await box(page, '[data-testid="oi-chart"]');
       const win = (await page.getByRole("region", { name: "Time window" }).boundingBox())!;
       expect(chart.y + chart.height, "above the time window").toBeLessThanOrEqual(win.y);
-      await expect(page.locator('[data-testid^="oi-row-"]')).toHaveCount(13);
-      await expect(page.getByTestId("oi-row-24500")).toBeVisible();
-      await expect(page.getByTestId("oi-row-25100")).toBeVisible();
-      await expect(page.getByTestId("oi-row-24450")).toHaveCount(0);
-      await expect(page.getByTestId("oi-atm")).toHaveCount(1);
-      await expect(page.getByTestId("oi-row-24800").getByTestId("oi-atm")).toHaveCount(1);
-      // the spot (24,810) is drawn between 24,800 and 24,850
+      expect(await page.locator('[data-testid^="oi-axis-"]').count()).toBeGreaterThanOrEqual(13); // a label under every strike, or every other one where there is no room
+      await expect(page.getByTestId("oi-axis-24800")).toHaveAttribute("data-atm", "1");
+      await expect(page.locator('[data-atm="1"]')).toHaveCount(1);
+      // the ATM label is on a filled tag, the others are not
+      expect(await page.getByTestId("oi-axis-24800").locator("rect").count()).toBe(1);
+      // the vertical axis and its zero line
+      await expect(page.getByTestId("oi-zero")).toHaveCount(1);
+      // the spot line: between the 24,800 and 24,850 strikes, a fifth of the way along (24,810); the ATM column is one strike wide
+      const col = await box(page, '[data-testid="oi-atm-col"]');
+      const s = await box(page, '[data-testid="oi-spot"] line');
+      const ax = col.x + col.width / 2;
+      expect((s.x - ax) / col.width, "a fifth of a strike to the right of the ATM strike").toBeGreaterThan(0.1);
+      expect((s.x - ax) / col.width).toBeLessThan(0.3);
       await expect(page.getByTestId("oi-spot")).toContainText("Spot 24,810");
-      const above = await box(page, "oi-row-24800");
-      const spot = await box(page, "oi-spot");
-      const below = await box(page, "oi-row-24850");
-      expect(spot.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
-      expect(spot.y + spot.height).toBeLessThanOrEqual(below.y + 1);
-    });
-
-    test("each bar is coloured by its buildup state, sized by the change, and shows its sign; a leg with no change figure has no bar", async ({ page }) => {
-      await open(page);
-      const kind = (id: string) => page.getByTestId(id).getAttribute("data-kind");
-      expect(await kind("oi-bar-24800-CE")).toBe("long-buildup");
-      expect(await kind("oi-bar-24800-PE")).toBe("short-buildup");
-      expect(await kind("oi-bar-24850-PE")).toBe("short-covering");
-      expect(await kind("oi-bar-24750-CE")).toBe("long-unwinding");
-      expect(await kind("oi-bar-24900-CE")).toBe("short-buildup");
-      // the two main states follow the theme's up and down colours; each state has its own tint
-      const fill = (id: string) => page.getByTestId(id).evaluate((e) => getComputedStyle(e).backgroundColor);
-      const lb = await fill("oi-bar-24800-CE");
-      const sb = await fill("oi-bar-24800-PE");
-      const sc = await fill("oi-bar-24850-PE");
-      const lu = await fill("oi-bar-24750-CE");
-      expect(new Set([lb, sb, sc, lu]).size, "four states, four colours").toBe(4);
-      // no previous open interest: no bar, and a dash
-      await expect(page.getByTestId("oi-bar-24650-CE")).toHaveCount(0);
-      await expect(page.getByTestId("oi-row-24650")).toHaveAttribute("aria-label", /Call: no open interest change available/);
-      // sizes: the largest change (24,850 call, +11.00 L) is the longest, and 24,800 call (+5.00 L) is 5/11 of it
-      const wide = (await box(page, "oi-bar-24850-CE")).width;
-      const half = (await box(page, "oi-bar-24800-CE")).width;
-      expect(half / wide).toBeGreaterThan(0.42);
-      expect(half / wide).toBeLessThan(0.49);
-      // a bar sits on its own side of the strike column: calls to the left, puts to the right
-      const strikeCol = await box(page, "oi-row-24800");
-      const mid = strikeCol.x + strikeCol.width / 2;
-      expect((await box(page, "oi-bar-24800-CE")).x + (await box(page, "oi-bar-24800-CE")).width).toBeLessThan(mid);
-      expect((await box(page, "oi-bar-24800-PE")).x).toBeGreaterThan(mid);
-      // the figures carry their signs
-      await expect(page.getByTestId("oi-row-24850")).toHaveAttribute("aria-label", /Call: open interest \+11\.00 L, Long Buildup\. Put: open interest −60\.0k, Short Covering/);
-      await expect(page.getByTestId("oi-row-24750")).toContainText("−60.0k");
-    });
-
-    test("the strikes with the most call and put open interest are tagged R and S, and named in the overview", async ({ page }) => {
-      await open(page);
-      await expect(page.getByTestId("oi-row-24850").getByTestId("oi-tag-R")).toHaveCount(1);
-      await expect(page.getByTestId("oi-row-24800").getByTestId("oi-tag-S")).toHaveCount(1);
+      // R and S, on the strikes with the most call and put open interest among those drawn
+      const exp = expected(chainFor().rows);
       await expect(page.getByTestId("oi-tag-R")).toHaveCount(1);
       await expect(page.getByTestId("oi-tag-S")).toHaveCount(1);
-      await expect(page.getByTestId("oi-resistance")).toContainText("24850");
-      await expect(page.getByTestId("oi-resistance")).toContainText("OI 12.00 L");
-      await expect(page.getByTestId("oi-support")).toContainText("24800");
-      await expect(page.getByTestId("oi-support")).toContainText("OI 9.00 L");
-    });
-
-    test("the overview: net call and put OI change over the whole chain, spot, ATM and the count of contracts in each state", async ({ page }) => {
-      await open(page);
-      // calls: +5.00 L +11.00 L −60k +2.00 L +6.00 L = +23.40 L over 32 strikes (24,650 has no previous open interest); puts: +8.00 L −60k −50k = +6.90 L over 33
-      await expect(page.getByTestId("oi-net-call")).toContainText("+23.40 L");
-      await expect(page.getByTestId("oi-net-call")).toContainText("32 strikes");
-      await expect(page.getByTestId("oi-net-put")).toContainText("+6.90 L");
-      await expect(page.getByTestId("oi-net-put")).toContainText("33 strikes");
-      await expect(page.getByTestId("oi-spot-fig")).toContainText("24,810");
-      await expect(page.getByTestId("oi-atm-fig")).toContainText("24800");
-      const n = async (k: string, side: "calls" | "puts") => Number(await page.getByTestId(`oi-state-${k}-${side}`).textContent());
-      expect([await n("long-buildup", "calls"), await n("short-covering", "calls"), await n("short-buildup", "calls"), await n("long-unwinding", "calls")]).toEqual([3, 0, 1, 1]);
-      expect([await n("long-buildup", "puts"), await n("short-covering", "puts"), await n("short-buildup", "puts"), await n("long-unwinding", "puts")]).toEqual([0, 1, 1, 1]);
-    });
-
-    test("nothing runs off the screen, and the chart adds no control (so nothing under 44 px to tap)", async ({ page }) => {
-      await open(page);
-      expect(await sideways(page)).toBeLessThanOrEqual(0);
-      const chart = page.getByTestId("oi-chart");
-      const c = await chart.boundingBox();
-      expect(c!.x).toBeGreaterThanOrEqual(0);
-      expect(c!.x + c!.width).toBeLessThanOrEqual(w);
-      const outside = await chart.locator("*").evaluateAll((els, vw) => els.filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > (vw as number) + 0.5 || b.left < -0.5); }).map((e) => e.getAttribute("data-testid") ?? e.tagName), w);
-      expect(outside).toEqual([]);
-      // every label and figure fits its own cell
-      const clipped = await chart.locator('[data-testid^="oi-row-"] span').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
-      expect(clipped).toEqual([]);
-      expect(await chart.locator("button, a, select, input, [role=button], [tabindex]").count()).toBe(0);
-    });
-
-    test("it is educational: the wording says so and carries no instruction to buy or sell, no score and no prediction", async ({ page }) => {
-      await open(page);
-      const text = (await page.getByTestId("oi-chart").innerText()).replace(/\s+/g, " ");
-      expect(text).toContain("Educational data, not a recommendation");
-      expect(text).not.toMatch(/\b(buy|sell|bullish|bearish|confidence|probability|signal|target|will rise|will fall)\b/i);
-      expect(text).not.toMatch(/\d\s?%\s*(confidence|chance|likely)/i);
-    });
-
-    test("a simulated chain is labelled as simulated; no chain data at all leaves the page working", async ({ page }) => {
-      await open(page, crafted("simulated"));
-      await expect(page.getByTestId("oi-chart")).toContainText(/simulated/i);
-      expect(await sideways(page)).toBeLessThanOrEqual(0);
-    });
-
-    test("light and dark: the same chart reads in both, and neither scrolls sideways", async ({ page }, info) => {
-      for (const look of ["dark", "light"] as const) {
-        const p = await page.context().newPage();
-        await p.setViewportSize({ width: w, height: h });
-        if (look === "light") await legacyLook(p);
-        await open(p);
-        await expect(p.locator("html")).toHaveAttribute("data-theme", look);
-        expect(await sideways(p)).toBeLessThanOrEqual(0);
-        // the labels are readable against what is behind them: the strike figure is not the colour of the row
-        const [fg, bg] = await p.getByTestId("oi-row-24750").evaluate((row) => {
-          const f = row.querySelector("span.font-mono")!;
-          let el: Element | null = f;
-          let back = "rgba(0, 0, 0, 0)";
-          while (el && /rgba\(0, 0, 0, 0\)|transparent/.test(back)) { back = getComputedStyle(el).backgroundColor; el = el.parentElement; }
-          return [getComputedStyle(f).color, back];
-        });
-        expect(fg).not.toBe(bg);
-        if (w === 390) await p.getByTestId("oi-chart").screenshot({ path: `docs/buildup-chart/chart-${look}-390.png` });
-        await p.close();
+      await expect(page.getByTestId("oi-resistance")).toContainText(String(exp.overview.mostCallOi!.strike));
+      await expect(page.getByTestId("oi-support")).toContainText(String(exp.overview.mostPutOi!.strike));
+      const rx = await box(page, '[data-testid="oi-tag-R"] rect');
+      const sx = await box(page, '[data-testid="oi-tag-S"] rect');
+      expect(rx.x + rx.width <= sx.x + 0.5 || sx.x + sx.width <= rx.x + 0.5, "the R and S labels do not overlap").toBe(true);
+      const rLabel = page.locator(`[data-testid="oi-axis-${exp.overview.mostCallOi!.strike}"] text`); // (on the narrowest phone a label that would touch the ATM's is left out)
+      if (await rLabel.count()) {
+        const rAxis = (await rLabel.boundingBox())!;
+        expect(Math.abs(rx.x + rx.width / 2 - (rAxis.x + rAxis.width / 2))).toBeLessThan(10);
       }
-      expect(info.title.length).toBeGreaterThan(0);
     });
+
+    test("each bar goes up where open interest was added and down where it was shed, is coloured by its state, and has the call on the left of its put", async ({ page }) => {
+      await open(page);
+      const zero = (await page.getByTestId("oi-zero").boundingBox())!.y;
+      const exp = expected(chainFor().rows);
+      let up = 0;
+      let down = 0;
+      const fills = new Map<string, string>();
+      for (const s of exp.strikes) {
+        for (const [side, b] of [["CE", s.call], ["PE", s.put]] as const) {
+          const bar = page.getByTestId(`oi-bar-${s.strike}-${side}`);
+          if (!b || b.oiChange === 0) {
+            await expect(bar).toHaveCount(0);
+            continue;
+          }
+          await expect(bar).toHaveAttribute("data-kind", b.kind ?? "none");
+          await expect(bar).toHaveAttribute("data-dir", b.oiChange > 0 ? "up" : "down");
+          const r = (await bar.boundingBox())!;
+          if (b.oiChange > 0) {
+            up += 1;
+            expect(r.y + r.height, `${s.strike} ${side} sits on zero`).toBeLessThanOrEqual(zero + 1);
+          } else {
+            down += 1;
+            expect(r.y, `${s.strike} ${side} hangs from zero`).toBeGreaterThanOrEqual(zero - 1);
+          }
+          fills.set(b.kind ?? "none", await bar.evaluate((e) => getComputedStyle(e).fill));
+        }
+        const c = await page.getByTestId(`oi-bar-${s.strike}-CE`).boundingBox();
+        const p = await page.getByTestId(`oi-bar-${s.strike}-PE`).boundingBox();
+        if (c && p) expect(c.x + c.width, `${s.strike}: call left of put`).toBeLessThanOrEqual(p.x + 0.5);
+      }
+      expect(up).toBeGreaterThan(5);
+      expect(down).toBeGreaterThan(5);
+      // the four states each have a colour of their own
+      expect(new Set([...fills.entries()].filter(([k]) => k !== "none").map(([, v]) => v)).size).toBe(4);
+      // size: the largest change is the tallest bar
+      const tallest = exp.strikes.flatMap((s) => [["CE", s.call, s.strike], ["PE", s.put, s.strike]] as const).filter(([, b]) => b).sort((x, y) => Math.abs(y[1]!.oiChange) - Math.abs(x[1]!.oiChange))[0];
+      const tb = (await page.getByTestId(`oi-bar-${tallest[2]}-${tallest[0]}`).boundingBox())!;
+      for (const s of exp.strikes) for (const side of ["CE", "PE"]) {
+        const bb = await page.getByTestId(`oi-bar-${s.strike}-${side}`).boundingBox();
+        if (bb) expect(bb.height).toBeLessThanOrEqual(tb.height + 0.5);
+      }
+    });
+
+    test("the strike labels are readable: rotated, at least 9 px, none on top of another, none outside the chart", async ({ page }) => {
+      await open(page);
+      const labels = await page.locator('[data-testid^="oi-axis-"] text').evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent, x: b.x, y: b.y, w: b.width, h: b.height, fs: parseFloat(getComputedStyle(e).fontSize) }; }));
+      expect(labels.length).toBeGreaterThanOrEqual(13);
+      const svg = (await page.getByTestId("oi-svg").boundingBox())!;
+      for (const l of labels) {
+        expect(l.fs, `${l.t} font size`).toBeGreaterThanOrEqual(9);
+        expect(l.h, `${l.t} is rotated (taller than wide)`).toBeGreaterThan(l.w);
+        expect(l.x).toBeGreaterThanOrEqual(svg.x - 0.5);
+        expect(l.x + l.w).toBeLessThanOrEqual(svg.x + svg.width + 0.5);
+        expect(l.y + l.h).toBeLessThanOrEqual(svg.y + svg.height + 0.5);
+      }
+      const sorted = [...labels].sort((a, b) => a.x - b.x);
+      for (let i = 1; i < sorted.length; i++) expect(sorted[i].x, `${sorted[i - 1].t} and ${sorted[i].t} do not overlap`).toBeGreaterThanOrEqual(sorted[i - 1].x + sorted[i - 1].w - 0.5);
+    });
+
+    test("it says which day, which band and which window, and that it is educational data", async ({ page }) => {
+      await open(page);
+      await expect(page.getByTestId("oi-window")).toHaveText("Since the previous close");
+      await expect(page.getByTestId("oi-band")).toHaveText("12 strikes each side of the money");
+      await expect(page.getByTestId("oi-day")).toContainText(/(Mon|Tue|Wed|Thu|Fri) \d\d [A-Z][a-z]{2} 20\d\d session/);
+      await expect(page.getByTestId("oi-chart")).toContainText("Educational data, not a recommendation.");
+      const t = (await page.getByTestId("oi-chart").innerText()).replace(/\s+/g, " ");
+      expect(t).not.toMatch(/\b(buy|sell|bullish|bearish|confidence|probability|signal|score|will rise|will fall)\b/i);
+    });
+
+    test("the chart, the overview and the table follow the time window, and agree with each other", async ({ page }) => {
+      await open(page);
+      // since the previous close: the full-chain figures, over the 25 strikes
+      const prev = expected(chainFor().rows);
+      await expect(page.getByTestId("oi-net-call")).toContainText(fmtOiChange(prev.overview.netCallOiChange));
+      await expect(page.getByTestId("oi-net-put")).toContainText(fmtOiChange(prev.overview.netPutOiChange));
+      // the last 30 minutes: all of it recomputes from the window's rows
+      await chip(page, "30m").click();
+      await expect(page.getByTestId("oi-window")).toHaveText("15:00 → 15:30 IST · 30 min");
+      await expect(page.getByTestId("oi-day")).toHaveText("Fri 04 Dec 2026 · latest session with minute data");
+      await expect(page.getByTestId("oi-band")).toHaveText("12 strikes each side of the money");
+      await expect(page.getByTestId("oi-loading")).toHaveCount(0);
+      const win = windowFor("30m", 15 * 60, 15 * 60 + 30);
+      const ex = oiChangeChart(win.rows, SPOT)!;
+      await expect(page.getByTestId("oi-net-call")).toContainText(fmtOiChange(ex.overview.netCallOiChange));
+      await expect(page.getByTestId("oi-net-put")).toContainText(fmtOiChange(ex.overview.netPutOiChange));
+      expect(fmtOiChange(ex.overview.netCallOiChange)).not.toBe(fmtOiChange(prev.overview.netCallOiChange));
+      for (const k of ["long-buildup", "short-covering", "short-buildup", "long-unwinding"] as const) {
+        await expect(page.getByTestId(`oi-state-${k}-calls`)).toHaveText(String(ex.overview.calls[k]));
+        await expect(page.getByTestId(`oi-state-${k}-puts`)).toHaveText(String(ex.overview.puts[k]));
+      }
+      await expect(page.getByTestId("oi-resistance")).toContainText(String(ex.overview.mostCallOi!.strike));
+      await expect(page.getByTestId("oi-support")).toContainText(String(ex.overview.mostPutOi!.strike));
+      // bars: every bar is the window's
+      for (const s of ex.strikes) {
+        const b = s.call;
+        const bar = page.getByTestId(`oi-bar-${s.strike}-CE`);
+        if (b && b.oiChange !== 0) await expect(bar).toHaveAttribute("data-kind", b.kind ?? "none");
+      }
+      // the summary line and the table below say the same window, and the table's figure for the ATM strike is the chart's
+      await expect(page.getByText("liquid contracts within 12 strikes of the money · 15:00 → 15:30 IST · 30 min")).toBeVisible();
+      const grid = buildupGrid(win.rows, ATM, 6).find((g) => g.strike === ATM)!;
+      if (grid.call.kind) await expect(page.getByText(fmtOiChange(grid.call.oiChange)).first()).toBeVisible();
+      // and back to the previous close: the first numbers return
+      await chip(page, "Since prev close").click();
+      await expect(page.getByTestId("oi-window")).toHaveText("Since the previous close");
+      await expect(page.getByTestId("oi-net-call")).toContainText(fmtOiChange(prev.overview.netCallOiChange));
+    });
+
+    test("while a new window loads the earlier bars stay, dimmed, with a Loading… label; then the new window replaces them", async ({ page }) => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((r) => (release = r));
+      await open(page, { window: async (url) => { await gate; return live(url); } });
+      const before = await text(page, "oi-net-call");
+      await chip(page, "30m").click();
+      await expect(page.getByTestId("oi-loading")).toBeVisible();
+      await expect(page.getByTestId("oi-loading")).toHaveText("Loading…");
+      // the bars that were on screen are still there, with the numbers they had, dimmed
+      expect(await text(page, "oi-net-call")).toBe(before);
+      await expect(page.getByTestId("oi-window")).toHaveText("Since the previous close");
+      const card = page.getByTestId("oi-svg").locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
+      await expect.poll(() => card.evaluate((e) => parseFloat(getComputedStyle(e).opacity))).toBeLessThan(0.7);
+      expect(await page.locator('[data-testid^="oi-bar-"]').count()).toBeGreaterThan(10);
+      release();
+      await expect(page.getByTestId("oi-loading")).toHaveCount(0);
+      await expect(page.getByTestId("oi-window")).toHaveText("15:00 → 15:30 IST · 30 min");
+      await expect.poll(() => card.evaluate((e) => parseFloat(getComputedStyle(e).opacity))).toBe(1);
+      expect(await text(page, "oi-net-call")).not.toBe(before);
+    });
+
+    test("a partial answer from Upstox is said so on the chart", async ({ page }) => {
+      await open(page, { window: (url) => { const x = lookOf(url); return windowFor(x.look, x.from, x.to, { partial: true }); } });
+      await expect(page.getByTestId("oi-partial")).toHaveCount(0);
+      await chip(page, "30m").click();
+      await expect(page.getByTestId("oi-partial")).toBeVisible();
+      await expect(page.getByTestId("oi-partial")).toContainText("Partial");
+      await expect(page.getByTestId("oi-partial")).toContainText("the strikes farthest from the money are missing");
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("touching or dragging across the chart reads a bar in the line below it: strike, side, open interest change, premium change and state", async ({ page }) => {
+      await open(page);
+      await expect(page.getByTestId("oi-readout")).toContainText("Touch or drag across the chart");
+      await page.getByTestId("oi-svg").scrollIntoViewIfNeeded();
+      const exp = expected(chainFor().rows);
+      const at = exp.strikes.find((s) => s.strike === ATM)!;
+      const bar = (await page.getByTestId(`oi-bar-${ATM}-CE`).boundingBox())!;
+      const svg = (await page.getByTestId("oi-svg").boundingBox())!;
+      // a tap on the ATM strike's call bar
+      await page.touchscreen.tap(bar.x + bar.width / 2, svg.y + 120);
+      const call = at.call!;
+      await expect(page.getByTestId("oi-readout")).toContainText(`${ATM} · Call · OI ${fmtOiChange(call.oiChange)}`);
+      await expect(page.getByTestId("oi-readout")).toContainText(`premium ${call.priceChangePct! >= 0 ? "+" : "−"}${Math.abs(call.priceChangePct!).toFixed(1)}%`);
+      await expect(page.getByTestId("oi-readout")).toContainText(call.kind ? { "long-buildup": "Long Buildup", "short-covering": "Short Covering", "short-buildup": "Short Buildup", "long-unwinding": "Long Unwinding" }[call.kind] : "no state");
+      // a drag to the right follows the finger: the put of the next strike
+      const next = exp.strikes[exp.strikes.findIndex((s) => s.strike === ATM) + 2];
+      const nextBar = (await page.getByTestId(`oi-bar-${next.strike}-PE`).boundingBox()) ?? (await page.getByTestId(`oi-bar-${next.strike}-CE`).boundingBox())!;
+      await page.mouse.move(bar.x + bar.width / 2, svg.y + 120);
+      await page.mouse.down();
+      await page.mouse.move(nextBar.x + nextBar.width / 2, svg.y + 120, { steps: 6 });
+      await page.mouse.up();
+      await expect(page.getByTestId("oi-readout")).toContainText(String(next.strike));
+      // the touched strike is marked on the chart, and the page did not move sideways
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("the arrow keys do the same without a screen: left and right move between the call and put of each strike", async ({ page }) => {
+      await open(page);
+      await page.getByRole("group", { name: /Chart of open interest change by strike/ }).focus();
+      await page.keyboard.press("ArrowRight");
+      const first = (await text(page, "oi-readout")).trim();
+      expect(first).toMatch(/^\d{5} · Call · /);
+      await page.keyboard.press("ArrowRight");
+      expect((await text(page, "oi-readout")).trim()).toMatch(/^\d{5} · Put · /);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("oi-readout")).toContainText("Touch or drag");
+    });
+
+    test("nothing runs off the screen and the page does not scroll sideways, in every window", async ({ page }) => {
+      await open(page);
+      for (const name of ["Since prev close", "30m", "Custom"]) {
+        await chip(page, name).click();
+        await expect(page.getByTestId("oi-loading")).toHaveCount(0);
+        expect(await sideways(page), name).toBeLessThanOrEqual(0);
+        const c = (await page.getByTestId("oi-chart").boundingBox())!;
+        expect(c.x).toBeGreaterThanOrEqual(0);
+        expect(c.x + c.width).toBeLessThanOrEqual(w);
+        const outside = await page.getByTestId("oi-chart").locator("*").evaluateAll((els, vw) => els.filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > (vw as number) + 0.5 || b.left < -0.5); }).map((e) => e.getAttribute("data-testid") ?? e.tagName), w);
+        expect(outside, name).toEqual([]);
+      }
+    });
+
+    test("the window control reaches an unavailable answer without a chart that does not belong to it", async ({ page }) => {
+      await open(page, { window: () => ({ source: "unavailable", reason: "not in this test" }) });
+      await chip(page, "30m").click();
+      await expect(page.getByText("Minute-level data isn't available for this window.")).toBeVisible();
+      await expect(page.getByTestId("oi-chart")).toHaveCount(0);
+      await page.getByRole("button", { name: "Back to since previous close" }).click();
+      await expect(page.getByTestId("oi-chart")).toBeVisible();
+      await expect(page.getByTestId("oi-window")).toHaveText("Since the previous close");
+    });
+
+    test("a simulated chain is labelled simulated and offers no time window", async ({ page }) => {
+      await open(page, { chain: chainFor("simulated") });
+      await expect(page.getByTestId("oi-chart")).toContainText(/Simulated chain/);
+      await expect(chip(page, "30m")).toBeDisabled();
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+
+    for (const look of ["dark", "light", "colour-blind dark", "colour-blind light"] as const) {
+      test(`${look}: the same chart reads, and nothing scrolls sideways`, async ({ page }, info) => {
+        const cb = look.startsWith("colour-blind");
+        const light = look.endsWith("light");
+        if (cb) await withTheme(page, { colourBlind: true, mode: light ? "light" : "dark" });
+        else if (light) await legacyLook(page);
+        await open(page);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", light ? "light" : "dark");
+        expect(await sideways(page)).toBeLessThanOrEqual(0);
+        // the two main states take the theme's up and down colours: in the colour-blind look they are not green and red
+        const lb = await page.locator('[data-kind="long-buildup"]').first().evaluate((e) => getComputedStyle(e).fill);
+        const sb = await page.locator('[data-kind="short-buildup"]').first().evaluate((e) => getComputedStyle(e).fill);
+        expect(lb).not.toBe(sb);
+        info.annotations.push({ type: "fills", description: `${look}: long buildup ${lb}, short buildup ${sb}` });
+        if (cb) expect([lb, sb].join(" ")).not.toMatch(/16 185 129|0.0627 0.725/); // not the default green
+        // the strike labels stay readable against the card they are on: the text is not the colour of the card
+        const [fg, bg] = await page.getByTestId("oi-svg").evaluate((svg) => [getComputedStyle(svg.querySelector('[data-testid^="oi-axis-"]:not([data-atm]) text')!).fill, getComputedStyle(svg.parentElement!.parentElement!.parentElement!).backgroundColor]);
+        expect(fg).not.toBe(bg);
+      });
+    }
   });
 }
 
 test.describe("a wide screen", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
-  test("shows the same chart above the time window, and the page does not scroll sideways", async ({ page }) => {
+  test("shows the same chart above the time window, with room for every label, and the page does not scroll sideways", async ({ page }) => {
     await open(page);
-    const chart = await box(page, "oi-chart");
+    const chart = await box(page, '[data-testid="oi-chart"]');
     const win = (await page.getByRole("region", { name: "Time window" }).boundingBox())!;
     expect(chart.y + chart.height).toBeLessThanOrEqual(win.y);
-    await expect(page.locator('[data-testid^="oi-row-"]')).toHaveCount(13);
+    expect(await page.locator('[data-testid^="oi-axis-"]').count()).toBe(25); // every strike has its label
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 });
