@@ -17,6 +17,7 @@ import {
   MAX_SYMBOLS_PER_LIST,
   POPULAR_LISTS,
   PRIMARY_LIST,
+  STARTER_WATCHLIST_NAMES,
   type PopularList,
   type WatchRow,
 } from "@/lib/watchlists";
@@ -428,13 +429,14 @@ function CustomListPanel({ name, onDeleted }: { name: string; onDeleted: () => v
 /* --------------------------------------------------------------- the view ---- */
 
 function DesktopWatchlistView() {
-  const { watchlist, selected, setSelected, addToWatchlist, removeFromWatchlist, lists, createList, setActiveView } =
+  const { watchlist, selected, setSelected, addToWatchlist, removeFromWatchlist, resetWatchlist, lists, createList, setActiveView } =
     useZestoxx();
   const [tab, setTab] = useState<Tab>({ kind: "explore" });
   const [popular, setPopular] = useState<PopularList | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // A tab for a list that no longer exists (just deleted) falls back to Explore.
   const active: Tab = tab.kind === "list" && !lists.some((l) => l.name === tab.name) ? { kind: "explore" } : tab;
@@ -557,9 +559,26 @@ function DesktopWatchlistView() {
             ))}
           {active.kind === "primary" && (
             <div className="p-2">
-              <p className="px-2 pb-2 pt-1 text-[11.5px] text-slate-400">
-                Your main watchlist — the one in the terminal sidebar. Click a symbol to open its chart and trade it.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 pt-1">
+                <p className="min-w-0 flex-1 text-[11.5px] text-slate-400">
+                  Your main watchlist — the one in the terminal sidebar. Click a symbol to open its chart and trade it. An index with no chart here, India VIX for one, shows its quote only.
+                </p>
+                {confirmReset ? (
+                  <span role="alertdialog" aria-label="Reset to starter list" data-testid="wl-reset-panel" className="flex shrink-0 items-center gap-2 text-[12px] text-slate-600">
+                    Replace it with {STARTER_WATCHLIST_NAMES}?
+                    <button type="button" data-testid="wl-reset-confirm" onClick={() => (resetWatchlist(), setConfirmReset(false))} className="rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-white">
+                      Reset
+                    </button>
+                    <button type="button" data-testid="wl-reset-cancel" onClick={() => setConfirmReset(false)} className="text-[12px] text-slate-500">
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button type="button" data-testid="wl-reset" onClick={() => setConfirmReset(true)} className="shrink-0 text-[12px] font-medium text-blue-600 hover:underline">
+                    Reset to starter list
+                  </button>
+                )}
+              </div>
               <Watchlist
                 watchlist={watchlist}
                 selected={selected}

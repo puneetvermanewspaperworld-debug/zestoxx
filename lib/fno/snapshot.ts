@@ -47,7 +47,7 @@ export interface FnoSnapshot {
   /** the expiry this chain is for, YYYY-MM-DD */
   expiry: string;
   expiries: string[];
-  /** the index quote's last price: the one spot shown anywhere in the analyzer (the same number as the ticker's) */
+  /** the index quote's last price: the one spot shown anywhere in the analyzer (the same number as the watchlist's) */
   spot: number;
   /**
    * The index's P/E from NSE's daily close (index underlyings only): the close P/E, the same scaled to the live spot, and the

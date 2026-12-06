@@ -5,9 +5,13 @@ import React, { useMemo, useRef, useState } from "react";
 import { CircleHelp, X } from "lucide-react";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import OptionsStatsStrip from "@/components/OptionsStatsStrip";
+import OiChangeChart from "@/components/OiChangeChart";
+import { BADGE_BG, BADGE_TEXT, tintRgb } from "@/components/buildup-style";
 import TimeRangeBar from "@/components/TimeRangeBar";
 import { useZestoxx } from "@/components/ZestoxxProvider";
-import { fmtIsoDate, fmtOiChange } from "@/lib/helpers";
+import { fmtIsoDate, fmtOiChange, fmtWeekdayDate } from "@/lib/helpers";
+import { latestSessionDate } from "@/lib/market-calendar";
+import { nearMoney } from "@/lib/oi-change";
 import { toHHMM } from "@/lib/buildup-window";
 import { useBuildupWindow, type RangeSel } from "@/lib/useBuildupWindow";
 import { useOptionChain } from "@/lib/useOptionChain";
@@ -16,9 +20,10 @@ import {
   BUILDUP_ORDER,
   buildupBreakdown,
   buildupGrid,
-  chainStats,
+  atmRow,
   type Buildup,
   type BuildupBreakdown,
+  type ChainRow,
   type GridRow,
   type LegBuildup,
 } from "@/lib/options";
@@ -31,6 +36,18 @@ const INDEXES = [
 ] as const;
 
 type Basis = "contracts" | "oi";
+
+/** What the chart, the overview, the summary and the table are showing: one set of strikes and the words that say what they cover. */
+interface View {
+  rows: ChainRow[];
+  windowText: string;
+  dayText: string;
+  /** the moment the open interest figures are as of, for the R and S note */
+  endText: string;
+  /** where the change is measured from: "the previous close" or "09:45" */
+  since: string;
+  partial: boolean;
+}
 
 /** Spot used only to seed the simulation when Upstox isn't answering. */
 function fallbackSpot(id: string, live: Record<string, number>): number {
@@ -116,22 +133,6 @@ function HelpModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Text colour that stays readable on each class's solid badge. */
-const BADGE_TEXT: Record<Buildup, string> = {
-  "long-buildup": "text-white",
-  "short-covering": "text-ink",
-  "short-buildup": "text-white",
-  "long-unwinding": "text-ink",
-};
-
-/** Badge fills: darker than the heatmap swatches where the label is white, so it reads at 4.5:1 or better. */
-const BADGE_BG: Record<Buildup, string> = {
-  "long-buildup": "bg-up-700",
-  "short-covering": "bg-teal-300",
-  "short-buildup": "bg-down-700",
-  "long-unwinding": "bg-orange-300",
-};
-
 /** How many strikes either side of ATM the heatmap shows. */
 const HEAT_WINDOW = 6;
 
@@ -160,7 +161,7 @@ function HeatSide({ b, maxOi, side }: { b: LegBuildup; maxOi: number; side: "cal
       <div
         className={"absolute inset-y-1.5 rounded " + (call ? "right-0" : "left-0")}
         // always wide enough to sit behind the badge + figures, then grows with the OI change
-        style={{ width: `calc(104px + (100% - 104px) * ${ratio.toFixed(3)})`, background: `rgb(${b.kind === "long-buildup" ? "var(--cell-up)" : b.kind === "short-buildup" ? "var(--cell-down)" : meta.rgb.join(" ")} / ${0.16 + ratio * 0.3})` }}
+        style={{ width: `calc(104px + (100% - 104px) * ${ratio.toFixed(3)})`, background: `rgb(${tintRgb(b.kind)} / ${0.16 + ratio * 0.3})` }}
         aria-hidden
       />
       <div
@@ -337,28 +338,64 @@ export default function BuildupView() {
     windowsAvailable
   );
 
-  // The rows the buildup is computed from: the whole chain "since prev close", or the strikes
-  // around the money over the chosen window.
+  // Every figure on the page (the chart, its overview, the summary and the table) is computed from one set of rows: the strikes within 12 of the money,
+  // either as the option chain has them ("since the previous close") or as the per-minute candles give them over the chosen window.
   const windowed = activeRange.kind !== "prev";
   const liveWin = win?.source === "live" ? win : null;
-  const rows = windowed ? (liveWin?.rows ?? null) : (chain?.rows ?? null);
+  const chainView = useMemo<View | null>(() => {
+    if (!chain) return null;
+    return {
+      rows: nearMoney(chain.rows, chain.spot),
+      windowText: "Since the previous close",
+      dayText: `${fmtWeekdayDate(latestSessionDate())} session`,
+      endText: "the latest chain",
+      since: "the previous close",
+      partial: false,
+    };
+  }, [chain]);
+  const winView = useMemo<View | null>(() => {
+    if (!liveWin) return null;
+    return {
+      rows: liveWin.rows,
+      windowText: `${toHHMM(liveWin.from)} → ${toHHMM(liveWin.to)} IST · ${liveWin.to - liveWin.from} min`,
+      dayText: `${fmtWeekdayDate(liveWin.date)} · ${liveWin.liveSession ? "live session" : "latest session with minute data"}`,
+      endText: toHHMM(liveWin.to),
+      since: toHHMM(liveWin.from),
+      partial: liveWin.partial,
+    };
+  }, [liveWin]);
+  // While a new window loads, the bars that were on screen when it was chosen stay, dimmed.
+  const [leftBehind, setLeftBehind] = useState<View | null>(null);
+  const shown: View | null = !windowed ? chainView : winLoading ? (leftBehind ?? winView) : winView;
+  const rows = shown?.rows ?? null;
+  const changeRange = (next: RangeSel) => {
+    setLeftBehind(shown);
+    setRange(next);
+  };
+  const changeIndex = (id: (typeof INDEXES)[number]["id"]) => {
+    setLeftBehind(null);
+    setIndex(id);
+  };
+  const changeExpiry = (e: string) => {
+    setLeftBehind(null);
+    setExpiryFor((m) => ({ ...m, [index]: e }));
+  };
 
   const breakdown = useMemo(() => (rows ? buildupBreakdown(rows) : null), [rows]);
   const grid = useMemo(() => {
     if (!chain || !rows) return [];
-    const atm = chainStats(chain.rows, chain.spot)?.atmStrike;
+    const atm = atmRow(rows, chain.spot)?.strike;
     return atm == null ? [] : buildupGrid(rows, atm, HEAT_WINDOW);
   }, [chain, rows]);
   const maxOi = Math.max(1, ...grid.flatMap((g) => [Math.abs(g.call.oiChange), Math.abs(g.put.oiChange)]));
 
   const shares = breakdown ? (basis === "contracts" ? breakdown.byContracts : breakdown.byOiChange) : null;
-  const sinceLabel = windowed && liveWin ? toHHMM(liveWin.from) : "the previous close";
+  const sinceLabel = shown?.since ?? "the previous close";
   const scope =
-    windowed && liveWin
-      ? `${breakdown?.totalContracts ?? 0} liquid contracts within 12 strikes of the money · ${toHHMM(liveWin.from)} → ${toHHMM(liveWin.to)} IST`
-      : breakdown && breakdown.totalContracts > 0
-        ? `${breakdown.totalContracts} liquid contracts (calls + puts) · expiry ${chain ? fmtIsoDate(chain.expiry) : ""}`
-        : "No liquid contracts to classify yet";
+    breakdown && breakdown.totalContracts > 0 && shown
+      ? `${breakdown.totalContracts} liquid contracts within 12 strikes of the money · ${shown.windowText}${windowed ? "" : ` · expiry ${chain ? fmtIsoDate(chain.expiry) : ""}`}`
+      : "No liquid contracts to classify yet";
+  const dimmed = windowed && winLoading;
 
   return (
     <div className="mx-auto max-w-5xl space-y-3">
@@ -387,7 +424,7 @@ export default function BuildupView() {
                 key={t.id}
                 role="tab"
                 aria-selected={index === t.id}
-                onClick={() => setIndex(t.id)}
+                onClick={() => changeIndex(t.id)}
                 className={
                   "rounded-md px-3 py-1.5 text-[12px] font-medium " +
                   (index === t.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
@@ -401,7 +438,7 @@ export default function BuildupView() {
             <select
               aria-label="Expiry"
               value={chain.expiry}
-              onChange={(e) => setExpiryFor((m) => ({ ...m, [index]: e.target.value }))}
+              onChange={(e) => changeExpiry(e.target.value)}
               className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-[12px] font-medium text-slate-900 outline-none focus:border-blue-400"
             >
               {chain.expiries.map((e) => (
@@ -419,9 +456,22 @@ export default function BuildupView() {
           <div className="space-y-6 p-4">
             <OptionsStatsStrip chain={chain} />
 
+            {shown && !(windowed && win?.source === "unavailable") && (
+              <OiChangeChart
+                rows={shown.rows}
+                spot={chain.spot}
+                source={chain.source}
+                windowText={shown.windowText}
+                dayText={shown.dayText}
+                endText={shown.endText}
+                loading={dimmed}
+                partial={shown.partial}
+              />
+            )}
+
             <TimeRangeBar
               value={activeRange}
-              onChange={setRange}
+              onChange={changeRange}
               span={liveWin ? { firstMin: liveWin.firstMin, lastMin: liveWin.lastMin, date: liveWin.date, liveSession: liveWin.liveSession } : null}
               resolved={liveWin ? { from: liveWin.from, to: liveWin.to } : null}
               loading={winLoading}
@@ -434,7 +484,7 @@ export default function BuildupView() {
                 <p className="mt-1 text-slate-400">{win.reason}.</p>
                 <button
                   type="button"
-                  onClick={() => setRange({ kind: "prev" })}
+                  onClick={() => changeRange({ kind: "prev" })}
                   className="mt-3 rounded-md border border-blue-200 px-3 py-1.5 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
                 >
                   Back to since previous close
@@ -443,13 +493,7 @@ export default function BuildupView() {
             ) : !breakdown || !shares ? (
               <div className="h-[260px] animate-pulse rounded-lg bg-slate-50" aria-busy="true" />
             ) : (
-              <div className={"space-y-6 transition-opacity " + (windowed && winLoading ? "opacity-50" : "")}>
-                {liveWin?.partial && (
-                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-700">
-                    Upstox limited how much minute data could be read just now, so only the strikes nearest the money
-                    are included. Try again in a few minutes.
-                  </p>
-                )}
+              <div className={"space-y-6 transition-opacity " + (dimmed ? "opacity-50" : "")}>
 
                 <section aria-label="Buildup summary">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

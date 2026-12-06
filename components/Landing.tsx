@@ -62,7 +62,7 @@ const ECOSYSTEM: EcosystemItem[] = [
 
 export default function Landing() {
   const router = useRouter();
-  const onEnter = () => router.push("/app/dashboard");
+  const onEnter = () => router.push("/app");
 
   return (
     <div className="min-h-full w-full bg-surface text-slate-900">

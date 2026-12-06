@@ -76,16 +76,7 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Ticker tape marquee + toast entrance — the artifact injected these inline. */
-@keyframes ticker {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
+/* Toast entrance — the artifact injected this inline. */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -269,12 +260,6 @@ body {
   .markets-table th:nth-child(n + 4),
   .markets-table td:nth-child(n + 4) {
     display: none;
-  }
-
-  /* Ticker strip: one 32px line; soft fade at both ends so the scrolling items don't look chopped. */
-  .ticker-strip {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   }
 
   /* Tables that scroll sideways keep their first column (the row's name) pinned. */

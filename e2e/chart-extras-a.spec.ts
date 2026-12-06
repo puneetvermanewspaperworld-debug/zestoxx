@@ -3,6 +3,7 @@ import { candleRows, layerBox, openTrade, placeAt, spot, waitStored } from "./ch
 import { THEMES } from "../lib/chart/theme";
 import { STUDIES } from "../lib/chart/studies";
 import { TOOLS } from "../lib/chart/drawings";
+import { legacyLook } from "./legacy-look";
 
 /**
  * Chart extras A: the added intervals (2m, 3m, 10m, 2h, 4h), Invert price scale, the light and dark theme, starred drawing tools and studies,
@@ -138,6 +139,7 @@ test("Invert price scale turns the axis upside down, drawings follow it, and it 
 
 /* ------------------------------------------------------------------------------------------ theme -- */
 test("the dark theme re-colours the chart and everything around it in our own palette, and is remembered", async ({ page }) => {
+  await legacyLook(page);
   await openTrade(page);
   const root = page.getByTestId("chart-with-tools");
   await expect(root).toHaveAttribute("data-theme", "light");
@@ -172,6 +174,7 @@ test("the dark theme re-colours the chart and everything around it in our own pa
 });
 
 test("in the dark theme the text of controls, legend and menus is readable (contrast of at least 4.5 against what is behind it)", async ({ page }) => {
+  await legacyLook(page);
   await openTrade(page);
   await openSettings(page);
   await page.getByTestId("theme-dark").click();
@@ -288,6 +291,7 @@ test("starring a study pins it to the top of the studies list, with a 'Starred' 
 
 /* ----------------------------------------------------------------------------------- preferences -- */
 test("Save preferences keeps the chart type, interval, studies and settings; Reset to saved goes back to them", async ({ page }) => {
+  await legacyLook(page);
   await openTrade(page);
   // set the chart up the way we like it
   await page.getByTestId("chart-type-button").click();
@@ -341,6 +345,7 @@ test("Save preferences keeps the chart type, interval, studies and settings; Res
 });
 
 test("Reset to defaults is always there and goes to the app's defaults; with nothing saved there is no Reset to saved; saved preferences can be deleted", async ({ page }) => {
+  await legacyLook(page);
   await openTrade(page);
   await page.getByTestId("chart-type-button").click();
   await page.getByTestId("type-area").click();
@@ -368,6 +373,7 @@ test("Reset to defaults is always there and goes to the app's defaults; with not
 });
 
 test("saved preferences stay in this browser and survive a reload; nothing is sent anywhere", async ({ page }) => {
+  await legacyLook(page);
   const sent: string[] = [];
   page.on("request", (r) => { if (r.method() !== "GET") sent.push(`${r.method()} ${r.url()}`); });
   await openTrade(page);
@@ -402,6 +408,7 @@ test("every control added here is a 44 px target", async ({ page }) => {
 });
 
 test("with preferences saved, Reset to defaults goes to the defaults, not to the snapshot, and the snapshot is kept for Reset to saved", async ({ page }) => {
+  await legacyLook(page);
   await openTrade(page);
   await openSettings(page);
   await page.getByTestId("theme-dark").click();

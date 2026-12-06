@@ -20,6 +20,12 @@ interface Opts {
 
 export type QuoteBook = Record<string, { state: "live" | "none" | "unknown"; ltp?: number; prevClose: number; name?: string }>;
 
+/**
+ * The account most of these tests start from: the watchlist the app used to start a new account with (the starter list is different now, see
+ * app-defaults.spec.ts), no orders, no holdings. A test that wants a new account with nothing saved passes `portfolio: null`.
+ */
+const CLASSIC_ACCOUNT = { watchlist: ["RELIANCE", "TCS", "NIFTY50", "BANKNIFTY", "BTC"], cash: 1_000_000, holdings: {}, orderLog: [], alerts: [] };
+
 /** Everything the app asks the server for, answered: the market (clock fixed on Wed 11 Nov 2026, 13:50 IST), the saved portfolio, search, prices of other symbols, depth. */
 async function mock(page: Page, o: Opts = {}) {
   await mockMarket(page);
@@ -39,7 +45,7 @@ async function mock(page: Page, o: Opts = {}) {
       puts.push(JSON.parse(r.request().postData() ?? "{}"));
       return r.fulfill({ json: { ok: true } });
     }
-    return r.fulfill({ json: o.portfolio ?? null });
+    return r.fulfill({ json: o.portfolio === undefined ? CLASSIC_ACCOUNT : o.portfolio });
   });
   await page.route("**/api/market-data?asset=equity", (r) => r.fulfill({ json: { RELIANCE: { price: px.RELIANCE, prevClose: 1490 }, TCS: { price: 4200, prevClose: 4100 }, NIFTY50: { price: 25250, prevClose: 25200 }, BANKNIFTY: { price: 56000, prevClose: 55800 }, SENSEX: { price: 82000, prevClose: 81900 } } }));
   await page.route("**/api/option-expiries**", (r) => r.fulfill({ json: o.expiry ? { source: "live", expiries: [o.expiry, "2026-11-26"], lot: 75 } : { source: "unavailable" } }));
@@ -201,9 +207,7 @@ test.describe("watchlists", () => {
     await page.getByTestId("wl-result-ITC").click();
     await expect(page.getByTestId("wl-row-ITC")).toBeVisible();
     // and it is saved with the guest's portfolio
-    await expect.poll(() => puts.length).toBeGreaterThan(0);
-    const last = puts[puts.length - 1] as { lists: { name: string; symbols: string[] }[] };
-    expect(last.lists).toEqual([{ name: "Mine", symbols: ["IDX NIFTY PVT BANK", "ITC"] }]);
+    await expect.poll(() => (puts[puts.length - 1] as { lists?: { name: string; symbols: string[] }[] } | undefined)?.lists).toEqual([{ name: "Mine", symbols: ["IDX NIFTY PVT BANK", "ITC"] }]);
     // a symbol already in the list says Added and cannot be added twice
     await page.getByTestId("wl-search-input").fill("itc");
     await expect(page.getByTestId("wl-result-ITC")).toBeDisabled();
@@ -223,13 +227,18 @@ test.describe("watchlists", () => {
     await expect(page.getByTestId("sheet-chart")).toBeEnabled();
   });
 
-  test("My Watchlist still refuses an index it cannot chart, with a way out", async ({ page }) => {
-    await go(page, "/app/watchlist");
+  test("My Watchlist takes an index it cannot chart as a quote-only row: priced, saved, and its sheet has no Buy or chart", async ({ page }) => {
+    const { puts } = await go(page, "/app/watchlist");
     await dismissNotice(page);
     await page.getByTestId("wl-search-input").fill("pvt");
     await page.getByTestId("wl-result-IDX NIFTY PVT BANK").click();
-    await expect(page.getByTestId("wl-search-message")).toContainText("Add an index to another list");
-    await expect(page.getByTestId("wl-count")).toHaveText("5/250");
+    await expect(page.getByTestId("wl-search-message")).toContainText("added to My Watchlist");
+    await expect(page.getByTestId("wl-count")).toHaveText("6/250");
+    await expect(page.getByTestId("wl-price-IDX NIFTY PVT BANK")).toHaveText(/[0-9]/);
+    await expect.poll(() => (puts[puts.length - 1] as { watchlist?: string[] } | undefined)?.watchlist).toEqual(["RELIANCE", "TCS", "NIFTY50", "BANKNIFTY", "BTC", "IDX NIFTY PVT BANK"]);
+    await page.getByTestId("wl-open-IDX NIFTY PVT BANK").click();
+    await expect(page.getByTestId("quote-only-note")).toBeVisible();
+    for (const id of ["sheet-buy", "sheet-sell", "sheet-gtt"]) await expect(page.getByTestId(id), id).toBeDisabled();
   });
 
   test("a full My Watchlist (250) takes no 251st: the results are disabled and the count stays", async ({ page }) => {
@@ -403,7 +412,7 @@ test.describe("the symbol sheet", () => {
     await page.getByTestId("nav-orders").click();
     await page.getByTestId("orders-tab-alerts").click();
     await expect(page.getByTestId("phone-alerts")).toBeVisible();
-    await expect(page.getByText(/RELIANCE/).first()).toBeVisible();
+    await expect(page.getByTestId("phone-alerts")).toContainText("RELIANCE");
   });
 
   test("the sheet says an index that expires today does", async ({ page }) => {
@@ -1034,7 +1043,7 @@ test.describe("any NSE symbol on a desktop", () => {
 test.describe("the terminal's main list on a desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("a search adds any stock or ETF from the instrument list, prices it, and opens it; an index is not offered; the ticker tape shows it too", async ({ page }) => {
+  test("a search adds any stock or ETF from the instrument list, prices it, and opens it; an index is not offered", async ({ page }) => {
     const { puts } = await go(page, "/app/trade/RELIANCE", { portfolio: anyPortfolio({ lists: [] }) });
     await page.getByTestId("sidebar-search").fill("itc");
     await page.getByTestId("sidebar-result-ITC").click();
@@ -1046,6 +1055,5 @@ test.describe("the terminal's main list on a desktop", () => {
     await page.getByTestId("sidebar-search").fill("pvt");
     await page.waitForTimeout(600);
     await expect(page.getByTestId("sidebar-result-IDX NIFTY PVT BANK")).toHaveCount(0);
-    await expect(page.locator(".ticker-strip").first()).toContainText("ITC");
   });
 });

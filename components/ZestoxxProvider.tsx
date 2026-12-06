@@ -32,7 +32,7 @@ import {
   type SipPlan,
   type SipStatus,
 } from "@/lib/orders";
-import { MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, listNameError, type CustomList } from "@/lib/watchlists";
+import { MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, STARTER_WATCHLIST, isIndexSymbol, listNameError, type CustomList } from "@/lib/watchlists";
 import { fillShortfall, fundsError, type OrderRequest, type OrderResult } from "@/lib/order-check";
 import { ORDER_TYPE_LABEL } from "@/lib/orders";
 import { GTT_CATCHUP_KEY, GTT_CATCHUP_SYMBOLS, MAX_OPEN_GTT, catchUpOnce, catchUpWindow, type CatchUpEnv, gttError, triggerDirection } from "@/lib/gtt";
@@ -161,9 +161,11 @@ interface ZestoxxContextValue {
   cancelSip: (id: number) => void;
   /** Sells the whole position at the last price. */
   exitPosition: (id: string) => void;
-  /** Returns an error message (a symbol that cannot be charted or traded, a full list), or null when added. */
+  /** Returns an error message (a symbol that is not an NSE stock, ETF or index, a full list), or null when added. */
   addToWatchlist: (id: string) => string | null;
   removeFromWatchlist: (id: string) => void;
+  /** Puts My Watchlist back to the starter list (STARTER_WATCHLIST). The custom lists are not touched. */
+  resetWatchlist: () => void;
   /** Custom watchlists beside the primary one; their symbols are any NSE trading symbols. */
   lists: CustomList[];
   /** Returns an error message, or null when the list was created. */
@@ -196,13 +198,8 @@ function withoutId<T extends { id: unknown }>(o: T): Omit<T, "id"> {
 export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
-  const [watchlist, setWatchlist] = useState<string[]>([
-    "RELIANCE",
-    "TCS",
-    "NIFTY50",
-    "BANKNIFTY",
-    "BTC",
-  ]);
+  // what an account with nothing saved starts with (a saved list replaces it when the portfolio loads)
+  const [watchlist, setWatchlist] = useState<string[]>([...STARTER_WATCHLIST]);
   const [selected, setSelectedState] = useState("RELIANCE");
   const selectedRef = useRef(selected);
   const setSelected = useCallback((id: string) => {
@@ -1316,9 +1313,9 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
 
   const addToWatchlist = useCallback(
     (id: string): string | null => {
-      // the main list is the terminal's own: every symbol in it opens a chart and an order form, so any stock or ETF may be in it (and the
-      // built-in indices), but not another index, which Zestoxx cannot chart or trade
-      if (!isTradableId(id)) return "My Watchlist holds stocks and ETFs, because each symbol in it opens a chart and an order form. Add an index to another list.";
+      // any NSE stock or ETF (and the built-in indices and crypto) may be in the main list, and any other index as a quote-only row: its row opens
+      // a quote sheet on a phone, and on a computer it is not selectable, because Zestoxx has no chart or order form for it
+      if (!isTradableId(id) && !isIndexSymbol(id)) return "That is not an NSE stock, ETF or index Zestoxx can list.";
       if (watchlist.includes(id)) return null;
       if (watchlist.length >= MAX_SYMBOLS_PER_LIST) return `A watchlist holds up to ${MAX_SYMBOLS_PER_LIST} symbols.`;
       setWatchlist((w) => (w.includes(id) ? w : [...w, id]));
@@ -1330,12 +1327,15 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setWatchlist((w) => {
         const rest = w.filter((x) => x !== id);
-        if (selectedRef.current === id && rest.length) setSelected(rest[0]);
+        // the terminal's chart follows a symbol it can chart: never a quote-only index row
+        const next = rest.find(isTradableId);
+        if (selectedRef.current === id && next) setSelected(next);
         return rest;
       });
     },
     [setSelected]
   );
+  const resetWatchlist = useCallback(() => setWatchlist([...STARTER_WATCHLIST]), []);
 
   const createList = useCallback(
     (name: string, symbols: string[] = []): string | null => {
@@ -1461,6 +1461,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     exitPosition,
     addToWatchlist,
     removeFromWatchlist,
+    resetWatchlist,
     lists,
     createList,
     deleteList,

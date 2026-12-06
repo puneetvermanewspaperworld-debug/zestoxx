@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { RELIANCE_BARS, openTrade, spot, stored, waitStored } from "./chart-helpers";
+import { legacyLook } from "./legacy-look";
 
 /**
  * Phone behaviour of the chart tools at 390 px, with real touch input (Chrome's own touch gestures, not mouse clicks):
@@ -448,6 +449,7 @@ test("on a phone: fullscreen fills the screen with 44 px controls, and landscape
 
 /* ---------------------------------------------------------------------------------- chart extras A -- */
 test("on a phone: the settings sheet, the dark theme, a starred tool and the new intervals all fit and are 44 px targets", async ({ page }) => {
+  await legacyLook(page);
   await openPhone(page);
   await page.getByTestId("more-button").tap();
   await page.getByTestId("settings-button").tap(); // Settings is in the More sheet on a phone

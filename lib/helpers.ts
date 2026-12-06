@@ -21,6 +21,15 @@ export function fmt(val: number | null | undefined, type?: AssetType): string {
   return "₹" + val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+/** India VIX is a volatility reading in points, not a price in rupees: a row for it shows the number without the rupee sign. */
+export const isPointsIndex = (id: string): boolean => id === "IDX INDIA VIX";
+
+/** fmt for a watchlist row or sheet: as fmt, except that a points index (India VIX) has no rupee sign. */
+export function fmtFor(id: string, val: number | null | undefined, type?: AssetType): string {
+  if (isPointsIndex(id) && val != null && !isNaN(val)) return val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return fmt(val, type);
+}
+
 export function fmtINR(val: number | null | undefined): string {
   if (val == null || isNaN(val)) return "--";
   return "₹" + val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -43,6 +52,12 @@ export function fmtOiChange(n: number | null | undefined): string {
   if (n == null || isNaN(n)) return "--";
   if (n === 0) return "0";
   return (n > 0 ? "+" : "−") + fmtOi(Math.abs(n));
+}
+
+/** "2026-12-04" -> "Fri 04 Dec 2026" (the weekday of that calendar date; no timezone involved). */
+export function fmtWeekdayDate(iso: string): string {
+  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${iso}T00:00:00Z`).getUTCDay()];
+  return `${wd} ${fmtIsoDate(iso)}`;
 }
 
 /** "2026-11-03" -> "03 Nov 2026". Pure string math (no Date/timezone), safe for SSR. */

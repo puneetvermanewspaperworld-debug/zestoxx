@@ -8,7 +8,10 @@ import type { Mode } from "./tokens";
  */
 
 export type ModePref = "light" | "dark" | "device";
-/** The chart's setting: follow the app, or always dark / always light; null = not chosen, so the chart does what it always did. */
+/**
+ * The chart's setting: follow the app, or always dark / always light. null is only what an older saved record can hold ("not chosen": the chart
+ * did what it always did, its own switch); a device with nothing saved gets "match".
+ */
 export type ChartPref = "match" | "dark" | "light" | null;
 
 export interface ThemePrefs {
@@ -21,7 +24,11 @@ export interface ThemePrefs {
 }
 
 export const THEME_KEY = "zestoxx:theme:v1";
-export const DEFAULT_PREFS: ThemePrefs = { mode: "light", accent: { id: DEFAULT_ACCENT_ID }, colourBlind: false, chart: null };
+/**
+ * What a device with nothing saved gets: dark, the default blue, normal up and down colours, and the chart following the app. A device that already
+ * saved its appearance keeps every part of it, the mode and the chart setting included (parsePrefs only fills what is missing or invalid).
+ */
+export const DEFAULT_PREFS: ThemePrefs = { mode: "dark", accent: { id: DEFAULT_ACCENT_ID }, colourBlind: false, chart: "match" };
 
 const isModePref = (v: unknown): v is ModePref => v === "light" || v === "dark" || v === "device";
 
@@ -46,6 +53,7 @@ export function parsePrefs(raw: unknown): ThemePrefs {
   }
   if (o.colourBlind === true) out.colourBlind = true;
   if (o.chart === "match" || o.chart === "dark" || o.chart === "light") out.chart = o.chart;
+  else if (o.chart === null) out.chart = null; // saved before the chart setting had a default: "not chosen" stays what it was for that device
   return out;
 }
 
@@ -85,6 +93,7 @@ export function serialize(p: ThemePrefs): string {
 /**
  * The script placed in <head>, so the page has its theme before anything is painted (no flash of the wrong one). It sets data-theme on <html>
  * ("dark" or "light"), data-cb for the colour-blind look, data-chart for the chart's setting, and the accent's --accent-* properties.
- * It only accepts --accent-* names with #rrggbb values, whatever is in storage.
+ * With nothing stored (or storage blocked) it sets the defaults, dark and "match", first; a saved record then overrides them part by part,
+ * the same way parsePrefs does. It only accepts --accent-* names with #rrggbb values, whatever is in storage.
  */
-export const PRE_PAINT_SCRIPT = `(function(){try{var s=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(!s)return;var p=JSON.parse(s),d=document.documentElement;var dark=p.mode==="dark"||(p.mode==="device"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);d.setAttribute("data-theme",dark?"dark":"light");if(p.cb===true)d.setAttribute("data-cb","1");if(p.chart==="match"||p.chart==="dark"||p.chart==="light")d.setAttribute("data-chart",p.chart);var v=p.vars;if(v&&typeof v==="object")for(var k in v)if(/^--accent-[a-z0-9-]+$/.test(k)&&/^#[0-9a-fA-F]{6}$/.test(v[k]))d.style.setProperty(k,v[k])}catch(e){}})();`;
+export const PRE_PAINT_SCRIPT = `(function(){var d=document.documentElement;d.setAttribute("data-theme","dark");d.setAttribute("data-chart","match");try{var s=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(!s)return;var p=JSON.parse(s);var m=p.mode==="light"||p.mode==="dark"||p.mode==="device"?p.mode:"dark";var dark=m==="dark"||(m==="device"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);d.setAttribute("data-theme",dark?"dark":"light");if(p.cb===true)d.setAttribute("data-cb","1");if(p.chart==="match"||p.chart==="dark"||p.chart==="light")d.setAttribute("data-chart",p.chart);else if(p.chart===null)d.removeAttribute("data-chart");var v=p.vars;if(v&&typeof v==="object")for(var k in v)if(/^--accent-[a-z0-9-]+$/.test(k)&&/^#[0-9a-fA-F]{6}$/.test(v[k]))d.style.setProperty(k,v[k])}catch(e){}})();`;

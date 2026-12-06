@@ -305,7 +305,12 @@ test.describe("on the next visit, from the candles", () => {
   });
 
   test("SL gap rule: a candle that opened under the limit does not sell; the order waits, and the page says so", async ({ page }) => {
-    const { puts } = await openApp(page, "/app/orders", seed([order({ placedAtMs: earlier, stopLimit: 1440 })]), candles([bar("2026-11-10T09:15:00", 1420, 1430, 1410, 1415), bar("2026-11-10T09:20:00", 1415, 1425, 1405, 1410)]));
+    // (the market itself is under the limit too, as the candles say; at the default 1,500 the live price would be over the limit and the order would sell at it)
+    const under = candles([bar("2026-11-10T09:15:00", 1420, 1430, 1410, 1415), bar("2026-11-10T09:20:00", 1415, 1425, 1405, 1410)]);
+    const { puts } = await openApp(page, "/app/orders", seed([order({ placedAtMs: earlier, stopLimit: 1440 })]), async (p) => {
+      await under(p);
+      await p.route("**/api/market-data?asset=equity", (r) => r.fulfill({ json: { RELIANCE: { price: 1410, prevClose: 1490 }, TCS: { price: 4200, prevClose: 4100 }, NIFTY50: { price: 25250, prevClose: 25200 } } }));
+    });
     await recordAdded(page);
     await expect.poll(() => savedOrders(puts)[0]?.workingSince, { timeout: 20_000 }).toEqual(expect.any(Number));
     expect(savedLog(puts).filter((o) => o.status === "filled")).toEqual([]);

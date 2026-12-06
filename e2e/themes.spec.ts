@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { THEME_KEY } from "../lib/theme/prefs";
 import { account, openApp, phone } from "./action-helpers";
 import { EXPIRIES, SCREENS, rgbOf, setMode, withTheme } from "./theme-helpers";
+import { legacyLook } from "./legacy-look";
 import { simulateChain } from "../lib/options";
 
 /**
@@ -22,17 +23,30 @@ async function account390(page: Page) {
   await expect(page.getByTestId("appearance")).toBeVisible();
 }
 
-test("the default is as it always was: light, blue, green up and red down, nothing stored", async ({ page }) => {
+test("the default for someone who never chose: Dark, blue, green up and red down, nothing stored", async ({ page }) => {
   await account390(page);
-  await expect(html(page)).not.toHaveAttribute("data-theme", "dark");
-  await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("accent-blue")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("cb-switch")).toHaveAttribute("aria-checked", "false");
   expect(await stored(page)).toBeNull();
+  const [r, g, b] = (await rgbOf(page, "body", "backgroundColor")).split(",").map(Number);
+  expect(r + g + b, "a dark page").toBeLessThan(150);
+});
+
+test("Light is still one tap away, replaces the page at once, and is remembered", async ({ page }) => {
+  await account390(page);
+  await setMode(page, "light");
+  await expect(html(page)).toHaveAttribute("data-theme", "light");
   expect(await rgbOf(page, "body", "backgroundColor")).toBe("248,250,252"); // slate-50, untouched
+  expect(JSON.parse((await stored(page))!).mode).toBe("light");
+  await page.reload();
+  await expect(html(page)).toHaveAttribute("data-theme", "light");
+  await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
 });
 
 test("Dark changes the whole page at once, and is still there after a reload", async ({ page }) => {
+  await legacyLook(page); // start from a light page, as a device that chose Light would
   await account390(page);
   await setMode(page, "dark");
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
@@ -45,6 +59,7 @@ test("Dark changes the whole page at once, and is still there after a reload", a
 });
 
 test("Device follows the system, and follows it when it changes", async ({ page }) => {
+  await legacyLook(page);
   await page.emulateMedia({ colorScheme: "dark" });
   await account390(page);
   await setMode(page, "device");
@@ -61,12 +76,13 @@ test("the phone's top bar has a quick switch that cycles light, dark and device"
   await openApp(page, "/app/watchlist", account());
   const sw = page.getByTestId("theme-cycle");
   await expect(sw).toBeVisible();
-  await sw.click();
-  await expect(html(page)).toHaveAttribute("data-theme", "dark");
+  await expect(html(page)).toHaveAttribute("data-theme", "dark"); // the default
   await sw.click();
   expect(JSON.parse((await stored(page))!).mode).toBe("device");
   await sw.click();
   await expect(html(page)).toHaveAttribute("data-theme", "light");
+  await sw.click();
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
   // a tap target of 44px or more even though the icon is small
   const box = (await sw.boundingBox())!;
   expect(box.height).toBeLessThanOrEqual(30);
@@ -96,6 +112,7 @@ test("the theme is in place before the first paint: no flash of the light page f
 });
 
 test("an accent changes buttons, links and the selected swatch, and leaves up and down exactly as they were", async ({ page }) => {
+  await legacyLook(page); // the first half is read on a light page
   await account390(page);
   const before = { up: await rgbOf(page, up), down: await rgbOf(page, down), button: await rgbOf(page, '[data-testid="accent-use"]', "backgroundColor"), link: await rgbOf(page, link) };
   for (const id of ["violet", "teal", "orange"]) {
@@ -193,8 +210,8 @@ test.describe("the chart", () => {
   }
   const chartTheme = (page: Page) => page.getByTestId("chart-with-tools").getAttribute("data-theme");
 
-  test("not chosen: the chart does what it always did (light on a computer), whatever the app's mode", async ({ page }) => {
-    await withTheme(page, { mode: "dark" });
+  test("not chosen (a device that saved it so): the chart does what it always did (light on a computer), whatever the app's mode", async ({ page }) => {
+    await withTheme(page, { mode: "dark", chart: null });
     await openTrade(page);
     expect(await chartTheme(page)).toBe("light");
   });

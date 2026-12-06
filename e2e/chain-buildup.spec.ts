@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { simulateChain, type ChainRow, type OptionChain, type OptionLeg } from "../lib/options";
 import { account, openApp, phone } from "./action-helpers";
+import { legacyLook } from "./legacy-look";
 
 /**
  * Buildup on the phone's option chain: a third view (OI | Greeks | Buildup) with a tag, the OI change and the price change % in columns of their own at
@@ -61,6 +62,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
     test.use(phone(w, h));
 
     test("the Buildup view tags the Call and the Put at each strike with its OI change and premium change; a strike with none shows no tag", async ({ page }) => {
+      await legacyLook(page);
       await open(page, w, h);
       await buildup(page);
       const tag = (k: number, t: "CE" | "PE") => page.getByTestId(`bu-tag-${k}-${t}`);

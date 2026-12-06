@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
 import { hydrated } from "./hydrate";
+import { legacyLook } from "./legacy-look";
 
 /**
  * The phone layout's density, held to numbers measured from a phone trading app's screenshots (sizes and spacing only: nothing else was taken
@@ -100,6 +101,7 @@ test.describe("the watchlist", () => {
 
 test.describe("the search results", () => {
   test("cover what is under them completely: full width, opaque, and no line of the list or the chips shows through or beside them", async ({ page }) => {
+    await legacyLook(page);
     await open(page);
     await page.getByTestId("wl-search-input").fill("rel");
     const results = page.getByTestId("wl-results");

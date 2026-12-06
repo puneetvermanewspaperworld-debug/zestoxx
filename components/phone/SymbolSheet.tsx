@@ -6,7 +6,7 @@ import { BarChart3, Bell, FileText, SlidersHorizontal, Target } from "lucide-rea
 import { useAction } from "@/components/action/useAction";
 import Sheet from "@/components/chart/Sheet";
 import { useZestoxx } from "@/components/ZestoxxProvider";
-import { fmt, fmtSigned } from "@/lib/helpers";
+import { fmt, fmtFor, fmtSigned } from "@/lib/helpers";
 import { SYMBOL_MAP } from "@/lib/symbols";
 import { NO_RECENT_TRADES, NO_TRADES_NOTE, isTradableId } from "@/lib/dynamic-symbols";
 import { useWatchSymbols } from "@/components/useWatchSymbols";
@@ -92,7 +92,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
             </span>
           )}
           <span data-testid="sheet-price" className={"shrink-0 font-mono text-[15px] " + tone(price == null ? null : changePct)}>
-            {price == null ? (noTrades ? NO_RECENT_TRADES : "--") : fmt(price, type)}
+            {price == null ? (noTrades ? NO_RECENT_TRADES : "--") : fmtFor(symbol, price, type)}
           </span>
           <span data-testid="sheet-change" className={"shrink-0 font-mono text-[13px] " + tone(changePct)}>
             {changePct == null ? "--" : fmtSigned(changePct, 2, "%")}
@@ -176,15 +176,15 @@ function DayRange({ symbol, type, price }: { symbol: string; type: RowQuote["typ
       ) : range ? (
         <>
           <div className="flex justify-between font-mono text-[12.5px] text-slate-700">
-            <span data-testid="range-low">Low {fmt(range.low, type)}</span>
-            <span data-testid="range-high">High {fmt(range.high, type)}</span>
+            <span data-testid="range-low">Low {fmtFor(symbol, range.low, type)}</span>
+            <span data-testid="range-high">High {fmtFor(symbol, range.high, type)}</span>
           </div>
           <div className="relative mt-2 h-1.5 rounded-full bg-slate-100">
             {price != null && range.high > range.low && (
               <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" style={{ left: `${Math.min(100, Math.max(0, ((price - range.low) / (range.high - range.low)) * 100))}%` }} />
             )}
           </div>
-          {range.open > 0 && <p className="mt-2 font-mono text-[11.5px] text-slate-500">Open {fmt(range.open, type)}</p>}
+          {range.open > 0 && <p className="mt-2 font-mono text-[11.5px] text-slate-500">Open {fmtFor(symbol, range.open, type)}</p>}
         </>
       ) : (
         <p data-testid="range-unavailable" className="text-[12px] text-slate-500">

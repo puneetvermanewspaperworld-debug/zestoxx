@@ -37,7 +37,8 @@ export function useBuildupWindow(
 ): { res: BuildupWindowResponse | null; loading: boolean } {
   const query = enabled && sel.kind !== "prev" ? queryFor(underlying, expiry, sel) : null;
   const poll = sel.kind === "back";
-  const [state, setState] = useState<{ query: string; res: BuildupWindowResponse } | null>(null);
+  const key = `${underlying}|${expiry ?? ""}`;
+  const [state, setState] = useState<{ query: string; key: string; res: BuildupWindowResponse } | null>(null);
 
   useEffect(() => {
     if (!query) return;
@@ -50,7 +51,7 @@ export function useBuildupWindow(
       } catch {
         // keep the unavailable answer
       }
-      if (!cancelled) setState({ query, res });
+      if (!cancelled) setState({ query, key, res });
     };
     const first = setTimeout(load, DEBOUNCE_MS);
     const timer = poll ? setInterval(load, POLL_MS) : null;
@@ -59,7 +60,8 @@ export function useBuildupWindow(
       clearTimeout(first);
       if (timer) clearInterval(timer);
     };
-  }, [query, poll]);
+  }, [query, poll, key]);
 
-  return { res: query ? (state?.res ?? null) : null, loading: !!query && state?.query !== query };
+  // an earlier answer is kept while a new range loads, but never one for another index or expiry: its strikes would not be these
+  return { res: query && state?.key === key ? state.res : null, loading: !!query && state?.query !== query };
 }

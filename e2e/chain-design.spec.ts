@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { type ChainRow, type OptionChain, type OptionLeg } from "../lib/options";
 import { oiShare } from "../lib/chain-view";
 import { account, openApp, phone } from "./action-helpers";
+import { legacyLook } from "./legacy-look";
 
 /**
  * The look of the phone's option chain (the "Ledger" design): 12px of padding at each side so nothing touches the screen edge, blank cells instead of
@@ -233,6 +234,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
     });
 
     test("the Greeks view has the same look: underlined tab, grey figures, pinned centre", async ({ page }) => {
+      await legacyLook(page);
       await open(page, w, h);
       await view(page, "greeks");
       await expect(page.getByTestId("chain-view-greeks")).toHaveAttribute("aria-checked", "true");

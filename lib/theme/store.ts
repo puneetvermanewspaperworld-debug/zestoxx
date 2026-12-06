@@ -106,7 +106,7 @@ export interface ThemeApi {
 
 const serverSnapshot = (): ThemePrefs => DEFAULT_PREFS;
 const resolvedSnapshot = (): Mode => resolveMode(readPrefs().mode, systemDark());
-const resolvedServer = (): Mode => "light";
+const resolvedServer = (): Mode => resolveMode(DEFAULT_PREFS.mode, false);
 
 export function useTheme(): ThemeApi {
   const prefs = useSyncExternalStore(subscribe, readPrefs, serverSnapshot);
