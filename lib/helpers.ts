@@ -21,6 +21,15 @@ export function fmt(val: number | null | undefined, type?: AssetType): string {
   return "₹" + val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+/** India VIX is a volatility reading in points, not a price in rupees: a row for it shows the number without the rupee sign. */
+export const isPointsIndex = (id: string): boolean => id === "IDX INDIA VIX";
+
+/** fmt for a watchlist row or sheet: as fmt, except that a points index (India VIX) has no rupee sign. */
+export function fmtFor(id: string, val: number | null | undefined, type?: AssetType): string {
+  if (isPointsIndex(id) && val != null && !isNaN(val)) return val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return fmt(val, type);
+}
+
 export function fmtINR(val: number | null | undefined): string {
   if (val == null || isNaN(val)) return "--";
   return "₹" + val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

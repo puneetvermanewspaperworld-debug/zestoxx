@@ -135,10 +135,19 @@ describe("theme choices", () => {
     return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
   };
 
-  it("nothing stored means light, the default blue, normal up and down colours, and the chart as it always was", () => {
+  it("nothing stored means dark, the default blue, normal up and down colours, and the chart following the app", () => {
     assert.deepEqual(parsePrefs(null), DEFAULT_PREFS);
     assert.deepEqual(parsePrefs("{ broken"), DEFAULT_PREFS);
-    assert.deepEqual(DEFAULT_PREFS, { mode: "light", accent: { id: "blue" }, colourBlind: false, chart: null });
+    assert.deepEqual(DEFAULT_PREFS, { mode: "dark", accent: { id: "blue" }, colourBlind: false, chart: "match" });
+  });
+  it("a device that already saved its appearance keeps it: Light, Dark and Device stay as chosen, and a saved \"not chosen\" chart stays that", () => {
+    for (const mode of ["light", "dark", "device"] as const) assert.equal(parsePrefs(serialize({ ...DEFAULT_PREFS, mode })).mode, mode);
+    // a record written before the defaults changed: light, the default accent, the chart not chosen
+    const old = JSON.stringify({ v: 1, mode: "light", accent: { id: "blue" }, cb: false, colourBlind: false, chart: null, vars: {} });
+    assert.deepEqual(parsePrefs(old), { mode: "light", accent: { id: "blue" }, colourBlind: false, chart: null });
+    // only a part that is missing or invalid takes the new default
+    assert.equal(parsePrefs({ accent: { id: "teal" } }).mode, "dark");
+    assert.equal(parsePrefs({ mode: "light" }).chart, "match");
   });
   it("what is stored comes back the same, and bad parts fall back one by one", () => {
     const p: ThemePrefs = { mode: "dark", accent: { id: "teal" }, colourBlind: true, chart: "match" };
@@ -184,7 +193,7 @@ describe("theme choices", () => {
     const run = (stored: string | null, systemDark = false) => {
       const attrs: Record<string, string> = {};
       const style: Record<string, string> = {};
-      const el = { setAttribute: (k: string, v: string) => void (attrs[k] = v), style: { setProperty: (k: string, v: string) => void (style[k] = v) } };
+      const el = { setAttribute: (k: string, v: string) => void (attrs[k] = v), removeAttribute: (k: string) => void delete attrs[k], style: { setProperty: (k: string, v: string) => void (style[k] = v) } };
       const sandbox = { localStorage: { getItem: (k: string) => (k === THEME_KEY ? stored : null) }, document: { documentElement: el }, window: { matchMedia: () => ({ matches: systemDark }) } };
       (sandbox.window as Record<string, unknown>).matchMedia = () => ({ matches: systemDark });
       vm.runInNewContext(PRE_PAINT_SCRIPT, sandbox);
@@ -199,8 +208,13 @@ describe("theme choices", () => {
     assert.equal(Object.keys(r.style).length, Object.keys(accentVars(p)).length);
     assert.equal(run(serialize({ ...p, mode: "device" }), true).attrs["data-theme"], "dark");
     assert.equal(run(serialize({ ...p, mode: "device" }), false).attrs["data-theme"], "light");
-    assert.deepEqual(run(null), { attrs: {}, style: {} }, "nothing stored: the page keeps the default");
-    assert.deepEqual(run("{ not json"), { attrs: {}, style: {} }, "unreadable: the same");
+    const dflt = { attrs: { "data-theme": "dark", "data-chart": "match" }, style: {} };
+    assert.deepEqual(run(null), dflt, "nothing stored: dark, and the chart follows the app");
+    assert.deepEqual(run("{ not json"), dflt, "unreadable: the same");
+    assert.deepEqual(run(JSON.stringify({ v: 1, mode: "light", chart: null })).attrs, { "data-theme": "light" }, "a record saved before the defaults changed keeps its light mode and its unchosen chart");
+    assert.equal(run(JSON.stringify({ accent: { id: "teal" } })).attrs["data-theme"], "dark", "a record with no mode is dark");
+    assert.equal(run(JSON.stringify({ mode: "device" }), true).attrs["data-theme"], "dark");
+    assert.equal(run(JSON.stringify({ mode: "device" }), false).attrs["data-theme"], "light");
     const evil = run(JSON.stringify({ mode: "dark", vars: { "--accent-solid": "#112233", "background": "url(x)", "--accent-x": "red", "--other": "#ffffff" } }));
     assert.deepEqual(evil.style, { "--accent-solid": "#112233" }, "only --accent-* names with #rrggbb values are accepted");
     assert.ok(!PRE_PAINT_SCRIPT.includes("\n") && PRE_PAINT_SCRIPT.length < 900, "it stays small");

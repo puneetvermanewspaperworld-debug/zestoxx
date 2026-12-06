@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { bsm } from "../lib/fno/pricing";
 import { phone } from "./action-helpers";
 import { hydrated } from "./hydrate";
+import { legacyLook } from "./legacy-look";
 
 /**
  * The F&O analyzer on a phone (the calm Ledger style): a much shorter page, sections that are a block between thin rules rather than boxes in boxes,
@@ -165,6 +166,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
 
 test.describe("a wide screen is as it was", () => {
   test("its cards, its headings and every section open; no fold buttons", async ({ page }) => {
+    await legacyLook(page);
     await open(page, 1280, 900);
     for (const f of [...FOLDS, "Costs and assumptions", "About these prices"]) await expect(fold(page, f)).toBeHidden();
     for (const f of FOLDS) await expect(body(page, f)).toBeVisible();

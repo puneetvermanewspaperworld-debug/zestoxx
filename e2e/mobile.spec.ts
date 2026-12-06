@@ -53,13 +53,12 @@ test("phones get a bottom tab bar with Watchlist, Orders, Portfolio, Explore and
   }
 });
 
-test("the ticker strip is one 32px line", async ({ page }) => {
+test("there is no running price ticker under the top bar", async ({ page }) => {
   await open(page, "/app/dashboard");
-  const h = await page.evaluate(() => document.querySelector(".ticker-strip")?.getBoundingClientRect().height ?? 0);
-  expect(Math.round(h)).toBe(32);
+  expect(await page.evaluate(() => document.querySelectorAll(".ticker-strip, [class*='ticker_']").length)).toBe(0);
 });
 
-test("the ticker strip stays fully visible, one 32px line, however the page is scrolled", async ({ page }) => {
+test("the top bar stays fully visible however the page is scrolled, and the page itself never scrolls", async ({ page }) => {
   await open(page, "/app/fno", "#fno-und");
   await page.evaluate(() => {
     window.scrollTo(0, 5000);
@@ -68,14 +67,14 @@ test("the ticker strip stays fully visible, one 32px line, however the page is s
   });
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {
-    const t = document.querySelector(".ticker-strip")!.getBoundingClientRect();
+    const t = document.querySelector('[data-testid="top-bar"]')!.getBoundingClientRect();
     const se = document.scrollingElement!;
     return { top: t.top, height: t.height, docScrolls: se.scrollHeight - se.clientHeight, docY: se.scrollTop };
   });
-  expect(r.docScrolls, "the page itself must not scroll; only the content area under the ticker does").toBeLessThanOrEqual(1);
+  expect(r.docScrolls, "the page itself must not scroll; only the content area under the top bar does").toBeLessThanOrEqual(1);
   expect(r.docY).toBe(0);
-  expect(Math.round(r.height)).toBe(32);
-  expect(r.top, "the strip is clipped at the top edge").toBeGreaterThanOrEqual(0);
+  expect(r.height).toBeGreaterThan(0);
+  expect(r.top, "the top bar is not carried off the top edge").toBeGreaterThanOrEqual(0);
 });
 
 test("touching or scrolling past the payoff chart does not move the exit", async ({ page }) => {
@@ -369,7 +368,7 @@ function mockGapSnapshot(n: number) {
 test("one spot: the index quote is the only spot shown; the chain's level only appears in a one-line note, from the same snapshot, in Live and Frozen", async ({ page }) => {
   let n = 0;
   await page.route("**/api/fno/snapshot**", (route) => route.fulfill({ json: mockGapSnapshot(n++) }));
-  // the ticker's index quote: the same 25,200 the snapshot carries as its spot
+  // the index quote: the same 25,200 the snapshot carries as its spot
   await page.route("**/api/market-data**", (route) =>
     route.request().url().includes("asset=equity") ? route.fulfill({ json: { NIFTY50: { price: 25200, prevClose: 25100 } } }) : route.fulfill({ status: 502, json: {} })
   );
@@ -399,13 +398,11 @@ test("one spot: the index quote is the only spot shown; the chain's level only a
   expect(s.note).toBe("Option prices were quoted when the index was at 25,250.00; the index is now at 25,200.00.");
   expect(s.keep).toContain("Nifty at 25,200.00");
   expect(s.shown, "the chain's level is not shown as a spot anywhere in the analysis").not.toContain("25,250.00");
-  // one spot everywhere: the ticker, the price field, the strike table header and the grid row labels all carry the index quote
+  // one spot everywhere: the price field, the strike table header and the grid row labels all carry the index quote
   const where = await page.evaluate(() => ({
-    ticker: (document.querySelector(".ticker-strip") as HTMLElement).innerText,
     strikeHeader: (document.querySelector('[aria-label="Strike comparison"]') as HTMLElement).innerText.split("\n").find((l) => l.includes(" at ") && l.includes("to expiry")) ?? "",
     gridRows: Array.from(document.querySelectorAll('[aria-label="Profit grid"] tbody tr td:first-child')).map((td) => (td as HTMLElement).innerText.replace(/\s+/g, " ")),
   }));
-  expect(where.ticker).toContain("25,200");
   expect(where.strikeHeader).toContain("25,200.00");
   expect(where.gridRows.find((r) => r.startsWith("0%"))).toContain("25,200");
   expect(where.gridRows.find((r) => r.startsWith("+1.0%"))).toContain("25,452");

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { mockMarket, openTrade } from "./chart-helpers";
 import { measureShare } from "./screen-share";
 import { simulateChain } from "../lib/options";
+import { legacyLook } from "./legacy-look";
 
 /**
  * The Trade chart screen on a phone. From the top: one header row, one interval bar (with the chart type, the studies and More at its end),
@@ -437,6 +438,7 @@ for (const [w, h] of [
     });
 
     test("the chart page is dark by default; the light theme is still one tap away, and is remembered", async ({ page }) => {
+      await legacyLook(page);
       await openTrade(page, "RELIANCE");
       await expect(page.getByTestId("chart-with-tools")).toHaveAttribute("data-theme", "dark");
       await expect(page.getByTestId("trade-chart")).toHaveAttribute("data-theme", "dark");
@@ -619,6 +621,7 @@ test.describe("sideways 844x390", () => {
 test.describe("a wide screen keeps its layout", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
   test("the desktop controls, the three-column layout and the light default theme are there, with the licence's whole notice under the chart", async ({ page }) => {
+    await legacyLook(page);
     await openTrade(page, "RELIANCE");
     await expect(page.getByTestId("trade-screen")).toHaveCount(0);
     await expect(page.getByTestId("chart-toolbox")).toBeVisible();

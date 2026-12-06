@@ -44,7 +44,7 @@ type View = "chart" | "chain";
 type Contract = { underlying: string; expiry: string; strike: number; type: "CE" | "PE" };
 
 /**
- * The Trade chart page on a phone: a screen of its own (the app's top bar, ticker and tab bar are left off, see AppShell) that does not
+ * The Trade chart page on a phone: a screen of its own (the app's top bar and tab bar are left off, see AppShell) that does not
  * scroll. From the top: one header row, one interval bar (inside the chart), the chart, which takes everything left, and the collapsed
  * trade drawer. Sideways the header and the interval bar share one row.
  */
@@ -64,7 +64,7 @@ export default function TradePhone(p: TradePhoneProps) {
   const expiresToday = isIndex && !!chain && chain.expiries.includes(istDateString());
 
   const { openAction } = useAction();
-  const back = () => (window.history.length > 1 ? router.back() : router.push("/app/dashboard"));
+  const back = () => (window.history.length > 1 ? router.back() : router.push("/app"));
   const buyAtm = (type: "CE" | "PE") => {
     const atm = chain ? atmContract(chain, type) : null;
     if (chain && atm) openAction({ kind: "option", underlying: chain.underlying, expiry: chain.expiry, strike: atm.strike, type: atm.type, side: "buy" });

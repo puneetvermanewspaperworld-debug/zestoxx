@@ -60,7 +60,7 @@ export async function liveSnapshot(token: string, underlying: string, expiry: st
     fetchOptionChain(token, key, exp),
     fetchIndiaVixQuote(token).catch(() => null),
     memoized("fno:vix-closes", VIX_HISTORY_TTL, () => fetchVixCloses(token)).catch(() => [] as number[]),
-    // the index quote's last price, the same field and endpoint the ticker uses: this is the spot shown everywhere
+    // the index quote's last price, the same field and endpoint the watchlist uses: this is the spot shown everywhere
     fetchQuotesBatch(token, [key]).catch(() => null),
   ]);
   if (chain.rows.length === 0 || chain.spot <= 0) return null;

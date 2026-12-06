@@ -3,8 +3,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
-import { fmt, fmtSigned } from "@/lib/helpers";
-import { MAX_LIST_NAME, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, type SearchResult } from "@/lib/watchlists";
+import { fmtFor, fmtSigned } from "@/lib/helpers";
+import { MAX_LIST_NAME, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, STARTER_WATCHLIST_NAMES, type SearchResult } from "@/lib/watchlists";
 import SymbolSheet from "./SymbolSheet";
 import { useRowQuotes } from "./useRowQuotes";
 
@@ -16,7 +16,7 @@ const tone = (n: number | null) => (n == null || n === 0 ? "text-slate-500" : n 
  * rows up and down or removes them. Tapping a row opens its sheet.
  */
 export default function PhoneWatchlist() {
-  const { watchlist, lists, createList, deleteList, addToAnyList, removeFromAnyList, moveInList } = useZestoxx();
+  const { watchlist, lists, createList, deleteList, addToAnyList, removeFromAnyList, moveInList, resetWatchlist } = useZestoxx();
   const names = useMemo(() => [PRIMARY_LIST, ...lists.map((l) => l.name)], [lists]);
   const [current, setCurrent] = useState(PRIMARY_LIST);
   const active = names.includes(current) ? current : PRIMARY_LIST;
@@ -28,6 +28,7 @@ export default function PhoneWatchlist() {
   const [newName, setNewName] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   return (
     <div className="-mt-3 space-y-2" data-testid="phone-watchlist">
@@ -36,7 +37,7 @@ export default function PhoneWatchlist() {
       <div className="flex h-[var(--tab-strip)] items-center gap-1.5">
         <div role="tablist" aria-label="Watchlists" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
           {names.map((n) => (
-            <button key={n} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => (setCurrent(n), setEditing(false), setConfirmDelete(false))} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-blue-600 bg-accent text-white" : "border-slate-200 bg-surface text-slate-600")}>
+            <button key={n} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => (setCurrent(n), setEditing(false), setConfirmDelete(false), setConfirmReset(false))} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-blue-600 bg-accent text-white" : "border-slate-200 bg-surface text-slate-600")}>
               {n}
             </button>
           ))}
@@ -79,6 +80,11 @@ export default function PhoneWatchlist() {
           {symbols.length}/{MAX_SYMBOLS_PER_LIST}
         </span>
         <span className="flex items-center gap-2">
+        {active === PRIMARY_LIST && (
+          <button type="button" data-compact data-testid="wl-reset" onClick={() => setConfirmReset((v) => !v)} aria-expanded={confirmReset} className="rounded-md px-2 py-1 text-[13px] font-medium text-blue-700">
+            Reset to starter list
+          </button>
+        )}
         {editing && active !== PRIMARY_LIST && (
           <span className="flex items-center gap-2">
             {confirmDelete ? (
@@ -103,6 +109,22 @@ export default function PhoneWatchlist() {
         </span>
       </div>
 
+      {confirmReset && active === PRIMARY_LIST && (
+        <div role="alertdialog" aria-label="Reset to starter list" data-testid="wl-reset-panel" className="space-y-2 rounded-xl border border-slate-200 bg-surface p-3">
+          <p className="text-[13px] leading-snug text-slate-700">
+            Replace {PRIMARY_LIST} with the starter list ({STARTER_WATCHLIST_NAMES})? Your other lists are not changed.
+          </p>
+          <div className="flex gap-2">
+            <button type="button" data-testid="wl-reset-confirm" onClick={() => (resetWatchlist(), setConfirmReset(false), setEditing(false))} className="min-h-[44px] flex-1 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white">
+              Reset
+            </button>
+            <button type="button" data-testid="wl-reset-cancel" onClick={() => setConfirmReset(false)} className="min-h-[44px] flex-1 rounded-lg border border-slate-200 px-3 text-[13px] font-medium text-slate-700">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       {symbols.length === 0 ? (
         <p data-testid="wl-empty" className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
           Nothing here yet. Search above for a stock, ETF or index and tap it to add it to {active}.
@@ -120,7 +142,7 @@ export default function PhoneWatchlist() {
                   </span>
                   <span className="shrink-0 text-right">
                     <span data-testid={`wl-price-${s}`} className={"block font-mono text-[15px] font-normal leading-tight " + tone(q.changePct)}>
-                      {q.price == null ? "--" : fmt(q.price, q.type)}
+                      {q.price == null ? "--" : fmtFor(s, q.price, q.type)}
                     </span>
                     <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono text-[13px] leading-tight " + tone(q.changePct)}>
                       {q.changePct == null ? "--" : fmtSigned(q.changePct, 2, "%")}

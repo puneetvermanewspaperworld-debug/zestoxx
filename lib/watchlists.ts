@@ -189,6 +189,16 @@ export interface CustomList {
 export const PRIMARY_LIST = "My Watchlist";
 export const MAX_LISTS = 10;
 export const MAX_SYMBOLS_PER_LIST = 250;
+
+/**
+ * The list a new account starts with, and what "Reset to starter list" puts back: Nifty 50, Bank Nifty, Sensex, Bitcoin and India VIX. Each is
+ * priced by a live source the app already uses (the index and crypto feeds for the first four; /api/watchlist, from Upstox, for the VIX, whose id
+ * is "IDX " and its trading symbol like any other index). A row with no price yet shows "--", never a made-up number.
+ * An account that has saved anything keeps its own list: this is only what the client starts with when nothing has been saved.
+ */
+export const STARTER_WATCHLIST: readonly string[] = ["NIFTY50", "BANKNIFTY", "SENSEX", "BTC", "IDX INDIA VIX"];
+/** the starter list in words, for the reset prompts */
+export const STARTER_WATCHLIST_NAMES = "Nifty 50, Bank Nifty, Sensex, BTC and India VIX";
 export const MAX_LIST_NAME = 30;
 
 /** Returns an error message, or null if `name` is usable for a new list. */

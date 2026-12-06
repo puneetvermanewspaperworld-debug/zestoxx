@@ -13,7 +13,7 @@ import ContractSheet from "./ContractSheet";
 import UnderlyingSearch, { type QuoteOf } from "./UnderlyingSearch";
 
 /**
- * The option chain on a phone, as a full screen like the action screens: no brand bar, ticker, cookie notice or tab bar (see AppShell), so the table
+ * The option chain on a phone, as a full screen like the action screens: no brand bar, cookie notice or tab bar (see AppShell), so the table
  * has almost all of the height. The top row is a back arrow, a search box for the underlying (anything with options, with its live price and change)
  * and the expiry; under it the chain (see ChainView). Tapping a Call or Put cell opens the Buy/Sell screen for that contract.
  */
@@ -35,7 +35,7 @@ export default function PhoneOptions() {
   };
   const cur = quoteOf(selected);
   const change = cur.price != null && cur.pct != null ? cur.price - prevCloseFor(selected) : null;
-  const back = () => (window.history.length > 1 ? router.back() : router.push("/app/explore"));
+  const back = () => (window.history.length > 1 ? router.back() : router.push("/app/watchlist"));
   const today = istDateString();
 
   const header = (

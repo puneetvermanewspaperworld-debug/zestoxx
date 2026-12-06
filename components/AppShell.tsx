@@ -5,26 +5,25 @@ import { usePathname } from "next/navigation";
 import { ZestoxxProvider } from "./ZestoxxProvider";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
-import TickerTape from "./TickerTape";
 import Toasts from "./Toasts";
 import BottomNav from "./BottomNav";
 import GuestNotice from "./GuestNotice";
 import ActionHost from "./action/ActionHost";
 
 function ShellChrome({ children }: { children: React.ReactNode }) {
-  // The Trade chart page is a screen of its own on a phone (upright or sideways): no sidebar, top bar, ticker or tab bar around it, and
+  // The Trade chart page is a screen of its own on a phone (upright or sideways): no sidebar, top bar or tab bar around it, and
   // no padding, so the chart gets the whole screen. It has its own header, with a back button. Elsewhere, and on a wide screen, nothing changes.
   const pathname = usePathname();
   const chartScreen = pathname.startsWith("/app/trade");
-  // The option chain is a screen of its own on a phone as well, like an action screen: no top bar, ticker, cookie notice or tab bar, so its table has
+  // The option chain is a screen of its own on a phone as well, like an action screen: no top bar, cookie notice or tab bar, so its table has
   // nearly all of the height (see PhoneOptions). It has its own header, with a back arrow.
   const chainScreen = pathname === "/app/options";
   const bareScreen = chartScreen || chainScreen;
   const hideOnPhone = bareScreen ? "phone:hidden" : "contents";
   return (
     <div
-      // Phones: exactly the visible height (dvh), so the page itself never scrolls and carries the top bar and
-      // ticker off the top edge; only the content area below them scrolls. Desktop keeps its old sizing.
+      // Phones: exactly the visible height (dvh), so the page itself never scrolls and carries the top bar
+      // off the top edge; only the content area below it scrolls. Desktop keeps its old sizing.
       className="zx-app flex h-full min-h-screen w-full bg-slate-50 text-slate-900 max-md:h-dvh max-md:min-h-0 max-md:overflow-hidden"
       style={{ fontFamily: "var(--font-inter), ui-sans-serif, system-ui" }}
     >
@@ -35,9 +34,6 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col phone:h-dvh phone:overflow-hidden">
         <div className={hideOnPhone}>
           <TopBar />
-          <div className="contents short:hidden">
-            <TickerTape />
-          </div>
         </div>
         <div
           data-testid="app-content"

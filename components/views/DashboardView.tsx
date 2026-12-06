@@ -5,7 +5,8 @@ import CandleChart from "@/components/CandleChart";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { FiiDiiSummaryCard, FuturesGainersCard, MarketMoversCard } from "@/components/DashboardCards";
 import { useRowQuotes } from "@/components/phone/useRowQuotes";
-import { fmt, fmtINR, fmtSigned } from "@/lib/helpers";
+import { fmtFor, fmtINR, fmtSigned } from "@/lib/helpers";
+import { isTradableId } from "@/lib/dynamic-symbols";
 import { NEWS_NOT_CONNECTED } from "@/lib/news";
 import PrivacyEye from "@/components/PrivacyEye";
 import { usePrivacy } from "@/components/usePrivacy";
@@ -108,13 +109,14 @@ export default function DashboardView() {
                 <div
                   key={id}
                   onClick={() => {
+                    if (!isTradableId(id)) return; // a quote-only index (India VIX) has no chart to open
                     setSelected(id);
                     setActiveView("trade");
                   }}
-                  className="cursor-pointer rounded-md border border-slate-200 p-2 hover:bg-slate-50"
+                  className={"rounded-md border border-slate-200 p-2 " + (isTradableId(id) ? "cursor-pointer hover:bg-slate-50" : "")}
                 >
-                  <div className="text-[12px] font-medium text-slate-900">{id}</div>
-                  <div className="font-mono text-[12px] text-slate-500">{r?.price == null ? "--" : fmt(r.price, r.type)}</div>
+                  <div className="text-[12px] font-medium text-slate-900">{id.replace(/^IDX /, "")}</div>
+                  <div className="font-mono text-[12px] text-slate-500">{r?.price == null ? "--" : fmtFor(id, r.price, r.type)}</div>
                   <div
                     className={
                       "font-mono text-[11px] " + (chg == null ? "text-slate-400" : chg >= 0 ? "text-emerald-500" : "text-rose-500")

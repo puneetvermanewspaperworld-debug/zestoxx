@@ -74,7 +74,6 @@ async function main() {
   res.watchlistWithNote = await page.evaluate(probe, {
     banner: '[data-testid="guest-notice"]',
     topBar: "header",
-    ticker: ".ticker-strip",
     title: "h1",
     search: '[data-testid="wl-search"] > div',
     chips: '[role="tablist"][aria-label="Watchlists"]',

@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { Search, Plus, X } from "lucide-react";
 import { SYMBOLS } from "@/lib/symbols";
-import { fmt } from "@/lib/helpers";
+import { fmtFor } from "@/lib/helpers";
 import { useRowQuotes } from "@/components/phone/useRowQuotes";
+import { isTradableId } from "@/lib/dynamic-symbols";
 import type { SearchResult } from "@/lib/watchlists";
 
 interface WatchlistProps {
@@ -106,25 +107,28 @@ export default function Watchlist({ watchlist, selected, onSelect, onAdd, onRemo
       <div className="flex-1 overflow-y-auto px-2 pb-2">
         {watchlist.map((id) => {
           const row = quotes[id];
-          const isSel = id === selected;
+          // an index Zestoxx cannot chart (India VIX, say) is a quote-only row: it shows its price and can be removed, but is not selectable
+          const canSelect = isTradableId(id);
+          const isSel = canSelect && id === selected;
           const chg = row?.changePct ?? null;
           return (
             <div
               key={id}
               data-testid={`sidebar-row-${id}`}
-              onClick={() => onSelect(id)}
+              onClick={() => canSelect && onSelect(id)}
               className={
-                "group mb-1 flex cursor-pointer items-center justify-between rounded-md px-2.5 py-2 " +
-                (isSel ? "bg-blue-50 ring-1 ring-blue-200" : "hover:bg-slate-50")
+                "group mb-1 flex items-center justify-between rounded-md px-2.5 py-2 " +
+                (canSelect ? "cursor-pointer " : "") +
+                (isSel ? "bg-blue-50 ring-1 ring-blue-200" : canSelect ? "hover:bg-slate-50" : "")
               }
             >
               <div className="min-w-0">
-                <div className="truncate text-[13px] font-medium text-slate-900">{id}</div>
+                <div className="truncate text-[13px] font-medium text-slate-900">{id.replace(/^IDX /, "")}</div>
                 {!compact && <div className="truncate text-[10.5px] text-slate-400">{row?.name ?? id}</div>}
               </div>
               <div className="flex items-center gap-2">
                 <div className="text-right">
-                  <div className="font-mono text-[12.5px] text-slate-900">{row?.price == null ? "--" : fmt(row.price, row.type)}</div>
+                  <div className="font-mono text-[12.5px] text-slate-900">{row?.price == null ? "--" : fmtFor(id, row.price, row.type)}</div>
                   <div className={"font-mono text-[11px] " + (chg == null ? "text-slate-400" : chg >= 0 ? "text-emerald-500" : "text-rose-500")}>
                     {chg == null ? "--" : `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%`}
                   </div>
