@@ -10,7 +10,7 @@
 import { chromium, type Page } from "@playwright/test";
 import fs from "node:fs";
 import { account, openApp } from "../e2e/action-helpers";
-import { chainFor, lookOf, windowFor } from "../e2e/buildup-fixtures";
+import { barsFor, chainFor } from "../e2e/buildup-fixtures";
 
 const BASE = process.env.BASE ?? "http://localhost:3400";
 const OUT = process.env.OUT ?? "docs/buildup-chart-v2/out";
@@ -30,10 +30,7 @@ async function main() {
     const page: Page = await ctx.newPage();
     await openApp(page, "/app/buildup", account(), async (p) => {
       await p.route("**/api/options-chain**", (r) => r.fulfill({ json: chainFor() }));
-      await p.route("**/api/buildup-window**", (r) => {
-        const w = lookOf(r.request().url());
-        return r.fulfill({ json: windowFor(w.look, w.from, w.to) });
-      });
+      await p.route("**/api/buildup-bars**", (r) => r.fulfill({ json: barsFor() }));
     });
     const shoot = async (name: string) => {
       await page.waitForTimeout(900);

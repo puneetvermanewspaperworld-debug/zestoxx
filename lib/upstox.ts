@@ -33,9 +33,18 @@ export const UPSTOX_KEYS: Record<string, string> = {
   BANKNIFTY: "NSE_INDEX|Nifty Bank",
 };
 
+/**
+ * Indices that are priced but not charted: they ride along in the same one LTP call as the symbols above, so the Watchlist's India VIX row arrives
+ * together with Nifty, Bank Nifty and Sensex instead of waiting for a second request that first has to read the whole instrument master.
+ * The id is the one a watchlist holds ("IDX " and the master's trading symbol); the key is the master's instrument key for it.
+ */
+export const QUOTE_ONLY_KEYS: Record<string, string> = {
+  "IDX INDIA VIX": "NSE_INDEX|India VIX",
+};
+
 /** instrument_token (as echoed in responses) -> our symbol id */
 const KEY_TO_SYMBOL: Record<string, string> = Object.fromEntries(
-  Object.entries(UPSTOX_KEYS).map(([sym, key]) => [key, sym])
+  Object.entries({ ...UPSTOX_KEYS, ...QUOTE_ONLY_KEYS }).map(([sym, key]) => [key, sym])
 );
 
 export function upstoxToken(): string | null {
@@ -61,7 +70,7 @@ export interface Quote {
 
 /** Last price + previous close per symbol. Missing symbols simply aren't in the result. */
 export async function fetchUpstoxQuotes(token: string): Promise<Record<string, Quote>> {
-  const keys = Object.values(UPSTOX_KEYS).join(",");
+  const keys = [...Object.values(UPSTOX_KEYS), ...Object.values(QUOTE_ONLY_KEYS)].join(",");
   const res = await fetch(
     `${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(keys)}`,
     { headers: authHeaders(token), next: { revalidate: 10 } }

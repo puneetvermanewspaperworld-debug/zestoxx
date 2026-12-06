@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmtFor, fmtSigned } from "@/lib/helpers";
+import { fmtQuoteTime } from "@/lib/last-quotes";
 import { MAX_LIST_NAME, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, STARTER_WATCHLIST_NAMES, type SearchResult } from "@/lib/watchlists";
 import SymbolSheet from "./SymbolSheet";
 import { useRowQuotes } from "./useRowQuotes";
@@ -21,7 +22,7 @@ export default function PhoneWatchlist() {
   const [current, setCurrent] = useState(PRIMARY_LIST);
   const active = names.includes(current) ? current : PRIMARY_LIST;
   const symbols = active === PRIMARY_LIST ? watchlist : (lists.find((l) => l.name === active)?.symbols ?? []);
-  const quotes = useRowQuotes(symbols);
+  const quotes = useRowQuotes(symbols, { lastKnown: true });
   const [editing, setEditing] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -141,11 +142,11 @@ export default function PhoneWatchlist() {
                     <span className="mt-1 block truncate text-[12px] leading-tight text-slate-500">{q.name}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span data-testid={`wl-price-${s}`} className={"block font-mono text-[15px] font-normal leading-tight " + tone(q.changePct)}>
+                    <span data-testid={`wl-price-${s}`} data-stale={q.asOf != null ? "" : undefined} className={"block font-mono text-[15px] font-normal leading-tight " + (q.asOf != null ? "text-slate-500" : tone(q.changePct))}>
                       {q.price == null ? "--" : fmtFor(s, q.price, q.type)}
                     </span>
-                    <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono text-[13px] leading-tight " + tone(q.changePct)}>
-                      {q.changePct == null ? "--" : fmtSigned(q.changePct, 2, "%")}
+                    <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono leading-tight " + (q.asOf != null ? "text-[12px] text-slate-500" : "text-[13px] " + tone(q.changePct))}>
+                      {q.asOf != null ? `last seen ${fmtQuoteTime(q.asOf)}` : q.changePct == null ? "--" : fmtSigned(q.changePct, 2, "%")}
                     </span>
                   </span>
                 </button>

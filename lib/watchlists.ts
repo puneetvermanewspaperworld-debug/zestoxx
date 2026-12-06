@@ -197,6 +197,11 @@ export const MAX_SYMBOLS_PER_LIST = 250;
  * An account that has saved anything keeps its own list: this is only what the client starts with when nothing has been saved.
  */
 export const STARTER_WATCHLIST: readonly string[] = ["NIFTY50", "BANKNIFTY", "SENSEX", "BTC", "IDX INDIA VIX"];
+/**
+ * Watchlist ids that are priced by /api/market-data in the same call as Nifty, Bank Nifty and Sensex (see QUOTE_ONLY_KEYS in lib/upstox.ts), so a
+ * row for one of them arrives with those instead of after a second request. Every other symbol is priced by /api/watchlist.
+ */
+export const QUOTE_FEED_INDICES: Readonly<Record<string, string>> = { "IDX INDIA VIX": "India VIX" };
 /** the starter list in words, for the reset prompts */
 export const STARTER_WATCHLIST_NAMES = "Nifty 50, Bank Nifty, Sensex, BTC and India VIX";
 export const MAX_LIST_NAME = 30;

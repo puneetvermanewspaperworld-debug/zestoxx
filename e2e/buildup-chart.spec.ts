@@ -3,7 +3,8 @@ import { fmtOiChange } from "../lib/helpers";
 import { oiChangeChart } from "../lib/oi-change";
 import { buildupGrid } from "../lib/options";
 import { account, openApp, phone } from "./action-helpers";
-import { ATM, SPOT, chainFor, lookOf, windowFor } from "./buildup-fixtures";
+import { windowFromBars } from "../lib/buildup-window";
+import { ATM, SPOT, barsFor, chainFor } from "./buildup-fixtures";
 import { legacyLook } from "./legacy-look";
 import { withTheme } from "./theme-helpers";
 
@@ -12,16 +13,15 @@ import { withTheme } from "./theme-helpers";
  * shed), coloured by buildup state, with the spot, the ATM strike and the strikes with the most call and put open interest marked. The chart, its
  * overview and the table below follow the time window, all from the same rows. Phone first.
  */
-type Window = (url: string) => unknown | Promise<unknown>;
-const live: Window = (url) => {
-  const w = lookOf(url);
-  return windowFor(w.look, w.from, w.to);
-};
+type Bars = (url: string) => unknown | Promise<unknown>;
+const live: Bars = () => barsFor();
+/** the window the page must show for a query, worked out from the same bars with the library the page uses */
+const winOf = (q: { back?: number; from?: number; to?: number }, bars = barsFor()) => windowFromBars(bars, q)!;
 
-async function open(page: Page, o: { chain?: ReturnType<typeof chainFor> | null; window?: Window } = {}) {
+async function open(page: Page, o: { chain?: ReturnType<typeof chainFor> | null; bars?: Bars } = {}) {
   await openApp(page, "/app/buildup", account(), async (p) => {
     await p.route("**/api/options-chain**", (r) => r.fulfill({ json: o.chain === undefined ? chainFor() : (o.chain ?? { source: "unavailable" }) }));
-    await p.route("**/api/buildup-window**", async (r) => r.fulfill({ json: await (o.window ?? live)(r.request().url()) }));
+    await p.route("**/api/buildup-bars**", async (r) => r.fulfill({ json: await (o.bars ?? live)(r.request().url()) }));
   });
   await page.getByTestId("oi-chart").waitFor();
 }
@@ -153,7 +153,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       await expect(page.getByTestId("oi-day")).toHaveText("Fri 04 Dec 2026 · latest session with minute data");
       await expect(page.getByTestId("oi-band")).toHaveText("12 strikes each side of the money");
       await expect(page.getByTestId("oi-loading")).toHaveCount(0);
-      const win = windowFor("30m", 15 * 60, 15 * 60 + 30);
+      const win = winOf({ back: 30 });
       const ex = oiChangeChart(win.rows, SPOT)!;
       await expect(page.getByTestId("oi-net-call")).toContainText(fmtOiChange(ex.overview.netCallOiChange));
       await expect(page.getByTestId("oi-net-put")).toContainText(fmtOiChange(ex.overview.netPutOiChange));
@@ -183,7 +183,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
     test("while a new window loads the earlier bars stay, dimmed, with a Loading… label; then the new window replaces them", async ({ page }) => {
       let release: () => void = () => {};
       const gate = new Promise<void>((r) => (release = r));
-      await open(page, { window: async (url) => { await gate; return live(url); } });
+      await open(page, { bars: async (url) => { await gate; return live(url); } });
       const before = await text(page, "oi-net-call");
       await chip(page, "30m").click();
       await expect(page.getByTestId("oi-loading")).toBeVisible();
@@ -201,8 +201,57 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       expect(await text(page, "oi-net-call")).not.toBe(before);
     });
 
+    test("the minute bars are read once; after that every window is worked out on the page: no more requests, no Loading…, and each window's own numbers", async ({ page }) => {
+      const asked: string[] = [];
+      page.on("request", (r) => { if (r.url().includes("/api/buildup-bars") || r.url().includes("/api/buildup-window")) asked.push(r.url()); });
+      await open(page);
+      await chip(page, "30m").click();
+      await expect(page.getByTestId("oi-window")).toHaveText("15:00 → 15:30 IST · 30 min");
+      expect(asked).toHaveLength(1);
+      expect(asked[0]).toContain("/api/buildup-bars?underlying=NIFTY&expiry=2026-12-31");
+      // from here on, watch for a Loading… label ever appearing
+      await page.evaluate(() => {
+        const w = window as unknown as { __loadings: number };
+        w.__loadings = 0;
+        new MutationObserver(() => { if (document.querySelector('[data-testid="oi-loading"]')) w.__loadings++; }).observe(document.body, { subtree: true, childList: true, attributes: true });
+      });
+      for (const [label, minutes, from] of [["5m", 5, "15:25"], ["1h", 60, "14:30"], ["100m", 100, "13:50"], ["10m", 10, "15:20"], ["1m", 1, "15:29"], ["30m", 30, "15:00"]] as const) {
+        await chip(page, label).click();
+        await expect(page.getByTestId("oi-window")).toHaveText(`${from} → 15:30 IST · ${minutes} min`);
+        const ex = oiChangeChart(winOf({ back: minutes }).rows, SPOT)!;
+        await expect(page.getByTestId("oi-net-call")).toContainText(fmtOiChange(ex.overview.netCallOiChange));
+        await expect(page.getByTestId("oi-net-put")).toContainText(fmtOiChange(ex.overview.netPutOiChange));
+        await expect(page.getByText(`liquid contracts within 12 strikes of the money · ${from} → 15:30 IST · ${minutes} min`)).toBeVisible();
+      }
+      // a window chosen by hand, and dragged: the same
+      await chip(page, "Custom").click();
+      const start = page.getByLabel("Start time", { exact: true }).first();
+      await start.focus();
+      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
+      await expect(page.getByTestId("oi-window")).toHaveText(/^\d\d:\d\d → 15:30 IST · \d+ min$/);
+      expect(asked, "no request after the first").toHaveLength(1);
+      expect(await page.evaluate(() => (window as unknown as { __loadings: number }).__loadings), "Loading… never came back").toBe(0);
+    });
+
+    test("while the page sits on Since prev close the minute bars are fetched in the background, so the first window is already there", async ({ page }) => {
+      const asked: string[] = [];
+      page.on("request", (r) => { if (r.url().includes("/api/buildup-bars")) asked.push(r.url()); });
+      await open(page);
+      await expect.poll(() => asked.length, { timeout: 8_000 }).toBe(1);
+      await page.waitForTimeout(500);
+      await page.evaluate(() => {
+        const w = window as unknown as { __loadings: number };
+        w.__loadings = 0;
+        new MutationObserver(() => { if (document.querySelector('[data-testid="oi-loading"]')) w.__loadings++; }).observe(document.body, { subtree: true, childList: true, attributes: true });
+      });
+      await chip(page, "30m").click();
+      await expect(page.getByTestId("oi-window")).toHaveText("15:00 → 15:30 IST · 30 min");
+      expect(await page.evaluate(() => (window as unknown as { __loadings: number }).__loadings)).toBe(0);
+      expect(asked).toHaveLength(1);
+    });
+
     test("a partial answer from Upstox is said so on the chart", async ({ page }) => {
-      await open(page, { window: (url) => { const x = lookOf(url); return windowFor(x.look, x.from, x.to, { partial: true }); } });
+      await open(page, { bars: () => barsFor({ partial: true }) });
       await expect(page.getByTestId("oi-partial")).toHaveCount(0);
       await chip(page, "30m").click();
       await expect(page.getByTestId("oi-partial")).toBeVisible();
@@ -264,7 +313,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
     });
 
     test("the window control reaches an unavailable answer without a chart that does not belong to it", async ({ page }) => {
-      await open(page, { window: () => ({ source: "unavailable", reason: "not in this test" }) });
+      await open(page, { bars: () => ({ source: "unavailable", reason: "not in this test" }) });
       await chip(page, "30m").click();
       await expect(page.getByText("Minute-level data isn't available for this window.")).toBeVisible();
       await expect(page.getByTestId("oi-chart")).toHaveCount(0);

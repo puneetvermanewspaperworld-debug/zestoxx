@@ -503,14 +503,15 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Both families at once: a slow CoinGecko answer must not hold back the exchange prices (or the other way round).
     const pull = async () => {
-      for (const asset of ["crypto", "equity"]) {
+      await Promise.all(["crypto", "equity"].map(async (asset) => {
         try {
           const res = await fetch(`/api/market-data?asset=${asset}`);
-          if (!res.ok) continue;
+          if (!res.ok) return;
           const quotes: Record<string, { price: number; prevClose: number }> = await res.json();
           const ids = Object.keys(quotes).filter((id) => quotes[id]?.price > 0);
-          if (ids.length === 0) continue;
+          if (ids.length === 0) return;
           ids.forEach((id) => quotedRef.current.add(id));
           setLive((prev) => {
             const next = { ...prev };
@@ -547,7 +548,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // keep last known values
         }
-      }
+      }));
       feedSettled.current = true;
     };
     pull();
