@@ -256,6 +256,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const feedSettled = useRef(false);
   // Symbols that already have a live quote (price + previous close arrive as one unit).
   const quotedRef = useRef<Set<string>>(new Set());
+  // The latest quoted price of each of those symbols: a quote can arrive before the candle history it belongs on, and the history must not wipe it out.
+  const quotedPriceRef = useRef<Record<string, number>>({});
 
   const setActiveView = useCallback(
     (v: ViewId) => {
@@ -448,7 +450,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       setHistories((prev) => {
         const next = { ...prev };
         ids.forEach((id) => {
-          next[id] = data[id].map((c) => ({
+          const bars = data[id].map((c) => ({
             t: Math.floor((c[0] + tzOffsetMs) / 86_400_000) * 86_400,
             open: c[1],
             high: c[2],
@@ -457,6 +459,13 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             // real feeds send volume at index 5; CoinGecko's OHLC doesn't, so synthesize
             volume: Number.isFinite(c[5]) ? c[5] : Math.round((50000 + Math.random() * 480000) * 3),
           }));
+          // a quote that got here first goes on the last bar, as it would have had the history come first
+          const p = quotedPriceRef.current[id];
+          if (p > 0 && bars.length > 0) {
+            const last = bars[bars.length - 1];
+            bars[bars.length - 1] = { ...last, close: p, high: Math.max(last.high, p), low: Math.min(last.low, p) };
+          }
+          next[id] = bars;
         });
         return next;
       });
@@ -512,7 +521,10 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           const quotes: Record<string, { price: number; prevClose: number }> = await res.json();
           const ids = Object.keys(quotes).filter((id) => quotes[id]?.price > 0);
           if (ids.length === 0) return;
-          ids.forEach((id) => quotedRef.current.add(id));
+          ids.forEach((id) => {
+            quotedRef.current.add(id);
+            quotedPriceRef.current[id] = quotes[id].price;
+          });
           setLive((prev) => {
             const next = { ...prev };
             ids.forEach((id) => (next[id] = quotes[id].price));

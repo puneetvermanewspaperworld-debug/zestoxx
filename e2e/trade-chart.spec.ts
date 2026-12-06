@@ -116,6 +116,20 @@ test("a real chart is drawn, with the real history and the live price on the las
   expect(errors).toEqual([]);
 });
 
+test("a quote that arrives before the candle history is still on the last bar when the history lands", async ({ page }) => {
+  await mock(page, true);
+  // the exchange quote is one request, the daily history another: hold the history back so the quote is there first
+  await page.route("**/api/market-data?asset=equity-ohlc", async (r) => {
+    await new Promise((res) => setTimeout(res, 1500));
+    await r.fallback();
+  });
+  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
+  await hydrated(page.getByTestId("app-content"));
+  await expect.poll(async () => (await summary(page)).bars, { timeout: 20_000 }).toBe(271);
+  await expect.poll(async () => (await summary(page)).lastClose).toBe(1500);
+});
+
 const view = async (page: Page): Promise<{ from: number; to: number }> => JSON.parse((await page.getByTestId("trade-chart").getAttribute("data-view")) ?? "{}");
 
 test("it opens on the latest bars (about 30), also after the real history replaces the simulated starting bars", async ({ page }) => {
