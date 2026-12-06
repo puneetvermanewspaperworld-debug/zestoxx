@@ -9,13 +9,13 @@ import {
 import { memoized } from "./upstox-movers";
 import {
   barTime,
-  legInWindow,
-  resolveWindow,
+  packBars,
+  windowFromBars,
+  type BuildupBarsResponse,
   type BuildupWindowResponse,
   type MinuteBar,
   type WindowQuery,
 } from "./buildup-window";
-import type { ChainRow, OptionLeg } from "./options";
 
 /**
  * Buildup over an intraday window. Server-only.
@@ -123,18 +123,16 @@ function barsFor(token: string, key: string, session: Session): Promise<MinuteBa
   });
 }
 
-/* ---------------------------------------------------------------- the query -- */
+/* ------------------------------------------------------------ the session -- */
 
-const EMPTY_LEG: OptionLeg = { ltp: 0, prevClose: 0, oi: 0, prevOi: 0, volume: 0, iv: 0 };
+const unavailable = (reason: string): BuildupBarsResponse => ({ source: "unavailable", reason });
 
-const unavailable = (reason: string): BuildupWindowResponse => ({ source: "unavailable", reason });
-
-export async function buildupWindow(
-  token: string,
-  underlying: string,
-  expiry: string | null,
-  query: WindowQuery
-): Promise<BuildupWindowResponse> {
+/**
+ * The whole session's per-minute bars for the strikes around the money (BAND each side), nearest first, as the page needs them to work out any window
+ * itself. Answers once however many windows are then looked at. The pacing, the concurrency, the per-contract caches and the stop-on-429 rule above are
+ * unchanged: this is the only place that talks to Upstox for minute bars.
+ */
+export async function buildupBars(token: string, underlying: string, expiry: string | null): Promise<BuildupBarsResponse> {
   const underlyingKey = OPTION_UNDERLYINGS[underlying];
   if (!underlyingKey) return unavailable("unknown underlying");
 
@@ -162,8 +160,7 @@ export async function buildupWindow(
     if (!session) return unavailable("no minute data for any recent session");
 
     const probeBars = await barsFor(token, probeKey, session);
-    const win = resolveWindow(probeBars, query);
-    if (!win) return unavailable("that window has no data");
+    if (probeBars.length === 0) return unavailable("that window has no data");
 
     const legBars = new Map<string, MinuteBar[]>();
     let partial = false;
@@ -181,22 +178,19 @@ export async function buildupWindow(
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
-    const leg = (l: OptionLeg): OptionLeg => {
-      const bars = l.key ? legBars.get(l.key) : undefined;
-      return (bars && legInWindow(bars, win.from, win.to)) || EMPTY_LEG;
+    const packed = (key: string | undefined) => {
+      const bars = key ? legBars.get(key) : undefined;
+      return bars ? packBars(bars) : null;
     };
-    const rows: ChainRow[] = band.map((r) => ({ strike: r.strike, call: leg(r.call), put: leg(r.put) }));
-
     return {
       source: "live",
       date: session.date,
       liveSession: session.live,
       firstMin: probeBars[0].m,
       lastMin: probeBars[probeBars.length - 1].m + 1,
-      from: win.from,
-      to: win.to,
-      rows,
+      asOf: new Date().toISOString(),
       partial,
+      strikes: band.map((r) => ({ strike: r.strike, call: packed(r.call.key), put: packed(r.put.key) })),
     };
   } catch (err) {
     if (err instanceof RateLimited) {
@@ -204,4 +198,16 @@ export async function buildupWindow(
     }
     throw err;
   }
+}
+
+/** One window, computed on the server (what /api/buildup-window answers); the page computes its own windows from `buildupBars` instead. */
+export async function buildupWindow(
+  token: string,
+  underlying: string,
+  expiry: string | null,
+  query: WindowQuery
+): Promise<BuildupWindowResponse> {
+  const bars = await buildupBars(token, underlying, expiry);
+  if (bars.source !== "live") return bars;
+  return windowFromBars(bars, query) ?? { source: "unavailable", reason: "that window has no data" };
 }

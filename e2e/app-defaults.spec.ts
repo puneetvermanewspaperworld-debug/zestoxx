@@ -13,10 +13,10 @@ import { hydrated } from "./hydrate";
 const STARTER = [...STARTER_WATCHLIST];
 const NEW_ACCOUNT = null as unknown as PortfolioBlob; // what the server answers for an account with nothing saved
 
-/** the index and crypto feeds, and the VIX from the watchlist route (the same one every other index row is priced by) */
+/** the index and crypto feeds (the VIX rides in the exchange feed with Nifty 50, Bank Nifty and Sensex), and the watchlist route for any other symbol */
 async function feeds(page: Page) {
   await page.route("**/api/market-data?asset=equity", (r) =>
-    r.fulfill({ json: { RELIANCE: { price: 1500, prevClose: 1490 }, TCS: { price: 4200, prevClose: 4100 }, NIFTY50: { price: 25250, prevClose: 25200 }, BANKNIFTY: { price: 56000, prevClose: 55800 }, SENSEX: { price: 82000, prevClose: 81900 } } })
+    r.fulfill({ json: { RELIANCE: { price: 1500, prevClose: 1490 }, TCS: { price: 4200, prevClose: 4100 }, NIFTY50: { price: 25250, prevClose: 25200 }, BANKNIFTY: { price: 56000, prevClose: 55800 }, SENSEX: { price: 82000, prevClose: 81900 }, "IDX INDIA VIX": { price: 13.42, prevClose: 13.72 } } })
   );
   await page.route(/\/api\/watchlist\?symbols=/, (r) => {
     const syms = decodeURIComponent(new URL(r.request().url()).searchParams.get("symbols") ?? "").split(",").filter(Boolean);
@@ -147,7 +147,7 @@ test.describe("the starter watchlist, on a phone", () => {
     await expect(page.getByTestId("wl-price-NIFTY50")).toHaveText("₹25,250.00");
     await expect(page.getByTestId("wl-price-SENSEX")).toHaveText("₹82,000.00");
     await expect(page.getByTestId("wl-price-BTC")).toHaveText("$91,500.00");
-    // India VIX: a reading in points, so no rupee sign; its change from the same route
+    // India VIX: a reading in points, so no rupee sign; its change from the same feed answer as the other indices
     await expect(page.getByTestId("wl-price-IDX INDIA VIX")).toHaveText("13.42");
     await expect(page.getByTestId("wl-chg-IDX INDIA VIX")).toHaveText("-2.19%");
     await expect(page.getByTestId("wl-row-IDX INDIA VIX")).toContainText("India VIX");

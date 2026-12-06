@@ -1,41 +1,86 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { SYMBOL_MAP } from "@/lib/symbols";
+import { mergeSavedQuotes, parseSavedQuotes, readSavedQuotes, readSavedQuotesRaw, writeSavedQuotes, type SavedQuote } from "@/lib/last-quotes";
 import { useWatchRows } from "@/lib/useWatchlist";
+import { QUOTE_FEED_INDICES } from "@/lib/watchlists";
 import type { AssetType } from "@/lib/types";
 
 export interface RowQuote {
   name: string;
   type: AssetType;
-  /** null until a price has arrived (never a made-up one) */
+  /** null until a real price has arrived (never a made-up one) */
   price: number | null;
   /** day change, per cent; null when there is no previous close to compare with */
   changePct: number | null;
+  /** when `price` is this device's last known quote rather than a live one: the time it was taken (ms since epoch). null for a live price. */
+  asOf: number | null;
 }
 
 /** An index id from a watchlist ("IDX NIFTY PVT BANK") is an index; the app's own indices are in SYMBOL_MAP. */
 export const typeOfWatch = (symbol: string): AssetType => SYMBOL_MAP[symbol]?.type ?? (symbol.startsWith("IDX ") ? "index" : "stock");
 
+/** the symbols the app's own feeds price (/api/market-data), as opposed to /api/watchlist */
+const fromMarketFeed = (s: string): boolean => !!SYMBOL_MAP[s] || s in QUOTE_FEED_INDICES;
+
 /**
- * Live price and day change for a list of watchlist symbols. The symbols the app charts come from its own live prices; any other NSE
- * symbol or index is priced by /api/watchlist (polled every 15 s). A symbol with no price yet has price null.
+ * Real price and day change for a list of watchlist symbols. The symbols the app charts, and the indices that ride along in the same call
+ * (QUOTE_FEED_INDICES), come from its own market feed; any other NSE symbol or index is priced by /api/watchlist (polled every 15 s). A symbol with
+ * no real quote yet has price null, and that includes the app's own simulated prices: a simulation is never shown here as a price.
+ *
+ * With `lastKnown`, a row that has no live quote yet shows the last real quote this device saw for it, marked with `asOf` (the time it was taken) so
+ * the screen can label it; the live price replaces it the moment one arrives. This hook then also keeps that record up to date.
  */
-export function useRowQuotes(symbols: string[]): Record<string, RowQuote> {
-  const { live, chgFor } = useZestoxx();
-  const others = useMemo(() => symbols.filter((s) => !SYMBOL_MAP[s]), [symbols]);
+export function useRowQuotes(symbols: string[], opts: { lastKnown?: boolean } = {}): Record<string, RowQuote> {
+  const { live, chgFor, hasFeedQuote } = useZestoxx();
+  const lastKnown = !!opts.lastKnown;
+  const others = useMemo(() => symbols.filter((s) => !fromMarketFeed(s)), [symbols]);
   const { res } = useWatchRows(others.length ? `symbols=${others.map(encodeURIComponent).join(",")}` : null);
   const rows = useMemo(() => (res && res.source === "live" ? new Map(res.rows.map((r) => [r.symbol, r])) : new Map()), [res]);
-  const out: Record<string, RowQuote> = {};
+
+  // this device's record of real quotes: read after hydration (the server renders without it), and re-read if another tab writes it
+  const savedRaw = useSyncExternalStore(subscribeToStorage, () => (lastKnown ? readSavedQuotesRaw() : ""), () => "");
+  const saved = useMemo(() => parseSavedQuotes(savedRaw), [savedRaw]);
+
+  const base: Record<string, RowQuote> = {};
   for (const s of symbols) {
-    const info = SYMBOL_MAP[s];
-    if (info) {
-      out[s] = { name: info.name, type: info.type, price: live[s] > 0 ? live[s] : null, changePct: chgFor(s) };
+    if (fromMarketFeed(s)) {
+      const info = SYMBOL_MAP[s];
+      const real = hasFeedQuote(s) && live[s] > 0;
+      base[s] = { name: info?.name ?? QUOTE_FEED_INDICES[s], type: typeOfWatch(s), price: real ? live[s] : null, changePct: real ? chgFor(s) : null, asOf: null };
     } else {
       const r = rows.get(s);
-      out[s] = { name: r?.name ?? s.replace(/^IDX /, ""), type: typeOfWatch(s), price: r?.ltp ?? null, changePct: r?.changePct ?? null };
+      base[s] = { name: r?.name ?? s.replace(/^IDX /, ""), type: typeOfWatch(s), price: r?.ltp ?? null, changePct: r?.changePct ?? null, asOf: null };
     }
   }
+
+  // keep the device's record of real quotes up to date (only when a screen shows them as last-known)
+  const sig = symbols.map((s) => `${s}:${base[s].price ?? ""}:${base[s].changePct ?? ""}`).join("|");
+  const sigWritten = useRef("");
+  useEffect(() => {
+    if (!lastKnown || sig === sigWritten.current) return;
+    const now = Date.now();
+    const fresh: Record<string, SavedQuote> = {};
+    for (const s of symbols) if (base[s].price != null) fresh[s] = { price: base[s].price as number, changePct: base[s].changePct, at: now };
+    if (Object.keys(fresh).length === 0) return;
+    sigWritten.current = sig;
+    writeSavedQuotes(mergeSavedQuotes(readSavedQuotes(), fresh));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, lastKnown]);
+
+  if (!lastKnown) return base;
+  const out: Record<string, RowQuote> = {};
+  for (const s of symbols) {
+    const q = base[s];
+    const was = saved[s];
+    out[s] = q.price == null && was ? { ...q, price: was.price, changePct: was.changePct, asOf: was.at } : q;
+  }
   return out;
+}
+
+function subscribeToStorage(notify: () => void): () => void {
+  window.addEventListener("storage", notify);
+  return () => window.removeEventListener("storage", notify);
 }

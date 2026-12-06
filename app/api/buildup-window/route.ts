@@ -15,6 +15,9 @@ import { fromHHMM, type BuildupWindowResponse } from "@/lib/buildup-window";
  */
 const MAX_BACK = 24 * 60;
 
+/** a first read of a session is 51 paced candle calls (about 8 s), which is longer than the default limit */
+export const maxDuration = 60;
+
 const unavailable = (reason: string): NextResponse =>
   NextResponse.json({ source: "unavailable", reason } satisfies BuildupWindowResponse, {
     headers: { "Cache-Control": "no-store" },

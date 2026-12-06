@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { toHHMM, type BuildupWindowResponse } from "./buildup-window";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { SESSION_CLOSE, windowFromBars, type BuildupBarsResponse, type BuildupWindowResponse, type WindowQuery } from "./buildup-window";
 
 /** What span of the day the buildup is measured over. */
 export type RangeSel =
@@ -9,25 +9,27 @@ export type RangeSel =
   | { kind: "back"; minutes: number } // the last N minutes of the session so far
   | { kind: "custom"; from: number; to: number }; // chosen start/end, minutes after midnight IST
 
-const DEBOUNCE_MS = 350;
-const POLL_MS = 30_000;
+/**
+ * A live session's bars are read again this often while a window is chosen (the answer is cached for 45 s by the server's CDN, so this costs Upstox
+ * nothing extra). It is a few hundred KB uncompressed, so a page sitting on "Since prev close" does not keep re-reading it: choosing a window then
+ * refreshes bars older than this, in the background, with the old ones on screen until the new ones arrive.
+ */
+const POLL_MS = 60_000;
+/** While the page is only on "Since prev close", the minute bars are fetched this long after the chain, so they are ready before a window is chosen. */
+const PREFETCH_DELAY_MS = 1_200;
 
-function queryFor(underlying: string, expiry: string | null, sel: Exclude<RangeSel, { kind: "prev" }>): string {
+const barsUrl = (underlying: string, expiry: string | null): string => {
   const q = new URLSearchParams({ underlying });
   if (expiry) q.set("expiry", expiry);
-  if (sel.kind === "back") q.set("back", String(sel.minutes));
-  else {
-    q.set("from", toHHMM(sel.from));
-    q.set("to", toHHMM(sel.to));
-  }
-  return q.toString();
-}
+  return `/api/buildup-bars?${q}`;
+};
 
 /**
- * Fetches /api/buildup-window for the selected range (idle for "prev"). Changes are debounced so
- * dragging the slider doesn't fire a request per pixel. While a new range loads, the previous
- * answer stays in `res` and `loading` is true, so the page dims instead of flashing empty.
- * "Last N minutes" ranges re-poll, since their end moves with the clock.
+ * The buildup over the selected range, worked out in the browser from the session's per-minute bars, which are fetched once per index and expiry
+ * (/api/buildup-bars; nothing for "prev"). Choosing another window, or dragging the slider, is then arithmetic on bars already here, so it is instant
+ * and the chart, the overview and the table all see the same answer. `loading` is true only until the bars for this index and expiry have arrived
+ * for the first time. A live session's bars are re-read every minute and swapped in without any loading state; a failed re-read keeps the bars
+ * already on screen. A window whose end moves with the clock ("last N minutes") follows the newest bar.
  */
 export function useBuildupWindow(
   underlying: string,
@@ -35,33 +37,83 @@ export function useBuildupWindow(
   sel: RangeSel,
   enabled: boolean
 ): { res: BuildupWindowResponse | null; loading: boolean } {
-  const query = enabled && sel.kind !== "prev" ? queryFor(underlying, expiry, sel) : null;
-  const poll = sel.kind === "back";
+  const windowed = sel.kind !== "prev";
   const key = `${underlying}|${expiry ?? ""}`;
-  const [state, setState] = useState<{ query: string; key: string; res: BuildupWindowResponse } | null>(null);
+  const [state, setState] = useState<{ key: string; bars: BuildupBarsResponse } | null>(null);
+  const latest = useRef(state);
+  const windowedNow = useRef(windowed);
+  const kick = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    latest.current = state;
+    windowedNow.current = windowed;
+  });
 
   useEffect(() => {
-    if (!query) return;
+    if (!enabled) return;
     let cancelled = false;
+    let started = false;
+    let lastAt = 0;
     const load = async () => {
-      let res: BuildupWindowResponse = { source: "unavailable", reason: "couldn't reach the server" };
+      if (typeof document !== "undefined" && document.visibilityState === "hidden" && latest.current?.key === key) return;
+      let bars: BuildupBarsResponse = { source: "unavailable", reason: "couldn't reach the server" };
       try {
-        const r = await fetch(`/api/buildup-window?${query}`);
-        if (r.ok) res = (await r.json()) as BuildupWindowResponse;
+        const r = await fetch(barsUrl(underlying, expiry));
+        if (r.ok) bars = (await r.json()) as BuildupBarsResponse;
       } catch {
         // keep the unavailable answer
       }
-      if (!cancelled) setState({ query, key, res });
+      if (cancelled) return;
+      lastAt = Date.now();
+      // a failed re-read never replaces bars that are already here
+      setState((prev) => (bars.source === "unavailable" && prev?.key === key && prev.bars.source === "live" ? prev : { key, bars }));
     };
-    const first = setTimeout(load, DEBOUNCE_MS);
-    const timer = poll ? setInterval(load, POLL_MS) : null;
+    // The first read starts at once if a window is already chosen, or a little after the chain otherwise (and at once if one is chosen meanwhile).
+    const start = () => {
+      if (started) return;
+      started = true;
+      clearTimeout(first);
+      void load();
+    };
+    const first: ReturnType<typeof setTimeout> = setTimeout(start, windowedNow.current ? 0 : PREFETCH_DELAY_MS);
+    // a window has just been chosen: start the first read now, or refresh bars that have gone stale
+    const wake = () => {
+      if (!started) start();
+      else if (lastAt > 0 && Date.now() - lastAt >= POLL_MS && !settledNow()) void load();
+    };
+    kick.current = wake;
+    const settledNow = () => {
+      const cur = latest.current;
+      return cur?.key === key && cur.bars.source === "live" && (!cur.bars.liveSession || cur.bars.lastMin >= SESSION_CLOSE);
+    };
+    const timer = setInterval(() => {
+      // only a session still in progress changes; anything not read yet, or read badly, is tried again; and only while a window is chosen
+      if (started && windowedNow.current && !settledNow()) void load();
+    }, POLL_MS);
     return () => {
       cancelled = true;
       clearTimeout(first);
-      if (timer) clearInterval(timer);
+      clearInterval(timer);
+      if (kick.current === wake) kick.current = null;
     };
-  }, [query, poll, key]);
+  }, [enabled, underlying, expiry, key]);
 
-  // an earlier answer is kept while a new range loads, but never one for another index or expiry: its strikes would not be these
-  return { res: query && state?.key === key ? state.res : null, loading: !!query && state?.query !== query };
+  useEffect(() => {
+    if (windowed && enabled) kick.current?.();
+  }, [windowed, enabled, key]);
+
+  // never bars for another index or expiry: their strikes would not be these
+  const bars = enabled && state?.key === key ? state.bars : null;
+  const minutes = sel.kind === "back" ? sel.minutes : 0;
+  const from = sel.kind === "custom" ? sel.from : 0;
+  const to = sel.kind === "custom" ? sel.to : 0;
+  const kind = sel.kind;
+
+  const res = useMemo<BuildupWindowResponse | null>(() => {
+    if (kind === "prev" || !bars) return null;
+    if (bars.source === "unavailable") return bars;
+    const q: WindowQuery = kind === "back" ? { back: minutes } : { from, to };
+    return windowFromBars(bars, q) ?? { source: "unavailable", reason: "that window has no data" };
+  }, [bars, kind, minutes, from, to]);
+
+  return { res, loading: windowed && enabled && !bars };
 }
