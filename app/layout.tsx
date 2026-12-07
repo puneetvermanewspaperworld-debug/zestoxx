@@ -21,8 +21,8 @@ const spaceGrotesk = localFont({
   display: "swap",
 });
 
-// themeColor: the colour of the browser's bar and of an installed app's status bar; the dark page's, as the manifest says
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: PAGE.dark };
+// themeColor: the colour of the browser's bar and of an installed app's status bar; the light page's, as the manifest says
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: PAGE.light };
 
 export const metadata: Metadata = {
   title: "Zestoxx — Trade with an edge",

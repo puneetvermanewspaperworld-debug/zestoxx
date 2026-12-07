@@ -50,11 +50,11 @@ test("the iPhone icon is 180 x 180, the favicon holds a 32 and a 48 pixel icon, 
   assert.ok(ico.length < 5000, "ours, not the 25 KB default");
 });
 
-test("the colours are the dark page's, the look a person who never chose gets", () => {
+test("the colours are the light page's, the look a person who never chose gets", () => {
   const m = manifest();
-  assert.equal(DEFAULT_PREFS.mode, "dark");
-  assert.equal(m.background_color, PAGE.dark);
-  assert.equal(m.theme_color, PAGE.dark);
+  assert.equal(DEFAULT_PREFS.mode, "light");
+  assert.equal(m.background_color, PAGE.light);
+  assert.equal(m.theme_color, PAGE.light);
 });
 
 test("there is no service worker and no push: nothing is cached, nothing is sent", () => {
