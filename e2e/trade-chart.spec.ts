@@ -130,6 +130,41 @@ test("a quote that arrives before the candle history is still on the last bar wh
   await expect.poll(async () => (await summary(page)).lastClose).toBe(1500);
 });
 
+test("BTC: a quote that arrives before the candle history is on the last bar when the history lands", async ({ page }) => {
+  await mock(page, true);
+  // the crypto quote is one request, the (4-hour, resampled to daily) history another: hold the history back so the quote is there first
+  await page.route("**/api/market-data?asset=crypto-ohlc", async (r) => {
+    await new Promise((res) => setTimeout(res, 1500));
+    await r.fallback();
+  });
+  await page.goto("/app/trade/BTC", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
+  await hydrated(page.getByTestId("app-content"));
+  // the history is in once the simulated starting bars (271) have been replaced by the real ones (30 days of 4-hour bars, resampled to days)
+  await expect.poll(async () => (await summary(page)).bars, { timeout: 20_000 }).toBeLessThan(60);
+  const s = await summary(page);
+  expect(s.bars).toBeGreaterThanOrEqual(10);
+  // read straight away, not polled: the next quote is seconds away and would hide the missing price
+  expect(s.lastClose).toBe(91500);
+});
+
+test("a symbol the app does not chart on its own: a quote that arrives before its candle history is on the last bar when the history lands", async ({ page }) => {
+  await mock(page, true);
+  const bars = dailyBars(120, 380);
+  expect(bars[bars.length - 1][4]).not.toBe(400); // the history's own last close is not the quote
+  await page.route("**/api/quotes**", (r) => r.fulfill({ json: { source: "live", quotes: { ITC: { state: "live", ltp: 400, prevClose: 394, name: "ITC Ltd" } } } }));
+  await page.route("**/api/candles**", async (r) => {
+    await new Promise((res) => setTimeout(res, 2000)); // the quote (0.25 s after the page opens) is long there first
+    await r.fulfill({ json: { source: "live", bars } });
+  });
+  await page.goto("/app/trade/ITC", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
+  await hydrated(page.getByTestId("app-content"));
+  await expect.poll(async () => (await summary(page)).bars, { timeout: 20_000 }).toBe(120);
+  // read straight away, not polled: the next quote is 5 s away at the soonest and would hide the missing price
+  expect((await summary(page)).lastClose).toBe(400);
+});
+
 const view = async (page: Page): Promise<{ from: number; to: number }> => JSON.parse((await page.getByTestId("trade-chart").getAttribute("data-view")) ?? "{}");
 
 test("it opens on the latest bars (about 30), also after the real history replaces the simulated starting bars", async ({ page }) => {
