@@ -30,11 +30,11 @@ type Tab = { kind: "explore" } | { kind: "primary" } | { kind: "list"; name: str
 /* ------------------------------------------------------------- index cards -- */
 
 function IndexCard({ id, expiryUnderlying }: { id: "NIFTY50" | "BANKNIFTY"; expiryUnderlying: string }) {
-  const { live, chgFor, setSelected, setActiveView } = useZestoxx();
+  const { live, chgFor, hasFeedQuote, setSelected, setActiveView } = useZestoxx();
   const expiryToday = useExpiryToday(expiryUnderlying);
   const sym = SYMBOL_MAP[id];
   const price = live[id];
-  const chg = chgFor(id);
+  const chg = price > 0 && hasFeedQuote(id) ? chgFor(id) : null; // no real quote yet: "--", never a made-up change
   return (
     <button
       type="button"
@@ -54,8 +54,8 @@ function IndexCard({ id, expiryUnderlying }: { id: "NIFTY50" | "BANKNIFTY"; expi
           </span>
         )}
       </div>
-      <div className="mt-1.5 font-mono text-[18px] font-semibold text-slate-900">{fmt(price, sym.type)}</div>
-      <div className={"font-mono text-[12px] " + tone(chg)}>{signed(chg)}%</div>
+      <div className="mt-1.5 font-mono text-[18px] font-semibold text-slate-900">{price > 0 ? fmt(price, sym.type) : "--"}</div>
+      <div className={"font-mono text-[12px] " + tone(chg)}>{chg == null ? "--" : `${signed(chg)}%`}</div>
     </button>
   );
 }

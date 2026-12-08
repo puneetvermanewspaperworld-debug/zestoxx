@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { upstoxToken } from "@/lib/upstox";
 import { memoized } from "@/lib/upstox-movers";
+import { cacheControlFor, freshMemo } from "@/lib/fresh";
 import { liveSnapshot, simulatedSnapshot } from "@/lib/upstox-fno";
 import { UNDERLYING_IDS } from "@/lib/fno/lots";
 import type { FnoSnapshot } from "@/lib/fno/snapshot";
@@ -16,9 +17,14 @@ import type { IndexPE } from "@/lib/indexpe/types";
  * `source` says how trustworthy the numbers are: "live" (Upstox, market open), "delayed" (Upstox,
  * market shut — last session's closing figures) or "simulated" (Upstox didn't answer; generated
  * numbers, to be labelled as such). Upstox is called from the server only; the token never reaches
- * the browser. Results are shared for 4 s per underlying + expiry to stay inside rate limits.
+ * the browser. Results are shared for 4 s per underlying + expiry to stay inside rate limits, and a snapshot is never served older than that (the
+ * CDN shares it for what is left of the 4 s only, with no stale-while-revalidate).
+ *
+ * `&fresh=1` is what the page sends when the chain turns out to be too old beside the index quote: the snapshot is built again now, with the chain
+ * fetched again, but never faster than once every 2.5 s per snapshot and once every 5 s per chain.
  */
 const TTL = 4_000;
+const FRESH_AFTER_MS = 2_500;
 
 const simulated = (u: string, expiry: string | null) => NextResponse.json(simulatedSnapshot(u, expiry), { headers: { "Cache-Control": "no-store" } });
 
@@ -50,9 +56,10 @@ export async function GET(request: Request) {
     return simulated(u, expiryParam);
   }
   try {
-    const snap: FnoSnapshot | null = await memoized(`fno:${u}:${expiryParam ?? ""}`, TTL, () => liveSnapshot(token, u, expiryParam));
+    const fresh = p.get("fresh") === "1";
+    const { value: snap, at }: { value: FnoSnapshot | null; at: number } = await freshMemo(`fno:${u}:${expiryParam ?? ""}`, TTL, () => liveSnapshot(token, u, expiryParam, { fresh }), { force: fresh, forceAfterMs: FRESH_AFTER_MS });
     if (!snap) return simulated(u, expiryParam);
-    return NextResponse.json({ ...snap, indexPE: await indexPEFor(u, snap.spot) }, { headers: { "Cache-Control": "public, s-maxage=4" } });
+    return NextResponse.json({ ...snap, indexPE: await indexPEFor(u, snap.spot) }, { headers: { "Cache-Control": fresh ? "no-store" : cacheControlFor(at, TTL) } });
   } catch (err) {
     console.error(`[/api/fno/snapshot] ${u} failed:`, err);
     return simulated(u, expiryParam);

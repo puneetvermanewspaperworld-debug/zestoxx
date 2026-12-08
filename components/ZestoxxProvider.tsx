@@ -10,15 +10,14 @@ import React, {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { SYMBOLS, SYMBOL_MAP, VOL, typeOf } from "@/lib/symbols";
+import { SYMBOL_MAP, typeOf } from "@/lib/symbols";
 import { CRYPTO_POLL_MS, MIN_GAP_MS, equityPollMs, pollDelay } from "@/lib/quote-poll";
 import { isMarketOpen } from "@/lib/market-calendar";
 import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
-import { buildHistory } from "@/lib/history";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
 import { storage } from "@/lib/storage";
 import { journalMap, withEntry, type Journal } from "@/lib/journal";
-import { parseContractId } from "@/lib/contract";
+import { displayName, parseContractId } from "@/lib/contract";
 import { simulateChain } from "@/lib/options";
 import { resampleToDaily } from "@/lib/resample";
 import {
@@ -209,21 +208,10 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     setSelectedState(id);
   }, []);
 
-  const [histories, setHistories] = useState<Record<string, Candle[]>>(() => {
-    const h: Record<string, Candle[]> = {};
-    SYMBOLS.forEach((s) => (h[s.id] = buildHistory(s)));
-    return h;
-  });
-  const [live, setLive] = useState<Record<string, number>>(() => {
-    const l: Record<string, number> = {};
-    SYMBOLS.forEach((s) => {
-      const c = histories[s.id];
-      l[s.id] = c[c.length - 1].close;
-    });
-    return l;
-  });
-  // Previous close per symbol, from the live feeds (Upstox `cp` / crypto 24h). Symbols
-  // without a feed entry fall through to the simulated history in `prevCloseFor`.
+  // Candles and prices start empty: a symbol has a price and a chart only once a real feed has answered for it. Nothing is generated.
+  const [histories, setHistories] = useState<Record<string, Candle[]>>({});
+  const [live, setLive] = useState<Record<string, number>>({});
+  // Previous close per symbol, from the live feeds (Upstox `cp` / crypto 24h).
   const [prevClose, setPrevClose] = useState<Record<string, number>>({});
   const [cash, setCash] = useState(1000000);
   const [holdings, setHoldings] = useState<Holdings>({});
@@ -254,7 +242,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const capOrdersRef = useRef<(symbol: string, left: number) => void>(() => {});
   /** after a stop-loss or target sells: cancels the other order of its pair (set below) */
   const cancelPeersRef = useRef<(o: OpenOrder, what: string) => void>(() => {});
-  /** true once the first market-data pull has answered (or failed): until then `live` is just seed prices */
+  /** true once the first market-data pull has answered (or failed) */
   const feedSettled = useRef(false);
   // Symbols that already have a live quote (price + previous close arrive as one unit).
   const quotedRef = useRef<Set<string>>(new Set());
@@ -279,11 +267,6 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback(
     (id: number) => setToasts((t) => t.filter((x) => x.id !== id)),
     []
-  );
-
-  const tickTargets = useMemo(
-    () => Array.from(new Set([...watchlist, selected])),
-    [watchlist, selected]
   );
 
   const fillOrder = useCallback(
@@ -343,15 +326,9 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const interval = setInterval(() => {
+      // Nothing moves a price here: `live` changes only when a real quote arrives. This tick only checks resting orders and alerts against those real prices.
       setLive((prev) => {
-        const next = { ...prev };
-        tickTargets.forEach((id) => {
-          if (liveSource[id] === "live") return; // real data owns this symbol
-          const sym = SYMBOL_MAP[id];
-          if (!sym) return; // any other symbol is never simulated: it has its feed's price or none
-          const vol = VOL[sym.type];
-          next[id] = Math.max(0.01, prev[id] * (1 + (Math.random() - 0.5) * vol));
-        });
+        const next = prev;
         openOrders.forEach((o) => {
           const p = next[o.symbol];
           if (!(p > 0)) return;
@@ -407,6 +384,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
         });
         alerts.forEach((a) => {
           const p = next[a.symbol];
+          if (!(p > 0)) return; // no real price for it: nothing to compare
           const crossed = a.condition === "above" ? p >= a.target : p <= a.target;
           if (crossed) {
             setToasts((t) => [
@@ -421,27 +399,16 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
         });
         return next;
       });
-      setHistories((prev) => {
-        const id = selectedRef.current;
-        if (liveSource[id] === "live") return prev; // real candle history owns this symbol
-        const arr = prev[id];
-        if (!arr || arr.length === 0) return prev;
-        const last = arr[arr.length - 1];
-        const p = live[id];
-        const updated = { ...last, close: p, high: Math.max(last.high, p), low: Math.min(last.low, p) };
-        return { ...prev, [id]: [...arr.slice(0, -1), updated] };
-      });
     }, 2000);
     return () => clearInterval(interval);
-  }, [tickTargets, live, openOrders, fillOrder, alerts, liveSource]);
+  }, [openOrders, fillOrder, alerts]);
 
   /* ---- real market data ----
-   * Everything is a seeded random walk until a real feed answers for a symbol, then that
-   * symbol is upgraded in place and its badge flips to "Live data":
+   * A symbol has no price and no chart until a real feed answers for it; then it is filled in and its badge says "Live data":
    *   - crypto (BTC/ETH/SOL): CoinGecko, key-less
    *   - NSE/BSE equities & indices: Upstox (Analytics Token), when configured
    * Both are proxied through /api/market-data so credentials and CORS stay server-side.
-   * Any failure is silent — the simulation just keeps running for that symbol. */
+   * Any failure is silent — that symbol stays without a price ("--") until a feed answers. */
   useEffect(() => {
     let cancelled = false;
 
@@ -458,8 +425,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             high: c[2],
             low: c[3],
             close: c[4],
-            // real feeds send volume at index 5; CoinGecko's OHLC doesn't, so synthesize
-            volume: Number.isFinite(c[5]) ? c[5] : Math.round((50000 + Math.random() * 480000) * 3),
+            // real feeds send volume at index 5; CoinGecko's OHLC doesn't, and a volume is never made up
+            volume: Number.isFinite(c[5]) ? c[5] : 0,
           }));
           // a quote that got here first goes on the last bar, as it would have had the history come first
           const p = quotedPriceRef.current[id];
@@ -471,17 +438,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
         });
         return next;
       });
-      // Seed the price from the last candle only where no quote has arrived. A quote's
-      // price and previous close are one consistent unit — overwriting just the price
-      // would pair it with a previous close from a different moment (absurd day-change).
-      const unquoted = ids.filter((id) => !quotedRef.current.has(id));
-      if (unquoted.length > 0) {
-        setLive((prev) => {
-          const next = { ...prev };
-          unquoted.forEach((id) => (next[id] = data[id][data[id].length - 1][4]));
-          return next;
-        });
-      }
+      // The price comes only from a quote (a quote's price and previous close are one consistent unit): the last candle's close is not a price.
       setLiveSource((prev) => {
         const next = { ...prev };
         ids.forEach((id) => (next[id] = "live"));
@@ -504,7 +461,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           if (asset === "crypto-ohlc") for (const id of Object.keys(data)) if (Array.isArray(data[id])) data[id] = resampleToDaily(data[id]);
           applyHistory(data, asset === "crypto-ohlc" ? 0 : 19_800_000);
         } catch {
-          // that family stays simulated
+          // that family has no history until a later visit
         }
       }
     })();
@@ -1379,9 +1336,15 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       const qty = holdings[id]?.qty ?? 0;
       const price = live[id];
-      if (qty > 0 && price > 0) fillOrder(id, "sell", qty, price);
+      if (!(qty > 0)) return;
+      // a paper market exit fills at the real last price only; with none there is no fill, and it says so
+      if (!(price > 0)) {
+        notify(`There is no live price for ${displayName(id)} right now, so it cannot be sold at the market. Try again when its price shows.`);
+        return;
+      }
+      fillOrder(id, "sell", qty, price);
     },
-    [holdings, live, fillOrder]
+    [holdings, live, fillOrder, notify]
   );
 
   const addToWatchlist = useCallback(
