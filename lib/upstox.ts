@@ -68,13 +68,26 @@ export interface Quote {
   prevClose: number;
 }
 
-/** Last price + previous close per symbol. Missing symbols simply aren't in the result. */
+let quotesBlockedUntil = 0;
+/** Seconds left of the pause after Upstox said "too many requests" to the quote call, or 0. */
+export const quoteBackoffSeconds = (): number => Math.max(0, Math.ceil((quotesBlockedUntil - Date.now()) / 1000));
+
+/**
+ * Last price + previous close per symbol. Missing symbols simply aren't in the result. On a 429 it stops at once, remembers the Retry-After and does
+ * not call Upstox again until it has passed (the pages ask every few seconds; only the first of them gets as far as Upstox).
+ */
 export async function fetchUpstoxQuotes(token: string): Promise<Record<string, Quote>> {
+  if (quoteBackoffSeconds() > 0) throw new Error(`upstox ltp paused for ${quoteBackoffSeconds()}s after a 429`);
   const keys = [...Object.values(UPSTOX_KEYS), ...Object.values(QUOTE_ONLY_KEYS)].join(",");
   const res = await fetch(
     `${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(keys)}`,
     { headers: authHeaders(token), next: { revalidate: 10 } }
   );
+  if (res.status === 429) {
+    const retry = Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 60));
+    quotesBlockedUntil = Date.now() + retry * 1000;
+    throw new Error(`upstox ltp 429, paused for ${retry}s`);
+  }
   if (!res.ok) throw new Error(`upstox ltp ${res.status}`);
   const json = (await res.json()) as { data?: Record<string, LtpEntry> };
 

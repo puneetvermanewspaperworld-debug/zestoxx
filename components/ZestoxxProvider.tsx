@@ -11,6 +11,8 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { SYMBOLS, SYMBOL_MAP, VOL, typeOf } from "@/lib/symbols";
+import { CRYPTO_POLL_MS, MIN_GAP_MS, equityPollMs, pollDelay } from "@/lib/quote-poll";
+import { isMarketOpen } from "@/lib/market-calendar";
 import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
 import { buildHistory } from "@/lib/history";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
@@ -512,60 +514,118 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Both families at once: a slow CoinGecko answer must not hold back the exchange prices (or the other way round).
-    const pull = async () => {
-      await Promise.all(["crypto", "equity"].map(async (asset) => {
-        try {
-          const res = await fetch(`/api/market-data?asset=${asset}`);
-          if (!res.ok) return;
-          const quotes: Record<string, { price: number; prevClose: number }> = await res.json();
-          const ids = Object.keys(quotes).filter((id) => quotes[id]?.price > 0);
-          if (ids.length === 0) return;
-          ids.forEach((id) => {
-            quotedRef.current.add(id);
-            quotedPriceRef.current[id] = quotes[id].price;
-          });
-          setLive((prev) => {
-            const next = { ...prev };
-            ids.forEach((id) => (next[id] = quotes[id].price));
-            return next;
-          });
-          setPrevClose((prev) => {
-            const next = { ...prev };
-            ids.forEach((id) => {
-              if (quotes[id].prevClose > 0) next[id] = quotes[id].prevClose;
-            });
-            return next;
-          });
-          setHistories((prev) => {
-            const next = { ...prev };
-            ids.forEach((id) => {
-              if (!next[id]) return;
-              const arr = next[id];
-              const last = arr[arr.length - 1];
-              const p = quotes[id].price;
-              next[id] = [
-                ...arr.slice(0, -1),
-                { ...last, close: p, high: Math.max(last.high, p), low: Math.min(last.low, p) },
-              ];
-            });
-            return next;
-          });
-          setLiveSource((prev) => {
-            if (ids.every((id) => prev[id] === "live")) return prev;
-            const next = { ...prev };
-            ids.forEach((id) => (next[id] = "live"));
-            return next;
-          });
-        } catch {
-          // keep last known values
-        }
-      }));
-      feedSettled.current = true;
+    // The two families are separate loops: a slow CoinGecko answer must not hold back the exchange prices (or the other way round). Each asks again
+    // every few seconds while the page is visible (the exchange feed every 5 s with the market open, once a minute when it is shut; crypto every 15 s),
+    // waits longer after each failure in a row, stops while the tab is hidden, and asks at once when the tab is visible again or the network is back.
+    type Asset = "crypto" | "equity";
+    const loops: Record<Asset, { timer: ReturnType<typeof setTimeout> | null; failures: number; last: number; busy: boolean }> = {
+      crypto: { timer: null, failures: 0, last: 0, busy: false },
+      equity: { timer: null, failures: 0, last: 0, busy: false },
     };
-    pull();
-    const poll = setInterval(pull, 25000);
-    return () => clearInterval(poll);
+    let stopped = false;
+    const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+
+    /** one answer from /api/market-data; true when it priced something */
+    const pullOne = async (asset: Asset): Promise<boolean> => {
+      try {
+        const res = await fetch(`/api/market-data?asset=${asset}`);
+        if (!res.ok) return false;
+        const quotes: Record<string, { price: number; prevClose: number }> = await res.json();
+        const ids = Object.keys(quotes).filter((id) => quotes[id]?.price > 0);
+        if (ids.length === 0) return false;
+        ids.forEach((id) => {
+          quotedRef.current.add(id);
+          quotedPriceRef.current[id] = quotes[id].price;
+        });
+        setLive((prev) => {
+          const next = { ...prev };
+          ids.forEach((id) => (next[id] = quotes[id].price));
+          return next;
+        });
+        setPrevClose((prev) => {
+          const next = { ...prev };
+          ids.forEach((id) => {
+            if (quotes[id].prevClose > 0) next[id] = quotes[id].prevClose;
+          });
+          return next;
+        });
+        setHistories((prev) => {
+          const next = { ...prev };
+          ids.forEach((id) => {
+            if (!next[id]) return;
+            const arr = next[id];
+            const last = arr[arr.length - 1];
+            const p = quotes[id].price;
+            next[id] = [
+              ...arr.slice(0, -1),
+              { ...last, close: p, high: Math.max(last.high, p), low: Math.min(last.low, p) },
+            ];
+          });
+          return next;
+        });
+        setLiveSource((prev) => {
+          if (ids.every((id) => prev[id] === "live")) return prev;
+          const next = { ...prev };
+          ids.forEach((id) => (next[id] = "live"));
+          return next;
+        });
+        return true;
+      } catch {
+        return false; // keep last known values
+      }
+    };
+
+    const schedule = (asset: Asset) => {
+      const l = loops[asset];
+      if (l.timer) clearTimeout(l.timer);
+      l.timer = null;
+      if (stopped || !visible()) return;
+      const base = asset === "crypto" ? CRYPTO_POLL_MS : equityPollMs(isMarketOpen(new Date()));
+      l.timer = setTimeout(() => void run(asset), pollDelay(base, l.failures));
+    };
+    const run = async (asset: Asset): Promise<void> => {
+      const l = loops[asset];
+      if (l.busy || stopped) return;
+      l.busy = true;
+      if (l.timer) clearTimeout(l.timer);
+      l.timer = null;
+      const ok = await pullOne(asset);
+      l.busy = false;
+      l.last = Date.now();
+      l.failures = ok ? 0 : l.failures + 1;
+      schedule(asset);
+    };
+    /** the tab is back, or the network is: ask now (not within MIN_GAP_MS of the last time) */
+    const wake = (resetFailures: boolean) => {
+      if (!visible()) return;
+      for (const asset of ["crypto", "equity"] as const) {
+        const l = loops[asset];
+        if (resetFailures) l.failures = 0;
+        if (Date.now() - l.last >= MIN_GAP_MS) void run(asset);
+        else schedule(asset);
+      }
+    };
+    const onVisibility = () => {
+      if (visible()) wake(false);
+      else
+        for (const l of Object.values(loops)) {
+          if (l.timer) clearTimeout(l.timer);
+          l.timer = null;
+        }
+    };
+    const onOnline = () => wake(true);
+
+    void Promise.all([run("crypto"), run("equity")]).then(() => {
+      feedSettled.current = true;
+    });
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+    return () => {
+      stopped = true;
+      for (const l of Object.values(loops)) if (l.timer) clearTimeout(l.timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+    };
   }, []);
 
   /* ---- persistence (survives refresh, this browser only) ---- */
