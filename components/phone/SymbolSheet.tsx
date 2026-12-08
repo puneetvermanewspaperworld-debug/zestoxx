@@ -8,7 +8,7 @@ import Sheet from "@/components/chart/Sheet";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmt, fmtFor, fmtSigned } from "@/lib/helpers";
 import { SYMBOL_MAP } from "@/lib/symbols";
-import { NO_RECENT_TRADES, NO_TRADES_NOTE, isTradableId } from "@/lib/dynamic-symbols";
+import { NO_RECENT_TRADES, NO_TRADES_NOTE, isChartableId, isTradableId } from "@/lib/dynamic-symbols";
 import { useWatchSymbols } from "@/components/useWatchSymbols";
 import { useExpiryToday } from "@/lib/useWatchlist";
 import { DEPTH_NOT_AVAILABLE, DEPTH_WHEN_OPEN } from "@/lib/depth-state";
@@ -77,7 +77,10 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
   // the day's change needs a previous close; with none (a feed that gave only a price) it is not shown rather than shown as 0
   const changePct = !tradable ? quote.changePct : price == null ? null : own || hasFeedQuote(symbol) ? chgFor(symbol) : null;
   const canOrder = tradable && price != null;
+  // an index has a chart, a quote and notes, and nothing to buy or sell
+  const chartable = isChartableId(symbol);
   const listed = tradable && state !== "unknown";
+  const chartListed = chartable && state !== "unknown";
 
   return (
     <Sheet title={symbol.replace(/^IDX /, "")} large onClose={onClose} testId="symbol-sheet">
@@ -101,7 +104,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
 
         {!tradable && (
           <p data-testid="quote-only-note" className="mx-2 rounded-lg bg-slate-50 px-3 py-2 text-[12px] leading-relaxed text-slate-500">
-            An index is not something you can buy or sell: Zestoxx shows its live quote, the day&apos;s range and your notes. Charts, paper orders, alerts and GTT are for NSE stocks and ETFs.
+            An index is not something you can buy or sell: Zestoxx shows its live quote, the day&apos;s range and your notes. It has a chart; paper orders, alerts and GTT are for NSE stocks and ETFs.
           </p>
         )}
         {noTrades && (
@@ -131,7 +134,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
         {/* text links, two rows with a hairline between: 44 px each, 71 px from one row's centre to the next */}
         <div className="px-2">
           <div className="mt-1 flex h-11 items-center justify-between">
-            <ActionButton icon={<BarChart3 size={16} aria-hidden />} label="View chart" testId="sheet-chart" disabled={!listed} onClick={() => (setSelected(symbol), router.push(`/app/trade/${symbol}`))} />
+            <ActionButton icon={<BarChart3 size={16} aria-hidden />} label="View chart" testId="sheet-chart" disabled={!chartListed} onClick={() => (setSelected(symbol), router.push(`/app/trade/${symbol}`))} />
             <ActionButton icon={<SlidersHorizontal size={16} aria-hidden />} label="Option chain" testId="sheet-chain" disabled={!OPTION_CHAIN_SYMBOLS.has(symbol)} onClick={() => (setSelected(symbol), router.push("/app/options"))} />
           </div>
           <div className="my-[var(--link-gap)] h-px bg-slate-200" />

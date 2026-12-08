@@ -2,6 +2,7 @@ import { fetchQuotesBatch, upstoxToken, type RawQuote } from "./upstox";
 import { equityMovers, getUniverse, memoized, type StockInfo, type Universe } from "./upstox-movers";
 import { titleCase } from "./movers";
 import { OPTION_UNDERLYINGS } from "./upstox";
+import { rankMatches, type Candidate } from "./search-match";
 import type { PopularList, SearchResult, WatchRow } from "./watchlists";
 
 /**
@@ -43,30 +44,33 @@ export async function quoteRows(token: string, symbols: string[]): Promise<Watch
   return out;
 }
 
+/** How many results a search shows to begin with, and the most it will ever give (the "show more" button asks for the larger). */
+export const SEARCH_LIMIT = 25;
+export const SEARCH_LIMIT_MAX = 100;
+
 /**
- * Symbol/name search over every NSE equity, ETF and index, from the public instrument master (cached, refreshed daily; no Upstox token
- * needed). Each result says what it is and whether it has futures and options.
+ * Symbol/name search over every NSE equity, ETF and index, and the BSE indices, from the public instrument master (cached, refreshed daily; no Upstox
+ * token needed). Each result says what it is and whether it has futures and options. A query matches the symbol, the name and the other names people
+ * know an instrument by (see lib/search-match.ts); indices come before ETFs among equal matches. `more` says there were matches beyond `limit`.
  */
-export async function searchSymbols(query: string, limit = 10, optionsOnly = false): Promise<SearchResult[]> {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
+export async function searchPage(query: string, limit = SEARCH_LIMIT, optionsOnly = false): Promise<{ results: SearchResult[]; more: boolean }> {
+  if (!query.trim()) return { results: [], more: false };
   const u = await getUniverse();
-  const scored: { r: SearchResult; rank: number; fno: boolean }[] = [];
-  const consider = (symbol: string, name: string, kind: SearchResult["kind"], hay: string) => {
-    const sym = hay.toLowerCase();
-    const nm = name.toLowerCase();
-    const rank = sym === q ? 0 : sym.startsWith(q) ? 1 : sym.includes(q) ? 2 : nm.includes(q) ? 3 : -1;
-    if (rank < 0) return;
+  const all: (Candidate & SearchResult)[] = [];
+  const add = (symbol: string, name: string, kind: SearchResult["kind"], hay: string) => {
     const fno = u.fnoSymbols.has(symbol);
     // for the option chain: only what has options and what the chain feed can serve (an index the chain route does not know is left out)
     if (optionsOnly && (!fno || (kind === "index" && !OPTION_UNDERLYINGS[symbol]))) return;
-    scored.push({ r: { symbol, name, kind, fno }, rank, fno });
+    all.push({ symbol, name, kind, fno, hay });
   };
-  for (const s of u.allEq) consider(s.symbol, displayName(s), s.isin?.startsWith("INF") ? "etf" : "equity", s.symbol);
-  for (const s of u.indices.values()) consider(s.symbol, s.name, "index", s.symbol.replace(/^IDX /, ""));
-  // Same match quality: names with F&O (the liquid, well-known ones) first, then shorter symbols.
-  scored.sort((a, b) => a.rank - b.rank || Number(b.fno) - Number(a.fno) || a.r.symbol.length - b.r.symbol.length);
-  return scored.slice(0, limit).map((x) => x.r);
+  for (const s of u.allEq) add(s.symbol, displayName(s), s.isin?.startsWith("INF") ? "etf" : "equity", s.symbol);
+  for (const s of u.indices.values()) add(s.symbol, s.name, "index", s.symbol.replace(/^IDX /, ""));
+  const ranked = rankMatches(query, all);
+  return { results: ranked.slice(0, limit).map(({ symbol, name, kind, fno }) => ({ symbol, name, kind, fno })), more: ranked.length > limit };
+}
+
+export async function searchSymbols(query: string, limit = SEARCH_LIMIT, optionsOnly = false): Promise<SearchResult[]> {
+  return (await searchPage(query, limit, optionsOnly)).results;
 }
 
 /* ------------------------------------------------------------- 52 weeks ---- */

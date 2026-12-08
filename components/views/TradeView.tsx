@@ -18,7 +18,7 @@ import Watchlist from "@/components/Watchlist";
 import OrderPanel from "@/components/OrderPanel";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { SYMBOLS } from "@/lib/symbols";
-import { NO_RECENT_TRADES, NO_TRADES_NOTE, isTradableId } from "@/lib/dynamic-symbols";
+import { NO_RECENT_TRADES, NO_TRADES_NOTE, isChartIndex, isChartableId } from "@/lib/dynamic-symbols";
 import { useWatchSymbols } from "@/components/useWatchSymbols";
 import { aggregateCandles } from "@/lib/history";
 import { computeCustomSeries } from "@/lib/formula";
@@ -74,7 +74,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
 
   // Keep the selected symbol in sync with the /app/trade/[symbol] route segment.
   useEffect(() => {
-    if (symbol && isTradableId(symbol) && symbol !== selected) setSelected(symbol);
+    if (symbol && isChartableId(symbol) && symbol !== selected) setSelected(symbol);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol]);
   // the quote of the symbol on screen, when it is one the app does not chart on its own
@@ -195,7 +195,14 @@ export default function TradeView({ symbol }: { symbol?: string }) {
       <DepthLadder symbol={selected} type={sym.type} />
     </div>
   );
-  const orderPanel = hasPrice ? (
+  // an index (one the app does not chart on its own) has a chart and a quote, and nothing to buy or sell
+  const chartOnly = isChartIndex(selected);
+  const orderPanel = chartOnly ? (
+    <div data-testid="index-note" role="status" className="rounded-xl border border-slate-200 bg-surface p-4 text-[12.5px] leading-relaxed text-slate-600">
+      <p className="font-semibold text-slate-800">An index</p>
+      <p className="mt-1">An index is not something you can buy or sell: Zestoxx shows its live quote and its chart. Paper orders, alerts and GTT are for NSE stocks and ETFs.</p>
+    </div>
+  ) : hasPrice ? (
     <OrderPanel symId={selected} price={price} type={sym.type} cash={cash} holdings={holdings} onTrade={onTrade} />
   ) : (
     <div data-testid="no-price-panel" role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[12.5px] leading-relaxed text-amber-900">
@@ -250,7 +257,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
         tabs={{
           trade: (
             <div className="space-y-3">
-              {hasPrice ? <DrawerTradeButtons symbol={selected} /> : orderPanel}
+              {hasPrice && !chartOnly ? <DrawerTradeButtons symbol={selected} /> : orderPanel}
               {orderBookCard}
             </div>
           ),

@@ -297,6 +297,8 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
   const { addToList } = useZestoxx();
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ symbol: string; name: string }[]>([]);
+  const [more, setMore] = useState(false); // there are results beyond the ones shown
+  const [expanded, setExpanded] = useState(false); // "Show more" was tapped: up to 100 results
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -305,18 +307,24 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/watchlist-search?q=${encodeURIComponent(term)}`);
+        const r = await fetch(`/api/watchlist-search?q=${encodeURIComponent(term)}${expanded ? "&limit=100" : ""}`);
         const data = r.ok ? await r.json() : { results: [] };
-        if (!cancelled) setResults(data.results ?? []);
+        if (!cancelled) {
+          setResults(data.results ?? []);
+          setMore(!!data.more);
+        }
       } catch {
-        if (!cancelled) setResults([]);
+        if (!cancelled) {
+          setResults([]);
+          setMore(false);
+        }
       }
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, expanded]);
 
   const shown = q.trim() ? results.filter((r) => !taken.includes(r.symbol)) : [];
 
@@ -329,6 +337,7 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
+            setExpanded(false);
             setError(null);
           }}
           placeholder="Search any NSE stock or ETF…"
@@ -356,6 +365,11 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
               <Plus size={13} className="shrink-0 text-blue-600" />
             </button>
           ))}
+          {more && !expanded && (
+            <button type="button" data-testid="watchlist-show-more" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-center text-[12px] font-semibold text-blue-600 hover:bg-blue-50">
+              Show more
+            </button>
+          )}
         </div>
       )}
     </div>
