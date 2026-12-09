@@ -825,7 +825,11 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const got = ids.filter((id) => quotes[id]);
       const livePriced = got.filter((id) => quotes[id].state === "live" && (quotes[id].ltp ?? 0) > 0);
       const none = got.filter((id) => quotes[id].state !== "live");
-      livePriced.forEach((id) => quotedRef.current.add(id));
+      livePriced.forEach((id) => {
+        quotedRef.current.add(id);
+        quotedPriceRef.current[id] = quotes[id].ltp as number; // for a history that has not landed yet
+      });
+      none.forEach((id) => delete quotedPriceRef.current[id]); // no price now: none to put on a history either
       setDynState((prev) => {
         const next = { ...prev };
         got.forEach((id) => (next[id] = quotes[id].state));
@@ -942,6 +946,12 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           close: c[4],
           volume: Number.isFinite(c[5]) ? c[5] : 0,
         }));
+        // a quote that got here first goes on the last bar, as it would have had the history come first
+        const p = quotedPriceRef.current[selected];
+        if (p > 0) {
+          const last = candles[candles.length - 1];
+          candles[candles.length - 1] = { ...last, close: p, high: Math.max(last.high, p), low: Math.min(last.low, p) };
+        }
         setHistories((prev) => ({ ...prev, [selected]: candles }));
         setRealHistory((prev) => ({ ...prev, [selected]: true }));
         setLiveSource((prev) => ({ ...prev, [selected]: "live" }));

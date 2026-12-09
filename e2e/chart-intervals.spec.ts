@@ -52,6 +52,28 @@ test("choosing 5 minutes fetches that interval's candles for its usual range and
   await expect(page.getByTestId("ro-open")).toHaveText(bar[1].toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 });
 
+test("before the exchange quote has answered the live bar is not moved: the price seeded from the last daily candle is not a price of the session", async ({ page }) => {
+  await mockMarket(page);
+  // the candle history answers at once, the quote is held: the app has a number for RELIANCE (the last daily close, to start from) but no quote
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/market-data?asset=equity", async (r) => {
+    await held;
+    await r.fallback();
+  });
+  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
+  await expect.poll(async () => (await series(page)).bars, { timeout: 20_000 }).toBeGreaterThan(200);
+  await pickInterval(page, "5m");
+  const rows = candleRows("RELIANCE", "5m", "1D");
+  await plotted(page, rows.length);
+  await page.waitForTimeout(4500); // two or more of the 2-second ticks, with no quote
+  expect((await series(page)).bars, "no bar is started from a price that is not of this session").toBe(rows.length);
+  expect((await series(page)).lastClose).toBe(rows[rows.length - 1][4]);
+  release();
+  await expect.poll(async () => (await series(page)).lastClose, { timeout: 15_000 }).toBe(1500); // and the quote, when it comes, does move it
+});
+
 test("choosing a range fetches that range, and brings an interval that suits it", async ({ page }) => {
   const seen: string[] = [];
   await openTrade(page, "RELIANCE", { seen });

@@ -109,7 +109,8 @@ export default function TradeView({ symbol }: { symbol?: string }) {
   const selection = availability.find((i) => i.id === stored.interval)?.reason ? selectionFrom("1D", null) : stored;
   const explicit = chartSettings.interval !== null || chartSettings.range !== null;
   const useFeed = explicit && dataKind === "live";
-  const feed = useCandles({ enabled: useFeed, symbol: selected, selection, price: live[selected] });
+  // the live price moves the last candle only once the exchange has quoted the symbol: until then the number held for it is the last daily close, seeded to start from
+  const feed = useCandles({ enabled: useFeed, symbol: selected, selection, price: hasFeedQuote(selected) ? live[selected] : undefined });
   // until the first candles for a new choice arrive, the usual daily view stays on screen (with the Loading note), not a blank chart
   const showFeed = useFeed && feed.bars.length > 0;
   const intraday = showFeed && isIntraday(selection.interval);
