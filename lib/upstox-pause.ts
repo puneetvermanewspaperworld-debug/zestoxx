@@ -6,7 +6,10 @@
  * that is not itself paused looks the table up (at most every `LOOKUP_EVERY_MS`, and only for a scope it holds no pause for) before it calls.
  *
  * The table is optional: until it exists (or whenever the database does not answer) every function here works from this instance's memory alone, which
- * is the earlier behaviour. A failed lookup or write is not an error, it is remembered for `DB_RETRY_MS` and the database is left alone until then.
+ * is the earlier behaviour. A failed or timed-out lookup or write is not an error. Each of the two answers to its own retry timer: after a failed or
+ * timed-out lookup, lookups are left alone for `DB_RETRY_MS`, and likewise writes after a failed or timed-out write, so a failed read does not switch
+ * off writes. Neither call waits longer than `pauseTiming.dbTimeoutMs` for the database, so the price routes that ask (and the response to a 429 that
+ * records a pause) never wait on a slow one.
  *
  *   CREATE TABLE IF NOT EXISTS "UpstoxPause" ("scope" TEXT PRIMARY KEY, "until" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now());
  *
@@ -21,10 +24,13 @@ export interface PauseStore {
 
 export const LOOKUP_EVERY_MS = 5_000;
 export const DB_RETRY_MS = 60_000;
+/** The longest a read or a write waits for the database (a field so that tests can shorten it). */
+export const pauseTiming = { dbTimeoutMs: 1_500 };
 
 const until = new Map<string, number>();
 const lastLookup = new Map<string, number>();
-let dbDownUntil = 0;
+let readDownUntil = 0; // no lookups before this time (after a failed or timed-out one)
+let writeDownUntil = 0; // no writes before this time (after a failed or timed-out one)
 let store: PauseStore | null | undefined; // undefined: not chosen yet (the database one is made on first use)
 
 /** The store in use. The default one talks to the database with plain SQL, so nothing here needs the table to be in Prisma's schema. */
@@ -45,6 +51,25 @@ async function theStore(): Promise<PauseStore | null> {
   return store;
 }
 
+/**
+ * Run `work`, but give up on it after `pauseTiming.dbTimeoutMs` (rejecting). Whatever `work` answers later is dropped: nothing here acts on a late result,
+ * so a slow query that finishes after the timeout cannot touch this instance's pause.
+ */
+function within<T>(work: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("the pause table did not answer in time")), pauseTiming.dbTimeoutMs);
+    const done = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => {
+      clearTimeout(timer);
+      f(...a);
+    };
+    try {
+      work().then(done(resolve), done(reject));
+    } catch (e) {
+      done(reject)(e);
+    }
+  });
+}
+
 /** Use another store (tests), or `null` for memory only. */
 export function setPauseStore(s: PauseStore | null): void {
   store = s;
@@ -54,7 +79,8 @@ export function setPauseStore(s: PauseStore | null): void {
 export function resetPauseMemory(): void {
   until.clear();
   lastLookup.clear();
-  dbDownUntil = 0;
+  readDownUntil = 0;
+  writeDownUntil = 0;
 }
 
 const leftSeconds = (ms: number, now: number): number => Math.max(0, Math.ceil((ms - now) / 1000));
@@ -71,31 +97,32 @@ export function pauseSecondsHere(scope: string, now: number = Date.now()): numbe
 export async function pauseSeconds(scope: string, now: number = Date.now()): Promise<number> {
   const here = pauseSecondsHere(scope, now);
   if (here > 0) return here;
-  if (now < dbDownUntil || now - (lastLookup.get(scope) ?? -Infinity) < LOOKUP_EVERY_MS) return 0;
+  if (now < readDownUntil || now - (lastLookup.get(scope) ?? -Infinity) < LOOKUP_EVERY_MS) return 0;
   lastLookup.set(scope, now);
   try {
-    const s = await theStore();
-    if (!s) return 0;
-    const end = await s.read(scope);
-    if (end !== null && end > now) {
-      until.set(scope, end);
-      return leftSeconds(end, now);
-    }
+    const end = await within(async () => {
+      const s = await theStore();
+      return s ? s.read(scope) : null;
+    });
+    // a pause recorded here while the lookup was out (a 429 met meanwhile) is never shortened by what the table said
+    if (end !== null && end > now) until.set(scope, Math.max(until.get(scope) ?? 0, end));
   } catch {
-    dbDownUntil = now + DB_RETRY_MS; // no table yet, or no database: memory only, and do not ask again for a while
+    readDownUntil = now + DB_RETRY_MS; // no table, no database, or too slow: memory only, and do not ask again for a while
   }
-  return 0;
+  return pauseSecondsHere(scope, now);
 }
 
-/** Record that Upstox said 429 on `scope`: paused here at once, and for every other instance as soon as the store has it. Never throws. */
+/** Record that Upstox said 429 on `scope`: paused here at once, and for every other instance as soon as the store has it. Never throws, and waits at most `pauseTiming.dbTimeoutMs` for the database. */
 export async function pauseFor(scope: string, seconds: number, now: number = Date.now()): Promise<void> {
   const end = now + seconds * 1000;
   until.set(scope, Math.max(until.get(scope) ?? 0, end));
-  if (now < dbDownUntil) return;
+  if (now < writeDownUntil) return;
   try {
-    const s = await theStore();
-    if (s) await s.write(scope, end);
+    await within(async () => {
+      const s = await theStore();
+      if (s) await s.write(scope, end);
+    });
   } catch {
-    dbDownUntil = now + DB_RETRY_MS;
+    writeDownUntil = now + DB_RETRY_MS; // the write is not retried for a while; the store keeps the longer pause if a late write does land
   }
 }
