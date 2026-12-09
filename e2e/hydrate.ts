@@ -26,6 +26,15 @@ export async function hydrated(el: Locator, timeout = 30_000): Promise<void> {
  */
 export async function gotoHydrated(page: Page, url: string, { root = "app-content", timeout }: { root?: string; timeout?: number } = {}): Promise<Response | null> {
   const response = await page.goto(url, { waitUntil: "domcontentloaded" });
-  await hydrated(page.getByTestId(root), timeout);
+  await page.getByTestId(root).waitFor({ state: "visible", timeout });
+  // the element is looked up afresh on every check: if React replaces the shell while it hydrates, a node held from before never gets its props
+  await page.waitForFunction(
+    (id) => {
+      const el = document.querySelector(`[data-testid="${id}"]`);
+      return !!el && Object.keys(el).some((k) => k.startsWith("__reactProps"));
+    },
+    root,
+    { timeout: timeout ?? 30_000, polling: 50 }
+  );
   return response; // for a test that looks at the status of the page request
 }

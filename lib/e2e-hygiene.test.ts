@@ -67,6 +67,6 @@ describe("e2e specs open pages with gotoHydrated", () => {
   it("gotoHydrated waits for the root to be hydrated before it returns", () => {
     const src = fs.readFileSync(path.join(E2E, "hydrate.ts"), "utf8");
     assert.match(src, /export async function gotoHydrated\(/);
-    assert.match(src, /await page\.goto\([^)]*\);\s*await hydrated\(page\.getByTestId\(root\)/);
+    assert.match(src, /await page\.goto\([^)]*\);\s*await page\.getByTestId\(root\)\.waitFor\(\{ state: "visible"[\s\S]*__reactProps/);
   });
 });

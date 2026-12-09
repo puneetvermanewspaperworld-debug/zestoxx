@@ -82,7 +82,7 @@ test.describe("an index that the app does not chart on its own opens a chart", (
   });
   test("an index id that is not on the list is a 404, as before", async ({ page }) => {
     await baseMocks(page);
-    const res = await gotoHydrated(page, "/app/trade/IDX%20BAD%3BID");
+    const res = await page.goto("/app/trade/IDX%20BAD%3BID", { waitUntil: "domcontentloaded" }); // raw goto: a 404 page has no app shell to wait for
     expect(res?.status()).toBe(404);
   });
 });

@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function open(page: import("@playwright/test").Page, path: string, ready?: string) {
-  await gotoHydrated(page, path);
+  await page.goto(path, { waitUntil: "domcontentloaded" }); // raw goto: some routes of this sweep (the landing page) have no app shell to wait for
   if (ready) await page.waitForSelector(ready, { timeout: 30_000 }).catch(() => {});
   await hydrated(page.getByTestId("app-content"), 5_000).catch(() => {}); // (the routes of this sweep that have no app shell are only looked at)
   await page.waitForTimeout(ready ? 3500 : 2500);
