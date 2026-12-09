@@ -15,7 +15,7 @@ export const SQUEEZE_RANK = 20;
 /** a retest is looked for in the ten bars after a breakout, within a tenth of a per cent of the broken level */
 export const RETEST_BARS = 10;
 export const RETEST_TOL = 0.001;
-export const MAX_EVENTS = 60;
+export const MAX_EVENTS = 200;
 
 const px = (n: number): string => n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 

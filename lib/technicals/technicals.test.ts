@@ -352,3 +352,88 @@ test("wording: every pattern and event title says 'possible'", () => {
     if (e.group === "candle" || e.group === "breakout" || e.group === "range") assert.match(e.title, /^Possible/, e.title);
   }
 });
+
+/* ------------------------------------------------- runs, age, pivot basis ---- */
+import { groupRuns, runSize, splitByAge, threeMonthsBefore } from "./group";
+import { lastPeriod } from "./pivots";
+import { pivotBasis, pivotLabel } from "./analyze";
+import type { TEvent } from "./events";
+
+const DAY = 86_400_000;
+const ev = (kind: string, index: number, t = T0 + index * DAY): TEvent => ({ id: `x-${kind}-${index}`, group: "breakout", kind, dir: "up", index, t, title: "t", how: "h" });
+
+test("groupRuns: the same kind on adjacent bars is one run; kinds on the same bars do not get in each other's way; nothing is lost", () => {
+  const events = [ev("A", 10), ev("B", 10), ev("A", 9), ev("B", 9), ev("A", 8), ev("A", 5)];
+  const runs = groupRuns(events);
+  assert.deepEqual(runs.map((r) => [r.head.id, runSize(r)]), [["x-A-10", 3], ["x-B-10", 2], ["x-A-5", 1]]);
+  assert.deepEqual(runs[0].more.map((e) => e.index), [9, 8]);
+  assert.equal(runs.reduce((n, r) => n + runSize(r), 0), events.length);
+});
+test("groupRuns: a gap of one bar ends a run", () => {
+  assert.deepEqual(groupRuns([ev("A", 10), ev("A", 8)]).map(runSize), [1, 1]);
+  assert.deepEqual(groupRuns([]), []);
+});
+test("threeMonthsBefore: calendar months, a 31st lands on the last day of a shorter month", () => {
+  assert.equal(threeMonthsBefore(Date.UTC(2026, 10, 11, 4, 0)), "2026-08-11");
+  assert.equal(threeMonthsBefore(Date.UTC(2026, 4, 31, 4, 0)), "2026-02-28");
+  assert.equal(threeMonthsBefore(Date.UTC(2026, 2, 31, 4, 0)), "2025-12-31");
+  assert.equal(threeMonthsBefore(Date.UTC(2026, 0, 15, 4, 0)), "2025-10-15");
+});
+test("splitByAge: three months back from the latest bar, the cut day itself is kept, and a run goes by its newest event", () => {
+  const latest = Date.UTC(2026, 10, 11, 4, 0);
+  const at = (m: number, d: number) => Date.UTC(2026, m, d, 4, 0);
+  const runs = groupRuns([ev("A", 30, at(7, 11)), ev("B", 20, at(7, 10)), ev("C", 12, at(7, 12)), ev("C", 11, at(7, 11)), ev("C", 10, at(7, 10))]);
+  const { recent, older } = splitByAge(runs, latest);
+  assert.deepEqual(recent.map((r) => r.head.kind).sort(), ["A", "C"]); // 11 Aug is in; the C run (12, 11, 10 Aug) stays whole
+  assert.deepEqual(older.map((r) => r.head.kind), ["B"]); // 10 Aug is out
+  assert.equal(recent.find((r) => r.head.kind === "C")?.more.length, 2);
+});
+
+test("lastPeriod: the whole of the latest day", () => {
+  const next = Date.UTC(2026, 10, 12, 4, 0);
+  const bars = [bar(0, 100, 106, 99, 104, 1, 15 * MIN), { t: next, o: 105, h: 109, l: 103, c: 107, v: 1 }, { t: next + 15 * MIN, o: 107, h: 108, l: 101, c: 102, v: 1 }];
+  assert.deepEqual(lastPeriod(bars), { date: "2026-11-12", high: 109, low: 101, close: 102 });
+  assert.equal(lastPeriod([]), null);
+});
+test("pivotBasis: open is today's; shut with the whole day in is for the next session; shut with a gap in the day is neither", () => {
+  const f5 = frameOf("5m");
+  const at = (h: number, m: number) => Date.UTC(2026, 10, 11, h - 5, m - 30); // IST clock time on 11 Nov
+  const shut = { open: false, label: "Market closed" };
+  const open = { open: true, label: "Market open" };
+  const closeBar = [{ t: at(15, 25), o: 1, h: 2, l: 1, c: 1.5, v: 1 }]; // 15:25 to 15:30
+  const earlyBar = [{ t: at(11, 0), o: 1, h: 2, l: 1, c: 1.5, v: 1 }];
+  assert.equal(pivotBasis(closeBar, f5, open), "today");
+  assert.equal(pivotBasis(closeBar, f5, shut), "next-session");
+  assert.equal(pivotBasis(earlyBar, f5, shut), "previous");
+  assert.equal(pivotBasis(earlyBar, frameOf("1D"), shut), "next-session"); // a daily bar is a whole day
+  assert.equal(pivotBasis([], f5, shut), "today");
+  assert.equal(pivotLabel("next-session", "2026-11-13"), "Levels for the next session, from 13 Nov 2026");
+  assert.equal(pivotLabel("today", "2026-11-10"), "Levels for today's session, from 10 Nov 2026");
+});
+test("analyze: shut market, the levels come from the latest whole day and say they are for the next session; open, from the day before", () => {
+  const d1 = Date.UTC(2026, 10, 10, 4, 0);
+  const d2 = Date.UTC(2026, 10, 11, 4, 0);
+  const bars = [{ t: d1, o: 100, h: 105, l: 95, c: 102, v: 1 }, { t: d2, o: 102, h: 110, l: 90, c: 100, v: 1 }];
+  const shut = analyze(bars, frameOf("1D"), d2 + 12 * 3600_000, { open: false, label: "Market closed" });
+  assert.equal(shut.pivots?.basis, "next-session");
+  assert.equal(shut.pivots?.label, "Levels for the next session, from 11 Nov 2026");
+  assert.deepEqual(shut.pivots?.levels, classicPivots(110, 90, 100));
+  const open = analyze(bars, frameOf("1D"), d2 + 3600_000, { open: true, label: "Market open" });
+  assert.equal(open.pivots?.basis, "today");
+  assert.equal(open.pivots?.label, "Levels for today's session, from 10 Nov 2026");
+  assert.deepEqual(open.pivots?.levels, classicPivots(105, 95, 102));
+  // one whole day and the market shut: there are levels (before, with one day there were none)
+  assert.ok(analyze(bars.slice(1), frameOf("1D"), d2 + 12 * 3600_000, { open: false, label: "Market closed" }).pivots);
+  // one day while open: no day before it, so none
+  assert.equal(analyze(bars.slice(1), frameOf("1D"), d2 + 3600_000, { open: true, label: "Market open" }).pivots, null);
+});
+test("analyze: the pivot crossings among the events still use the levels of the day before each day, whatever the page shows", () => {
+  const d1 = Date.UTC(2026, 10, 10, 4, 0);
+  const d2 = Date.UTC(2026, 10, 11, 4, 0);
+  const bars = [{ t: d1, o: 100, h: 105, l: 95, c: 100, v: 1 }, { t: d2, o: 99, h: 103, l: 98, c: 99.5, v: 1 }, { t: d2 + 15 * MIN, o: 99.5, h: 101.5, l: 99, c: 101, v: 1 }];
+  const a = analyze(bars, frameOf("15m"), d2 + 12 * 3600_000, { open: false, label: "Market closed" });
+  assert.equal(a.pivots?.basis, "previous"); // the day's bars stop at 09:45
+  const cross = a.events.find((e) => e.group === "pivot");
+  assert.ok(cross);
+  assert.match(cross.how, /high, low and close of 2026-11-10/);
+});

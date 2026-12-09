@@ -17,6 +17,7 @@ import { istDay } from "@/lib/technicals/pivots";
 import { rsiZone } from "@/lib/technicals/reads";
 import type { TBar } from "@/lib/technicals/indicators";
 import type { TEvent } from "@/lib/technicals/events";
+import { groupRuns, runSize, splitByAge, type EventRun } from "@/lib/technicals/group";
 
 /**
  * Technicals for one symbol: counts of indicators, classic pivot levels, average crossovers, RSI, a breakout watch and a dated list of events, all worked
@@ -91,9 +92,12 @@ function Counts({ a }: { a: Analysis }) {
 
 function Pivots({ a }: { a: Analysis }) {
   return (
-    <Card id="tech-pivots" title="Pivot levels" note="Classic pivots: worked out from the previous day's high, low and close.">
+    <Card id="tech-pivots" title="Pivot levels" note="Classic pivots: worked out from one day's high, low and close.">
       {a.pivots ? (
         <>
+          <p data-testid="pivot-label" className="text-[13px] font-semibold text-slate-800">
+            {a.pivots.label}
+          </p>
           <p data-testid="pivot-source" className="mb-1 text-[12px] text-slate-600">
             From {fmtDay(a.pivots.period.date)}: high {px(a.pivots.period.high)}, low {px(a.pivots.period.low)}, close {px(a.pivots.period.close)}.
           </p>
@@ -197,49 +201,108 @@ const DIR_DOT = { up: "bg-emerald-500", down: "bg-rose-500", neutral: "bg-slate-
 
 function Events({ a, frame }: { a: Analysis; frame: Frame }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [showOlder, setShowOlder] = useState(false);
   const win = (idx: number, before: number, after: number) => {
     const from = Math.max(0, idx - before);
     const to = Math.min(a.closed.length, idx + after + 1);
     return { bars: a.closed.slice(from, to), mark: idx - from };
   };
+  const { recent, older } = useMemo(() => {
+    const latest = a.closed.length ? a.closed[a.closed.length - 1].t : 0;
+    return splitByAge(groupRuns(a.events), latest);
+  }, [a.events, a.closed]);
+  const olderCount = older.reduce((n, r) => n + runSize(r), 0);
+  const unit = frame.barSeconds === null ? "day" : "bar";
+  const toggleRun = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const row = (e: TEvent, nested = false) => {
+    const isOpen = open === e.id;
+    const small = win(e.index, 17, 6);
+    const big = win(e.index, 30, 10);
+    return (
+      <li key={e.id} data-testid={`event-${e.id}`} className={nested ? "border-l-2 border-slate-100 pl-2" : undefined}>
+        <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.id)} className="flex min-h-[56px] w-full items-center justify-between gap-3 py-2 text-left">
+          <span className="min-w-0">
+            <span className="flex items-start gap-1.5 text-[13.5px] font-medium leading-snug text-slate-900">
+              <span aria-hidden className={`mt-[7px] inline-block h-2 w-2 shrink-0 rounded-full ${DIR_DOT[e.dir]}`} />
+              <span>{e.title}</span>
+            </span>
+            <span className="mt-0.5 block pl-3.5 text-[12px] text-slate-500">{when(e.t, frame)}</span>
+          </span>
+          <MiniChart bars={small.bars} mark={small.mark} width={96} height={44} label={`Candles around: ${e.title}`} testId={`event-chart-${e.id}`} />
+        </button>
+        {isOpen && (
+          <div data-testid={`event-how-${e.id}`} className="pb-3 pl-3.5">
+            <p className="text-[12.5px] font-medium text-slate-700">How it was detected</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-slate-700">{e.how}</p>
+            <div className="mt-2 overflow-hidden rounded-lg bg-slate-50">
+              <MiniChart bars={big.bars} mark={big.mark} width={300} height={120} label={`Larger candles around: ${e.title}`} />
+            </div>
+            <p className="mt-1 text-[11.5px] text-slate-500">Possible, not certain: a shape or a crossing describes what the candles did, not what comes next.</p>
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  const run = (r: EventRun) => {
+    const id = r.head.id;
+    const isOpen = expanded.has(id);
+    return (
+      <React.Fragment key={id}>
+        {row(r.head)}
+        {r.more.length > 0 && (
+          <li data-testid={`run-${id}`} className="py-0.5">
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              data-testid={`run-more-${id}`}
+              onClick={() => toggleRun(id)}
+              className="min-h-[44px] w-full rounded-lg bg-slate-50 px-3 text-left text-[13px] font-medium text-slate-700"
+            >
+              {isOpen ? `Hide the ${r.more.length} earlier ${unit}${r.more.length === 1 ? "" : "s"}` : `and ${r.more.length} more ${unit}${r.more.length === 1 ? "" : "s"}`}
+            </button>
+            {isOpen && <ul className="mt-1">{r.more.map((e) => row(e, true))}</ul>}
+          </li>
+        )}
+      </React.Fragment>
+    );
+  };
+
   return (
-    <Card id="tech-events" title="Events" note="Dated, newest first, from the closed bars. Tap one to see how it was detected.">
+    <Card id="tech-events" title="Events" note="Dated, newest first, from the closed bars. The last three months are shown. Tap one to see how it was detected.">
       {a.events.length === 0 ? (
         <p data-testid="events-none" className="text-[13px] text-slate-600">
           No events found in these {a.closed.length} closed bars.
         </p>
       ) : (
-        <ul className="divide-y divide-slate-100">
-          {a.events.map((e: TEvent) => {
-            const isOpen = open === e.id;
-            const small = win(e.index, 17, 6);
-            const big = win(e.index, 30, 10);
-            return (
-              <li key={e.id} data-testid={`event-${e.id}`}>
-                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.id)} className="flex min-h-[56px] w-full items-center justify-between gap-3 py-2 text-left">
-                  <span className="min-w-0">
-                    <span className="flex items-start gap-1.5 text-[13.5px] font-medium leading-snug text-slate-900">
-                      <span aria-hidden className={`mt-[7px] inline-block h-2 w-2 shrink-0 rounded-full ${DIR_DOT[e.dir]}`} />
-                      <span>{e.title}</span>
-                    </span>
-                    <span className="mt-0.5 block pl-3.5 text-[12px] text-slate-500">{when(e.t, frame)}</span>
-                  </span>
-                  <MiniChart bars={small.bars} mark={small.mark} width={96} height={44} label={`Candles around: ${e.title}`} testId={`event-chart-${e.id}`} />
-                </button>
-                {isOpen && (
-                  <div data-testid={`event-how-${e.id}`} className="pb-3 pl-3.5">
-                    <p className="text-[12.5px] font-medium text-slate-700">How it was detected</p>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-slate-700">{e.how}</p>
-                    <div className="mt-2 overflow-hidden rounded-lg bg-slate-50">
-                      <MiniChart bars={big.bars} mark={big.mark} width={300} height={120} label={`Larger candles around: ${e.title}`} />
-                    </div>
-                    <p className="mt-1 text-[11.5px] text-slate-500">Possible, not certain: a shape or a crossing describes what the candles did, not what comes next.</p>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {recent.length === 0 && (
+            <p data-testid="events-none-recent" className="text-[13px] text-slate-600">
+              No events in the last three months.
+            </p>
+          )}
+          <ul className="divide-y divide-slate-100">{recent.map(run)}</ul>
+          {olderCount > 0 && (
+            <button
+              type="button"
+              aria-expanded={showOlder}
+              data-testid="events-show-older"
+              onClick={() => setShowOlder((v) => !v)}
+              className="mt-2 min-h-[44px] w-full rounded-lg border border-slate-300 px-4 text-[13px] font-semibold text-slate-800"
+            >
+              {showOlder ? "Hide older events" : `Show older events (${olderCount})`}
+            </button>
+          )}
+          {showOlder && <ul data-testid="events-older" className="mt-1 divide-y divide-slate-100">{older.map(run)}</ul>}
+        </>
       )}
     </Card>
   );
