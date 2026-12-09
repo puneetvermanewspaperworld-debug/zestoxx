@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchUpstoxQuotes, quoteBackoffSeconds } from "./upstox";
+import { quoteBackoffSeconds } from "./upstox";
+import { fetchUpstoxQuotes } from "./price-cache";
 
 test("the quote call stops on a 429 and does not ask Upstox again until the Retry-After has passed", async () => {
   const real = globalThis.fetch;

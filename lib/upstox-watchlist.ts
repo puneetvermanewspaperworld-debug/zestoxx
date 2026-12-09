@@ -1,9 +1,11 @@
 import { fetchQuotesBatch, upstoxToken, type RawQuote } from "./upstox";
+import { pricesFor } from "./price-cache";
 import { equityMovers, getUniverse, memoized, type StockInfo, type Universe } from "./upstox-movers";
 import { titleCase } from "./movers";
 import { OPTION_UNDERLYINGS } from "./upstox";
 import { rankMatches, type Candidate } from "./search-match";
 import { spendUpstoxCall } from "./upstox-budget";
+import { BudgetUsedError } from "./fresh";
 import { pauseFor, pauseSeconds } from "./upstox-pause";
 import type { PopularList, SearchResult, WatchRow } from "./watchlists";
 
@@ -32,17 +34,32 @@ const row = (s: StockInfo, q: RawQuote): WatchRow => ({
   volume: q.volume,
 });
 
-/** Rows for the given symbols, in the order asked. Unknown or untraded symbols drop out. */
-export async function quoteRows(token: string, symbols: string[]): Promise<WatchRow[]> {
+/**
+ * Rows for the given symbols, in the order asked, each with `at`, the time its price was read. Unknown or untraded symbols drop out. The prices come from
+ * the shared read in price-cache.ts (none older than 3 s); `at` of the answer is the oldest of the rows. When the call budget is nearly used the rows
+ * held are given (`stale`) with the time they were really read, and a symbol never read is left out.
+ */
+export async function quoteRowsAt(token: string, symbols: string[]): Promise<{ rows: WatchRow[]; at: number; maxAgeMs: number; stale: boolean }> {
   const u = await getUniverse();
   const infos = symbols.map((sym) => u.bySymbol.get(sym) ?? u.indices.get(sym)).filter((s): s is StockInfo => !!s);
-  const quotes = await fetchQuotesBatch(token, infos.map((s) => s.key));
+  const priced = await pricesFor(token, infos.map((s) => s.key), { allowStale: true });
   const out: WatchRow[] = [];
+  let at = Infinity;
   for (const s of infos) {
-    const q = quotes.get(s.key);
-    if (q && q.ltp > 0) out.push(row(s, q));
+    const h = priced.quotes.get(s.key);
+    if (h?.quote && h.quote.ltp > 0) {
+      out.push({ ...row(s, h.quote), at: h.at });
+      at = Math.min(at, h.at);
+    }
   }
-  return out;
+  return { rows: out, at: Number.isFinite(at) ? at : Date.now(), maxAgeMs: priced.maxAgeMs, stale: priced.stale };
+}
+
+/** `quoteRowsAt`, the rows only (a caller that has no place for a time; it is refused when the call budget is nearly used rather than given old prices). */
+export async function quoteRows(token: string, symbols: string[]): Promise<WatchRow[]> {
+  const r = await quoteRowsAt(token, symbols);
+  if (r.stale) throw new BudgetUsedError("ltp");
+  return r.rows;
 }
 
 /** How many results a search shows to begin with, and the most it will ever give (the "show more" button asks for the larger). */

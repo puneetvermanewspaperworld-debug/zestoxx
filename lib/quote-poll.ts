@@ -1,10 +1,11 @@
 /**
  * How often the app's own price feeds (/api/market-data: the exchange indices and stocks, and crypto) are asked again. Pure, so it is tested without a browser.
  *
- * The server answers the exchange feed from one cached Upstox call (cached 10 s, shared by everyone), so asking every few seconds while the market is open
- * does not raise the rate at which Upstox is called; and a feed that is failing (an error, or nothing priced: no token, a rate limit) is asked less and less often.
+ * The server answers every price request from one shared read of Upstox (lib/price-cache.ts: nothing older than 3 s is served, and one call reads what everyone
+ * has asked for lately), so asking every 3 s while the market is open does not raise the rate at which Upstox is called with the number of tabs or lists; and a
+ * feed that is failing (an error, or nothing priced: no token, a rate limit) is asked less and less often.
  */
-export const EQUITY_OPEN_POLL_MS = 5_000;
+export const EQUITY_OPEN_POLL_MS = 3_000;
 /** the market is shut: prices do not move, so only look now and then, to notice the opening */
 export const EQUITY_CLOSED_POLL_MS = 60_000;
 /** crypto trades round the clock; its feed is cached 15 s on the server */

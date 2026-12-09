@@ -24,6 +24,7 @@ import { aggregateCandles } from "@/lib/history";
 import { computeCustomSeries } from "@/lib/formula";
 import { PULSE_BASIS, pulseFor } from "@/lib/pulse";
 import DataBadge from "@/components/DataBadge";
+import QuoteAge from "@/components/QuoteAge";
 import { fmt, fmtSigned } from "@/lib/helpers";
 import { useChartSettings } from "@/components/chart/useChartSettings";
 import { useCandles } from "@/components/chart/useCandles";
@@ -70,6 +71,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
     hasFeedQuote,
     hasRealHistory,
     quoteStateOf,
+    quoteAtFor,
   } = useZestoxx();
 
   // Keep the selected symbol in sync with the /app/trade/[symbol] route segment.
@@ -297,6 +299,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
                 </span>
                 {pulsePill}
                 {liveSource[selected] === "live" && <DataBadge source="live" type={sym.type} />}
+                {hasPrice && <QuoteAge at={quoteAtFor(selected)} />}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
