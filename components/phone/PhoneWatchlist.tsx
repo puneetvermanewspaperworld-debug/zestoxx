@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmtFor, fmtSigned } from "@/lib/helpers";
-import { fmtQuoteTime } from "@/lib/last-quotes";
 import { MAX_LIST_NAME, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, STARTER_WATCHLIST_NAMES, type SearchResult } from "@/lib/watchlists";
 import SymbolSheet from "./SymbolSheet";
 import { useRowQuotes } from "./useRowQuotes";
@@ -146,7 +145,7 @@ export default function PhoneWatchlist() {
                       {q.price == null ? "--" : fmtFor(s, q.price, q.type)}
                     </span>
                     <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono leading-tight " + (q.asOf != null ? "text-[12px] text-slate-500" : "text-[13px] " + tone(q.changePct))}>
-                      {q.asOf != null ? `last seen ${fmtQuoteTime(q.asOf)}` : q.changePct == null ? "--" : fmtSigned(q.changePct, 2, "%")}
+                      {q.stamp != null ? q.stamp : q.changePct == null ? "--" : fmtSigned(q.changePct, 2, "%")}
                     </span>
                   </span>
                 </button>

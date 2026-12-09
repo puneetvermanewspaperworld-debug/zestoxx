@@ -29,11 +29,12 @@ const tone = (n: number) => (n > 0 ? "text-emerald-600" : n < 0 ? "text-rose-500
 
 /** An index's card: its price and change, and an "Expiry today" tag when its nearest option expiry is today. Tapping opens its chart. */
 function IndexCard({ id, title }: { id: "NIFTY50" | "BANKNIFTY" | "SENSEX"; title: string }) {
-  const { live, chgFor } = useZestoxx();
+  const { live, chgFor, hasFeedQuote } = useZestoxx();
   const expiryToday = useExpiryToday(id === "SENSEX" ? "NIFTY50" : id);
   const showTag = id !== "SENSEX" && expiryToday === true;
   const sym = SYMBOL_MAP[id];
-  const chg = chgFor(id);
+  const real = live[id] > 0 && hasFeedQuote(id);
+  const chg = real ? chgFor(id) : 0;
   return (
     <Link href={`/app/trade/${id}`} data-testid={`index-card-${id}`} className="flex min-h-[44px] min-w-[150px] flex-1 flex-col rounded-xl border border-slate-200 bg-surface p-3">
       <span className="flex items-center justify-between gap-2">
@@ -45,7 +46,7 @@ function IndexCard({ id, title }: { id: "NIFTY50" | "BANKNIFTY" | "SENSEX"; titl
         )}
       </span>
       <span className="mt-1 font-mono text-[17px] font-semibold text-slate-900">{live[id] > 0 ? fmt(live[id], sym.type) : "--"}</span>
-      <span className={"font-mono text-[12px] " + tone(chg)}>{fmtSigned(chg, 2, "%")}</span>
+      <span className={"font-mono text-[12px] " + (real ? tone(chg) : "text-slate-400")}>{real ? fmtSigned(chg, 2, "%") : "--"}</span>
     </Link>
   );
 }

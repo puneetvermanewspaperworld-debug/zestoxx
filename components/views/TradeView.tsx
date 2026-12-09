@@ -281,14 +281,14 @@ export default function TradeView({ symbol }: { symbol?: string }) {
                 <span
                   className={
                     "flex items-center gap-1 font-mono text-[13px] " +
-                    (chg >= 0 ? "text-emerald-500" : "text-rose-500")
+                    (!hasPrice ? "text-slate-400" : chg >= 0 ? "text-emerald-500" : "text-rose-500")
                   }
                 >
-                  {chg >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                  {fmtSigned(chg, 2, "%")}
+                  {!hasPrice ? null : chg >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                  {!hasPrice ? "--" : fmtSigned(chg, 2, "%")}
                 </span>
                 {pulsePill}
-                <DataBadge source={liveSource[selected]} type={sym.type} />
+                {liveSource[selected] === "live" && <DataBadge source="live" type={sym.type} />}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">

@@ -35,20 +35,27 @@ function SortHead({
 }
 
 export default function MarketsView() {
-  const { live, histories, chgFor, setSelected, setActiveView } = useZestoxx();
+  const { live, histories, chgFor, hasFeedQuote, setSelected, setActiveView } = useZestoxx();
   const [sortKey, setSortKey] = useState<SortKey>("chg");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [view, setView] = useState<"table" | "heatmap">("table");
 
   const rows = SYMBOLS.map((s) => {
-    const candles = histories[s.id];
-    const price = live[s.id];
-    const chg = chgFor(s.id);
-    const dayHigh = Math.max(...candles.slice(-24).map((c) => c.high));
-    const dayLow = Math.min(...candles.slice(-24).map((c) => c.low));
-    const volume = candles.slice(-24).reduce((s2, c) => s2 + c.volume, 0);
+    // a price, a change and a range exist only once a real feed has answered for the symbol: until then they are null and show "--"
+    const candles = histories[s.id]?.slice(-24) ?? [];
+    const price: number | null = live[s.id] > 0 ? live[s.id] : null;
+    const chg: number | null = price != null && hasFeedQuote(s.id) ? chgFor(s.id) : null;
+    const dayHigh: number | null = candles.length ? Math.max(...candles.map((c) => c.high)) : null;
+    const dayLow: number | null = candles.length ? Math.min(...candles.map((c) => c.low)) : null;
+    const volume: number | null = candles.length ? candles.reduce((s2, c) => s2 + c.volume, 0) : null;
     return { ...s, price, chg, dayHigh, dayLow, volume };
-  }).sort((a, b) => (sortDir === "desc" ? b[sortKey] - a[sortKey] : a[sortKey] - b[sortKey]));
+  }).sort((a, b) => {
+    // rows with no value go last, whichever way it is sorted
+    const x = a[sortKey];
+    const y = b[sortKey];
+    if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+    return sortDir === "desc" ? y - x : x - y;
+  });
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir((d) => (d === "desc" ? "asc" : "desc"));
@@ -122,16 +129,15 @@ export default function MarketsView() {
                   <td
                     className={
                       "px-3 py-2.5 text-right font-mono " +
-                      (r.chg >= 0 ? "text-emerald-500" : "text-rose-500")
+                      (r.chg == null ? "text-slate-400" : r.chg >= 0 ? "text-emerald-500" : "text-rose-500")
                     }
                   >
-                    {r.chg >= 0 ? "+" : ""}
-                    {r.chg.toFixed(2)}%
+                    {r.chg == null ? "--" : `${r.chg >= 0 ? "+" : ""}${r.chg.toFixed(2)}%`}
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono text-slate-500">{fmt(r.dayHigh, r.type)}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-slate-500">{fmt(r.dayLow, r.type)}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-slate-500">
-                    {(r.volume / 1000).toFixed(0)}k
+                    {r.volume == null ? "--" : `${(r.volume / 1000).toFixed(0)}k`}
                   </td>
                 </tr>
               ))}
@@ -141,9 +147,11 @@ export default function MarketsView() {
       ) : (
         <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-3 lg:grid-cols-4">
           {rows.map((r) => {
-            const intensity = Math.min(1, Math.abs(r.chg) / 4);
+            const intensity = r.chg == null ? 0 : Math.min(1, Math.abs(r.chg) / 4);
             const bg =
-              r.chg >= 0
+              r.chg == null
+                ? "rgb(var(--heat-up) / 0.04)"
+                : r.chg >= 0
                 ? `rgb(var(--heat-up) / ${0.12 + intensity * 0.55})`
                 : `rgb(var(--heat-down) / ${0.12 + intensity * 0.55})`;
             return (
@@ -159,8 +167,7 @@ export default function MarketsView() {
                 <div className="text-[13px] font-semibold text-slate-900">{r.id}</div>
                 <div className="mt-1 font-mono text-[11.5px] text-slate-700">{fmt(r.price, r.type)}</div>
                 <div className="font-mono text-[13px] font-semibold text-slate-900">
-                  {r.chg >= 0 ? "+" : ""}
-                  {r.chg.toFixed(2)}%
+                  {r.chg == null ? "--" : `${r.chg >= 0 ? "+" : ""}${r.chg.toFixed(2)}%`}
                 </div>
               </div>
             );

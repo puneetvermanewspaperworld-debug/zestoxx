@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { upstoxToken } from "@/lib/upstox";
-import { memoized } from "@/lib/upstox-movers";
+import { cacheControlFor, freshMemo } from "@/lib/fresh";
 import { popularRows, quoteRows } from "@/lib/upstox-watchlist";
 import { MAX_SYMBOLS_PER_LIST, POPULAR_BY_ID, isWatchSymbol, type WatchlistResponse } from "@/lib/watchlists";
 
@@ -12,8 +12,9 @@ import { MAX_SYMBOLS_PER_LIST, POPULAR_BY_ID, isWatchSymbol, type WatchlistRespo
  *
  * Answers `{source:"live", asOf, rows, note?}` or `{source:"unavailable"}` (HTTP 200 — the
  * UI shows an honest empty state instead of invented prices). Computed at most once per
- * 15 s per list per server instance, and CDN-cacheable for the same time, because Upstox's
- * rate limit is shared across everyone on the token.
+ * 15 s per list per server instance, and CDN-cacheable for what is left of that time (no stale-while-revalidate: a price is never older than
+ * 15 s whoever asks), because Upstox's rate limit is shared across everyone on the token. `asOf` is when the prices were fetched, not when
+ * this response was built.
  */
 const TTL = 15_000;
 
@@ -58,10 +59,10 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { rows, note } = await memoized(cacheKey, TTL, compute);
+    const { value: { rows, note }, at } = await freshMemo(cacheKey, TTL, compute);
     return NextResponse.json(
-      { source: "live", asOf: new Date().toISOString(), rows, note } satisfies WatchlistResponse,
-      { headers: { "Cache-Control": "public, s-maxage=15" } }
+      { source: "live", asOf: new Date(at).toISOString(), rows, note } satisfies WatchlistResponse,
+      { headers: { "Cache-Control": cacheControlFor(at, TTL) } }
     );
   } catch (err) {
     console.error(`[/api/watchlist] ${cacheKey} failed:`, err);

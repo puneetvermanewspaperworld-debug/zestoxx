@@ -26,7 +26,7 @@ import {
 } from "@/lib/fno/engine";
 import type { OptType } from "@/lib/fno/pricing";
 import { explain, slopeText } from "@/lib/fno/explain";
-import { TONE_CLASS, compact, gammaStr, nf, pct, rs, rsS, tone } from "@/lib/fno/format";
+import { TONE_CLASS, compact, gammaStr, nf, pct, pointWord, rs, rsS, tone } from "@/lib/fno/format";
 import { UNDERLYINGS, UNDERLYING_IDS } from "@/lib/fno/lots";
 import { expiresToday, quoteFromSnapshot, snapshotForward, type FnoSource } from "@/lib/fno/snapshot";
 import { resolveValuation, whyManual } from "@/lib/indexpe/valuation";
@@ -101,7 +101,9 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
   );
 }
 
-const BADGE: Record<FnoSource | "manual", { text: string; cls: string; dot: string }> = {
+const BADGE: Record<FnoSource | "manual" | "loading" | "unavailable", { text: string; cls: string; dot: string }> = {
+  loading: { text: "Loading prices...", cls: "bg-slate-100 text-slate-600", dot: "bg-slate-400" },
+  unavailable: { text: "Prices unavailable", cls: "bg-slate-100 text-slate-600", dot: "bg-slate-400" },
   live: { text: "Live feed", cls: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
   delayed: { text: "Delayed feed", cls: "bg-sky-50 text-sky-700", dot: "bg-sky-500" },
   simulated: { text: "Simulated feed", cls: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
@@ -174,7 +176,7 @@ const saveMode = (mode: PriceMode) => {
 export default function FnoView() {
   const [und, setUnd] = useState("NIFTY");
   const [expiry, setExpiry] = useState<string | null>(null);
-  const { snap, loading, feedLost } = useFnoSnapshot(und, expiry);
+  const { snap, loading, feedLost, updating } = useFnoSnapshot(und, expiry);
   // `feed` is the latest answer and keeps refreshing in the background. The analysis is priced from `fz.snap`, one snapshot
   // held still until the user acts (Update to live prices, a trade edit, another expiry or underlying), so no number moves under them.
   const feed = snap && snap.underlying === und ? snap : null;
@@ -261,7 +263,8 @@ export default function FnoView() {
   // The Live / Frozen choice is kept for the session; going Live re-prices at once (the exit scenario you chose is left alone).
   const chooseMode = (mode: PriceMode) => { saveMode(mode); dispatch({ type: "setMode", mode, feed }); };
 
-  const badgeKey: FnoSource | "manual" = manual ? "manual" : (live?.source ?? "simulated");
+  // Before the first answer the badge says nothing about the source (no "Simulated feed" while loading); "Simulated feed" is only for an answer that really is simulated.
+  const badgeKey: FnoSource | "manual" | "loading" | "unavailable" = manual ? "manual" : live ? live.source : loading || updating ? "loading" : "unavailable";
   const badge = BADGE[badgeKey];
   const name = info.name;
   const mk = useMarketStatus();
@@ -289,7 +292,7 @@ export default function FnoView() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className={"flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold " + badge.cls}>
+            <span data-testid="fno-badge" className={"flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold " + badge.cls}>
               <span className={"h-1.5 w-1.5 rounded-full " + badge.dot} />
               {badge.text}
             </span>
@@ -316,6 +319,7 @@ export default function FnoView() {
             <p data-testid="priced-at" className="text-[13px] font-semibold text-slate-800">
               {pricedAtText(live)}
             </p>
+            {updating && <span data-testid="updating-prices" role="status" className="text-[12px] font-semibold text-amber-700">Updating prices...</span>}
             {fz.mode === "frozen" && feedAhead ? (
               <button
                 type="button"
@@ -357,7 +361,7 @@ export default function FnoView() {
 
       {!market || !live ? (
         <div className="h-[320px] animate-pulse rounded-xl bg-slate-50" aria-busy="true">
-          {loading ? null : <p className="p-6 text-[12.5px] text-slate-500">Couldn’t load market data.</p>}
+          {updating ? <p data-testid="updating-prices" role="status" className="p-6 text-[12.5px] text-slate-500">Updating prices...</p> : loading ? <p data-testid="loading-prices" role="status" className="p-6 text-[12.5px] text-slate-500">Loading prices...</p> : <p className="p-6 text-[12.5px] text-slate-500">Couldn’t load market data.</p>}
         </div>
       ) : (
         <>
@@ -646,7 +650,7 @@ function Analysis({
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[12.5px] leading-snug text-slate-700">
             <span>
               <b>Exit scenario:</b> {name} at {nf(exitSpot, 2)} ({pct((exitSpot / m.spot - 1) * 100)}), {m.exitStyle === "expire" ? "held to expiry" : d >= m.dte - 1e-9 ? "squared off at expiry" : `squared off after ${nf(d, d % 1 ? 2 : 0)} day${d === 1 ? "" : "s"}`}
-              {dIV ? `, volatility ${dIV > 0 ? "up " : "down "}${Math.abs(dIV)} points` : ", volatility unchanged"}.
+              {dIV ? `, volatility ${dIV > 0 ? "up " : "down "}${Math.abs(dIV)} ${pointWord(dIV)}` : ", volatility unchanged"}.
             </span>
             <button type="button" onClick={resetExit} className="min-h-[44px] text-[12px] font-medium text-blue-600 hover:underline md:min-h-0">Reset exit</button>
           </p>
