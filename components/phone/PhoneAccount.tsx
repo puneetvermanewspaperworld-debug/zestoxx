@@ -3,6 +3,7 @@
 import React from "react";
 import AccountPanel from "@/components/AccountPanel";
 import AppearanceSettings from "@/components/AppearanceSettings";
+import LegalLinks from "@/components/LegalLinks";
 import PrivacyEye from "@/components/PrivacyEye";
 import { usePrivacy } from "@/components/usePrivacy";
 import { useZestoxx } from "@/components/ZestoxxProvider";
@@ -48,6 +49,7 @@ export default function PhoneAccount() {
       </section>
       <AppearanceSettings />
       <AccountPanel />
+      <LegalLinks />
     </div>
   );
 }
