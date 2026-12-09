@@ -135,18 +135,19 @@ describe("theme choices", () => {
     return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
   };
 
-  it("nothing stored means dark, the default blue, normal up and down colours, and the chart following the app", () => {
+  it("nothing stored means light, the default blue, normal up and down colours, and the chart following the app", () => {
     assert.deepEqual(parsePrefs(null), DEFAULT_PREFS);
     assert.deepEqual(parsePrefs("{ broken"), DEFAULT_PREFS);
-    assert.deepEqual(DEFAULT_PREFS, { mode: "dark", accent: { id: "blue" }, colourBlind: false, chart: "match" });
+    assert.deepEqual(DEFAULT_PREFS, { mode: "light", accent: { id: "blue" }, colourBlind: false, chart: "match" });
   });
   it("a device that already saved its appearance keeps it: Light, Dark and Device stay as chosen, and a saved \"not chosen\" chart stays that", () => {
     for (const mode of ["light", "dark", "device"] as const) assert.equal(parsePrefs(serialize({ ...DEFAULT_PREFS, mode })).mode, mode);
-    // a record written before the defaults changed: light, the default accent, the chart not chosen
+    // a record written before the chart setting had a default: light, the default accent, the chart not chosen
     const old = JSON.stringify({ v: 1, mode: "light", accent: { id: "blue" }, cb: false, colourBlind: false, chart: null, vars: {} });
     assert.deepEqual(parsePrefs(old), { mode: "light", accent: { id: "blue" }, colourBlind: false, chart: null });
     // only a part that is missing or invalid takes the new default
-    assert.equal(parsePrefs({ accent: { id: "teal" } }).mode, "dark");
+    assert.equal(parsePrefs({ accent: { id: "teal" } }).mode, "light");
+    assert.equal(parsePrefs({ mode: "dark" }).mode, "dark", "a saved Dark stays Dark");
     assert.equal(parsePrefs({ mode: "light" }).chart, "match");
   });
   it("what is stored comes back the same, and bad parts fall back one by one", () => {
@@ -208,11 +209,13 @@ describe("theme choices", () => {
     assert.equal(Object.keys(r.style).length, Object.keys(accentVars(p)).length);
     assert.equal(run(serialize({ ...p, mode: "device" }), true).attrs["data-theme"], "dark");
     assert.equal(run(serialize({ ...p, mode: "device" }), false).attrs["data-theme"], "light");
-    const dflt = { attrs: { "data-theme": "dark", "data-chart": "match" }, style: {} };
-    assert.deepEqual(run(null), dflt, "nothing stored: dark, and the chart follows the app");
+    const dflt = { attrs: { "data-theme": "light", "data-chart": "match" }, style: {} };
+    assert.deepEqual(run(null), dflt, "nothing stored: light, and the chart follows the app");
+    assert.deepEqual(run(null, true), dflt, "nothing stored on a dark system: still light, the device is not asked");
     assert.deepEqual(run("{ not json"), dflt, "unreadable: the same");
     assert.deepEqual(run(JSON.stringify({ v: 1, mode: "light", chart: null })).attrs, { "data-theme": "light" }, "a record saved before the defaults changed keeps its light mode and its unchosen chart");
-    assert.equal(run(JSON.stringify({ accent: { id: "teal" } })).attrs["data-theme"], "dark", "a record with no mode is dark");
+    assert.equal(run(JSON.stringify({ accent: { id: "teal" } })).attrs["data-theme"], "light", "a record with no mode is light");
+    assert.equal(run(JSON.stringify({ mode: "dark" })).attrs["data-theme"], "dark", "a saved Dark stays Dark");
     assert.equal(run(JSON.stringify({ mode: "device" }), true).attrs["data-theme"], "dark");
     assert.equal(run(JSON.stringify({ mode: "device" }), false).attrs["data-theme"], "light");
     const evil = run(JSON.stringify({ mode: "dark", vars: { "--accent-solid": "#112233", "background": "url(x)", "--accent-x": "red", "--other": "#ffffff" } }));

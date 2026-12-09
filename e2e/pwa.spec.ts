@@ -24,7 +24,7 @@ test("the page links the manifest, the iPhone icon and a theme colour", async ({
   await openApp(page, "/app/watchlist", account());
   await expect(page.locator('head link[rel="manifest"]')).toHaveAttribute("href", /manifest\.webmanifest/);
   await expect(page.locator('head link[rel="apple-touch-icon"]')).toHaveCount(1);
-  await expect(page.locator('head meta[name="theme-color"]')).toHaveAttribute("content", "#0e1626");
+  await expect(page.locator('head meta[name="theme-color"]')).toHaveAttribute("content", "#f8fafc"); // the light page's: what a device with nothing saved gets
   await expect(page.locator('head meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "Zestoxx");
 });
 

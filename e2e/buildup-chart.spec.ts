@@ -335,6 +335,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         const light = look.endsWith("light");
         if (cb) await withTheme(page, { colourBlind: true, mode: light ? "light" : "dark" });
         else if (light) await legacyLook(page);
+        else await withTheme(page, { mode: "dark" }); // Light is what a device with nothing saved gets
         await open(page);
         await expect(page.locator("html")).toHaveAttribute("data-theme", light ? "light" : "dark");
         expect(await sideways(page)).toBeLessThanOrEqual(0);

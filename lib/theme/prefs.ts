@@ -25,10 +25,10 @@ export interface ThemePrefs {
 
 export const THEME_KEY = "zestoxx:theme:v1";
 /**
- * What a device with nothing saved gets: dark, the default blue, normal up and down colours, and the chart following the app. A device that already
+ * What a device with nothing saved gets: light, the default blue, normal up and down colours, and the chart following the app. A device that already
  * saved its appearance keeps every part of it, the mode and the chart setting included (parsePrefs only fills what is missing or invalid).
  */
-export const DEFAULT_PREFS: ThemePrefs = { mode: "dark", accent: { id: DEFAULT_ACCENT_ID }, colourBlind: false, chart: "match" };
+export const DEFAULT_PREFS: ThemePrefs = { mode: "light", accent: { id: DEFAULT_ACCENT_ID }, colourBlind: false, chart: "match" };
 
 const isModePref = (v: unknown): v is ModePref => v === "light" || v === "dark" || v === "device";
 
@@ -93,7 +93,7 @@ export function serialize(p: ThemePrefs): string {
 /**
  * The script placed in <head>, so the page has its theme before anything is painted (no flash of the wrong one). It sets data-theme on <html>
  * ("dark" or "light"), data-cb for the colour-blind look, data-chart for the chart's setting, and the accent's --accent-* properties.
- * With nothing stored (or storage blocked) it sets the defaults, dark and "match", first; a saved record then overrides them part by part,
+ * With nothing stored (or storage blocked) it sets the defaults, light and "match", first; a saved record then overrides them part by part,
  * the same way parsePrefs does. It only accepts --accent-* names with #rrggbb values, whatever is in storage.
  */
-export const PRE_PAINT_SCRIPT = `(function(){var d=document.documentElement;d.setAttribute("data-theme","dark");d.setAttribute("data-chart","match");try{var s=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(!s)return;var p=JSON.parse(s);var m=p.mode==="light"||p.mode==="dark"||p.mode==="device"?p.mode:"dark";var dark=m==="dark"||(m==="device"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);d.setAttribute("data-theme",dark?"dark":"light");if(p.cb===true)d.setAttribute("data-cb","1");if(p.chart==="match"||p.chart==="dark"||p.chart==="light")d.setAttribute("data-chart",p.chart);else if(p.chart===null)d.removeAttribute("data-chart");var v=p.vars;if(v&&typeof v==="object")for(var k in v)if(/^--accent-[a-z0-9-]+$/.test(k)&&/^#[0-9a-fA-F]{6}$/.test(v[k]))d.style.setProperty(k,v[k])}catch(e){}})();`;
+export const PRE_PAINT_SCRIPT = `(function(){var d=document.documentElement;d.setAttribute("data-theme","light");d.setAttribute("data-chart","match");try{var s=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(!s)return;var p=JSON.parse(s);var m=p.mode==="light"||p.mode==="dark"||p.mode==="device"?p.mode:"light";var dark=m==="dark"||(m==="device"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);d.setAttribute("data-theme",dark?"dark":"light");if(p.cb===true)d.setAttribute("data-cb","1");if(p.chart==="match"||p.chart==="dark"||p.chart==="light")d.setAttribute("data-chart",p.chart);else if(p.chart===null)d.removeAttribute("data-chart");var v=p.vars;if(v&&typeof v==="object")for(var k in v)if(/^--accent-[a-z0-9-]+$/.test(k)&&/^#[0-9a-fA-F]{6}$/.test(v[k]))d.style.setProperty(k,v[k])}catch(e){}})();`;
