@@ -19,9 +19,11 @@ describe("Trade page data badge", () => {
   it("crypto trades around the clock: Live data whether or not NSE is open", () => {
     for (const open of [true, false, null]) assert.deepEqual(dataBadge("live", open, "crypto"), { label: "Live data", tone: "live" });
   });
-  it("a simulated price is Simulated, open or shut", () => {
+  it("an example option chain is Simulated, open or shut", () => {
     for (const open of [true, false, null]) assert.deepEqual(dataBadge("sim", open, "stock"), { label: "Simulated", tone: "sim" });
-    assert.deepEqual(dataBadge(undefined, true, "stock"), { label: "Simulated", tone: "sim" });
+  });
+  it("a symbol no feed has answered for gets no badge: nothing is simulated for it, it shows '--'", () => {
+    for (const open of [true, false, null]) for (const type of ["stock", "index", "crypto"] as const) assert.equal(dataBadge(undefined, open, type), null);
   });
   it("every page that shows a data source uses the shared badge, with no hard-coded Live data label", () => {
     for (const f of [
