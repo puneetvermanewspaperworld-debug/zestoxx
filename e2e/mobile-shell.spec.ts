@@ -1002,15 +1002,20 @@ test.describe("any NSE symbol: the sheet, orders, chart, alerts and GTT", () => 
     expect(quoteReqs.flat()).toEqual([]);
   });
 
-  test("however long a symbol stays on screen, the polling stays slow: one request every 15 seconds", async ({ page }) => {
+  test("however long a symbol stays on screen, the polling keeps its pace: one request every 3 seconds, never faster", async ({ page }) => {
     const { quoteReqs } = await go(page, "/app/watchlist", { portfolio: anyPortfolio() });
     await openFromList(page, "ITC");
     await expect(page.getByTestId("sheet-price")).toHaveText("₹400.00");
     quoteReqs.length = 0;
-    for (let i = 0; i < 6; i++) await page.clock.runFor(10_000); // a minute
+    // a minute, a second at a time, letting each answer come back before the next timer is set (the next request is timed from the answer)
+    for (let s = 0; s < 60; s++) {
+      await page.clock.runFor(1_000);
+      if (s % 3 === 2) await page.waitForTimeout(120);
+    }
     await page.waitForTimeout(400);
-    expect(quoteReqs.length).toBeGreaterThanOrEqual(3);
-    expect(quoteReqs.length).toBeLessThanOrEqual(5);
+    // a minute at 3 s a request is 20; the first can fall just before or after the start of the minute, and never more than one in 3 s
+    expect(quoteReqs.length).toBeGreaterThanOrEqual(17);
+    expect(quoteReqs.length).toBeLessThanOrEqual(21);
   });
 
   test("a held stock is valued at its live price on the Portfolio screen", async ({ page }) => {
