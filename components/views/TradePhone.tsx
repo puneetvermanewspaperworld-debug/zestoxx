@@ -89,11 +89,11 @@ export default function TradePhone(p: TradePhoneProps) {
         <span data-testid="header-price" className="font-mono text-[13px] font-semibold leading-tight text-slate-900">
           {p.price > 0 ? fmt(p.price, p.type) : (p.noPriceText ?? "--")}
         </span>
-        <span data-testid="header-change" className={"flex items-center gap-0.5 font-mono text-[11.5px] leading-tight " + (p.chg >= 0 ? "text-emerald-600" : "text-rose-500")}>
-          {p.chg >= 0 ? <TrendingUp size={12} aria-hidden /> : <TrendingDown size={12} aria-hidden />}
-          {fmtSigned(p.chg, 2, "%")}
+        <span data-testid="header-change" className={"flex items-center gap-0.5 font-mono text-[11.5px] leading-tight " + (!(p.price > 0) ? "text-slate-400" : p.chg >= 0 ? "text-emerald-600" : "text-rose-500")}>
+          {!(p.price > 0) ? null : p.chg >= 0 ? <TrendingUp size={12} aria-hidden /> : <TrendingDown size={12} aria-hidden />}
+          {!(p.price > 0) ? "--" : fmtSigned(p.chg, 2, "%")}
         </span>
-        {!landscape && <DataBadge source={p.source} type={p.type} className="shrink-0 !px-1.5 !py-0 text-[10px]" />}
+        {!landscape && p.source === "live" && <DataBadge source="live" type={p.type} className="shrink-0 !px-1.5 !py-0 text-[10px]" />}
       </div>
     </div>
   );

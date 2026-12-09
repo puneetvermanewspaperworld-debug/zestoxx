@@ -224,20 +224,8 @@ export function getUniverse(): Promise<Universe> {
 
 /* ------------------------------------------------------- tiny result memo ---- */
 
-const memo = new Map<string, { at: number; value: Promise<unknown> }>();
-
-/** Share one computation between concurrent/near-simultaneous callers for `ttlMs`. */
-export function memoized<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
-  const hit = memo.get(key);
-  if (hit && Date.now() - hit.at < ttlMs) return hit.value as Promise<T>;
-  const value = fn();
-  const entry = { at: Date.now(), value };
-  memo.set(key, entry);
-  value.catch(() => {
-    if (memo.get(key) === entry) memo.delete(key);
-  });
-  return value;
-}
+/** Share one computation between concurrent/near-simultaneous callers for `ttlMs`: an answer older than that is never served (see lib/fresh.ts). */
+export { memoized } from "./fresh";
 
 /* --------------------------------------------------------------- helpers ----- */
 

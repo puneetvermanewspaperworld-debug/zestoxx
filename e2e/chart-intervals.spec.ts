@@ -162,7 +162,7 @@ test("crypto is daily only: other intervals are listed but cannot be chosen, and
   await expect(page.getByTestId("interval-1D")).toBeEnabled();
 });
 
-test("a symbol on the simulated series has no intraday: those intervals say 'Needs live data', and daily, weekly and monthly work", async ({ page }) => {
+test("with no real candles there is no chart made up: the intraday intervals say 'Needs live data' and no bars are drawn", async ({ page }) => {
   await mockMarket(page, { live: false });
   await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
@@ -173,10 +173,11 @@ test("a symbol on the simulated series has no intraday: those intervals say 'Nee
     await expect(page.getByTestId(`interval-${id}`)).toBeDisabled();
     await expect(page.getByTestId(`interval-${id}`)).toContainText("Needs live data");
   }
-  const daily = (await series(page)).bars;
+  // nothing is simulated any more: with no candles from the feed, no bars are drawn, on any interval
+  expect((await series(page)).bars).toBe(0);
   await page.getByTestId("interval-1W").click();
-  await expect.poll(async () => (await series(page)).bars).toBeLessThan(daily / 3);
   await expect(page.getByTestId("interval-button")).toHaveText(/1W/);
+  expect((await series(page)).bars).toBe(0);
 });
 
 test("controls and menu rows are 44 px targets", async ({ page }) => {

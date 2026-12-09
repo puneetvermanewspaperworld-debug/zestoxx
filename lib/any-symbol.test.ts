@@ -195,8 +195,11 @@ describe("/api/symbol-depth for any listed equity", () => {
 
 describe("how the provider treats these symbols (the rules, checked in the source)", () => {
   const src = fs.readFileSync("components/ZestoxxProvider.tsx", "utf8").replace(/\r\n/g, "\n");
-  it("never simulates a price for one: the random walk skips any symbol that is not one of the twelve", () => {
-    assert.match(src, /const sym = SYMBOL_MAP\[id\];\n\s+if \(!sym\) return;/);
+  it("never simulates a price for any symbol: no random walk, prices and candles start empty and only a feed fills them", () => {
+    assert.doesNotMatch(src, /Math\.random\(\) - 0\.5/);
+    assert.doesNotMatch(src, /buildHistory/);
+    assert.match(src, /const \[live, setLive\] = useState<Record<string, number>>\(\{\}\);/);
+    assert.match(src, /const \[histories, setHistories\] = useState<Record<string, Candle\[\]>>\(\{\}\);/);
   });
   it("a market order with no live price is not filled", () => {
     assert.match(src, /const at = live\[symbol\];\n\s+if \(!\(at > 0\)\) return refuse\("There is no live price/);

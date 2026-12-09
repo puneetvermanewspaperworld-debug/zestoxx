@@ -18,6 +18,9 @@ export const gammaStr = (x: number): string => {
   return x < 0 && t !== "0.0000" ? "−" + t : t;
 };
 
+/** "point" when the number shown is exactly one, "points" otherwise (0.5 points, 1.5 points). Pass the number as it is shown, rounded the way it is shown. */
+export const pointWord = (shown: number): string => (Math.abs(shown) === 1 ? "point" : "points");
+
 export const pct = (x: number, d = 2): string => `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(d)}%`;
 
 /** 12.3L, 1.2Cr, 4.5k — compact rupee amounts for chart axes and heatmap cells. */
