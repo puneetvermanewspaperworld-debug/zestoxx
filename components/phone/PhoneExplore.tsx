@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Activity, BookOpen, Calculator, CalendarDays, Flame, Landmark, LayoutDashboard, Newspaper, Percent, SlidersHorizontal, Store, Zap, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, CandlestickChart, Calculator, CalendarDays, Flame, Landmark, LayoutDashboard, Newspaper, Percent, SlidersHorizontal, Store, Zap, type LucideIcon } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmt, fmtSigned } from "@/lib/helpers";
 import { SYMBOL_MAP } from "@/lib/symbols";
@@ -17,6 +17,7 @@ const TOOLS: { id: string; label: string; blurb: string; href: string; icon: Luc
   { id: "journal", label: "Journal", blurb: "Notes, tags and results of your trades", href: "/app/journal", icon: BookOpen },
   { id: "movers", label: "Movers", blurb: "Gainers and losers, stocks and F&O", href: "/app/movers", icon: Flame },
   { id: "options", label: "Options", blurb: "Option chain and ATM trades", href: "/app/options", icon: SlidersHorizontal },
+  { id: "technicals", label: "Technicals", blurb: "Averages, pivot levels, breakouts and dated events for any symbol", href: "/app/technicals/NIFTY50", icon: CandlestickChart },
   { id: "buildup", label: "Buildup", blurb: "Open-interest buildup heatmap", href: "/app/buildup", icon: Activity },
 ];
 const MORE = [

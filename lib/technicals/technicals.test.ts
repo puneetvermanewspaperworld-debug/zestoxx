@@ -1,0 +1,354 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bandWidth, hasVolume, meanVolume, percentRankAtOrBelow, quadraticFit, rsi, sma, type TBar } from "./indicators";
+import { classicPivots, istDay, previousPeriod } from "./pivots";
+import { compare, indicatorReads, maState, rsiZone } from "./reads";
+import { breakoutWatch, buildEvents, findBreakouts, squeezeState } from "./events";
+import { engulfing, findPatterns, isDoji, isHammer } from "./patterns";
+import { freshness } from "./freshness";
+import { frameOf } from "./frames";
+
+const near = (a: number | null, b: number, eps = 1e-6) => assert.ok(a !== null && Math.abs(a - b) < eps, `${a} vs ${b}`);
+const MIN = 60_000;
+const T0 = Date.UTC(2026, 10, 11, 4, 0); // 09:30 IST on Wed 11 Nov 2026
+const bar = (i: number, o: number, h: number, l: number, c: number, v = 1000, step = 5 * MIN): TBar => ({ t: T0 + i * step, o, h, l, c, v });
+/** flat bars: open = close = 99, range 98 to 100 */
+const flat = (n: number, v = 1000): TBar[] => Array.from({ length: n }, (_, i) => bar(i, 99, 100, 98, 99, v));
+
+/* ----------------------------------------------------------------- SMA ---- */
+test("sma: hand-worked values, null until n values", () => {
+  assert.deepEqual(sma([1, 2, 3, 4, 5], 3), [null, null, 2, 3, 4]);
+  assert.deepEqual(sma([10], 1), [10]);
+  assert.deepEqual(sma([1, 2], 3), [null, null]);
+  assert.deepEqual(sma([], 3), []);
+  assert.deepEqual(sma([1, 2, 3], 0), [null, null, null]);
+});
+
+/* ----------------------------------------------------------------- RSI ---- */
+test("rsi: Wilder smoothing on a three-period example worked by hand", () => {
+  // changes +1 +1 -1 -1 +1, period 3. first: gain 2/3, loss 1/3, RS 2, RSI 66.667
+  // then gain (2/3*2+0)/3 = 4/9, loss (1/3*2+1)/3 = 5/9, RS 0.8, RSI 44.444
+  // then gain (4/9*2+1)/3 = 17/27, loss (5/9*2)/3 = 10/27, RS 1.7, RSI 62.963
+  const r = rsi([10, 11, 12, 11, 10, 11], 3);
+  assert.deepEqual(r.slice(0, 3), [null, null, null]);
+  near(r[3], 100 - 100 / 3);
+  near(r[4], 100 - 100 / 1.8);
+  near(r[5], 100 - 100 / 2.7);
+});
+test("rsi: all rises is 100, no movement is 50, too few bars is null", () => {
+  assert.equal(rsi([1, 2, 3, 4, 5], 3)[4], 100);
+  assert.equal(rsi([5, 5, 5, 5, 5], 3)[4], 50);
+  assert.deepEqual(rsi([1, 2, 3], 3), [null, null, null]);
+});
+
+/* -------------------------------------------------------- band width, rank ---- */
+test("bandWidth: [1,3] with period 2 is 4 x 1 / 2 = 2; steady closes have none", () => {
+  assert.deepEqual(bandWidth([1, 3], 2), [null, 2]);
+  assert.deepEqual(bandWidth([7, 7, 7], 2), [null, 0, 0]);
+});
+test("percentRankAtOrBelow: share at or below", () => {
+  assert.equal(percentRankAtOrBelow([1, 2, 3, 4, 5], 1), 20);
+  assert.equal(percentRankAtOrBelow([1, 2, 3, 4, 5], 3), 60);
+  assert.equal(percentRankAtOrBelow([1, 2, 3, 4, 5], 5), 100);
+});
+test("quadraticFit: finds y = (x-4)^2 + 2 exactly, vertex at 4", () => {
+  const y = Array.from({ length: 9 }, (_, i) => (i - 4) ** 2 + 2);
+  const f = quadraticFit(y);
+  assert.ok(f);
+  near(f.a, 1);
+  near(f.vertex, 4);
+  near(f.r2, 1);
+});
+
+/* --------------------------------------------------------------- pivots ---- */
+test("classicPivots: symmetric example 110 / 90 / 100", () => {
+  const p = classicPivots(110, 90, 100);
+  assert.ok(p);
+  assert.deepEqual([p.s3, p.s2, p.s1, p.p, p.r1, p.r2, p.r3], [70, 80, 90, 100, 110, 120, 130]);
+});
+test("classicPivots: 105 / 95 / 102 worked by hand", () => {
+  // P = 302/3 = 100.6667, R1 = 2P - 95 = 106.3333, S1 = 2P - 105 = 96.3333, R2 = P + 10, S2 = P - 10, R3 = 105 + 2(P - 95), S3 = 95 - 2(105 - P)
+  const p = classicPivots(105, 95, 102);
+  assert.ok(p);
+  near(p.p, 302 / 3);
+  near(p.r1, 2 * (302 / 3) - 95);
+  near(p.s1, 2 * (302 / 3) - 105);
+  near(p.r2, 302 / 3 + 10);
+  near(p.s2, 302 / 3 - 10);
+  near(p.r3, 105 + 2 * (302 / 3 - 95));
+  near(p.s3, 95 - 2 * (105 - 302 / 3));
+});
+test("classicPivots: refuses nonsense", () => {
+  assert.equal(classicPivots(90, 110, 100), null);
+  assert.equal(classicPivots(0, 0, 0), null);
+  assert.equal(classicPivots(NaN, 1, 1), null);
+});
+test("previousPeriod: the day before the latest, by Indian date; one day alone has none", () => {
+  const day1 = [bar(0, 100, 106, 99, 104, 1, 15 * MIN), bar(1, 104, 108, 103, 105, 1, 15 * MIN)];
+  const nextDay = Date.UTC(2026, 10, 12, 4, 0);
+  const day2 = [{ t: nextDay, o: 105, h: 107, l: 104, c: 106, v: 1 }];
+  assert.equal(previousPeriod(day1), null);
+  const p = previousPeriod([...day1, ...day2]);
+  assert.deepEqual(p, { date: "2026-11-11", high: 108, low: 99, close: 105 });
+  assert.equal(istDay(Date.UTC(2026, 10, 11, 19, 0)), "2026-11-12"); // 00:30 IST next day
+});
+
+/* ---------------------------------------------------------------- reads ---- */
+test("compare: within 0.1 % is level", () => {
+  assert.equal(compare(100.05, 100), "flat");
+  assert.equal(compare(100.2, 100), "up");
+  assert.equal(compare(99.8, 100), "down");
+});
+test("rsiZone: edges", () => {
+  assert.equal(rsiZone(70).id, "high");
+  assert.equal(rsiZone(69.9).id, "leaning-up");
+  assert.equal(rsiZone(55).id, "leaning-up");
+  assert.equal(rsiZone(50).id, "middle");
+  assert.equal(rsiZone(45).id, "leaning-down");
+  assert.equal(rsiZone(30).id, "low");
+});
+test("maState: '--' with too few bars, never a guess", () => {
+  const s = maState([1, 2, 3], 5, 20);
+  assert.equal(s.dir, null);
+  assert.match(s.text, /^--/);
+  assert.match(s.text, /needs 5 bars|needs 20 bars/);
+  const up = maState(Array.from({ length: 30 }, (_, i) => 100 + i), 5, 20);
+  assert.equal(up.dir, "up");
+});
+test("indicatorReads: counts add up; with 12 bars only some readings exist and the rest are unavailable", () => {
+  const closes = Array.from({ length: 12 }, (_, i) => 100 + i);
+  const { reads, counts } = indicatorReads(closes.map((c, i) => bar(i, c, c + 1, c - 1, c)));
+  assert.equal(reads.length, 8);
+  assert.equal(counts.up + counts.flat + counts.down + counts.unavailable, 8);
+  assert.ok(counts.unavailable >= 4, "the 20, 50 and 200 averages and both crossovers lack bars");
+  assert.equal(reads.find((r) => r.id === "price-sma200")?.dir, null);
+  assert.equal(reads.find((r) => r.id === "price-sma5")?.dir, "up");
+  assert.equal(indicatorReads([]).counts.unavailable, 8);
+});
+
+/* ------------------------------------------------------------- breakouts ---- */
+test("findBreakouts: only a bar that CLOSES beyond the prior 20-bar high counts", () => {
+  const bars = [...flat(20), bar(20, 99, 102, 98, 101, 2500)];
+  const b = findBreakouts(bars);
+  assert.equal(b.length, 1);
+  assert.equal(b[0].dir, "up");
+  assert.equal(b[0].level, 100);
+  near(b[0].volumeRatio, 2.5);
+  // trades through 100 but closes below it: no breakout
+  assert.equal(findBreakouts([...flat(20), bar(20, 99, 103, 98, 99.5, 3000)]).length, 0);
+  // exactly 100 is not above 100
+  assert.equal(findBreakouts([...flat(20), bar(20, 99, 101, 98, 100)]).length, 0);
+});
+test("findBreakouts: downward, and an index with no volume says no ratio", () => {
+  const bars = [...flat(20, 0), bar(20, 99, 99.5, 96, 97, 0)];
+  const b = findBreakouts(bars);
+  assert.equal(b[0].dir, "down");
+  assert.equal(b[0].level, 98);
+  assert.equal(b[0].volumeRatio, null);
+});
+test("findBreakouts: fewer than 21 bars cannot break out", () => {
+  assert.deepEqual(findBreakouts([...flat(19), bar(19, 99, 105, 98, 104)]), []);
+});
+test("retest: a later bar back at the broken level that closes above it is a possible retest", () => {
+  const bars = [...flat(20), bar(20, 99, 102, 98, 101, 2500), bar(21, 101, 102, 100.05, 101.5, 900)];
+  const b = findBreakouts(bars)[0];
+  assert.ok(b.retest);
+  assert.equal(b.retest.index, 21);
+  assert.equal(b.retest.held, true);
+  assert.match(b.retest.text, /^Possible retest/);
+  const failed = findBreakouts([...flat(20), bar(20, 99, 102, 98, 101, 2500), bar(21, 101, 101, 99, 99.5, 900)])[0];
+  assert.equal(failed.retest?.held, false);
+});
+test("breakoutWatch: highest high and lowest low of the last 20 closed bars and the distance from the price", () => {
+  const w = breakoutWatch(flat(25), 99, false);
+  assert.equal(w.enough, true);
+  assert.equal(w.high, 100);
+  assert.equal(w.low, 98);
+  near(w.toHigh, (1 / 99) * 100);
+  near(w.toLow, (1 / 99) * 100);
+  assert.equal(w.recent, null);
+  assert.equal(w.volumeAvailable, true);
+  assert.equal(breakoutWatch(flat(10), 99, false).enough, false);
+  assert.equal(breakoutWatch(flat(25, 0), 99, false).volumeAvailable, false);
+});
+test("breakoutWatch: a price beyond the level with the bar still forming is not a breakout", () => {
+  const w = breakoutWatch(flat(25), 101, true);
+  assert.equal(w.formingBeyond, "up");
+  assert.equal(w.recent, null);
+});
+
+/* -------------------------------------------------------------- squeeze ---- */
+test("squeezeState: needs 119 bars; a calm stretch after wide swings is narrow", () => {
+  assert.equal(squeezeState(flat(50)).state, null);
+  const closes: number[] = [];
+  for (let i = 0; i < 100; i++) closes.push(100 + (i % 2 === 0 ? 5 : -5)); // wide
+  for (let i = 0; i < 25; i++) closes.push(100 + (i % 2 === 0 ? 0.1 : -0.1)); // calm
+  const bars = closes.map((c, i) => bar(i, c, c + 0.2, c - 0.2, c));
+  const s = squeezeState(bars);
+  assert.equal(s.state, "narrow");
+  assert.ok(s.rank !== null && s.rank <= 20);
+  const ev = buildEvents(bars);
+  assert.ok(ev.some((e) => e.kind === "consolidation"));
+});
+
+/* ------------------------------------------------------------- patterns ---- */
+test("isDoji: body at most a tenth of the range", () => {
+  assert.equal(isDoji(bar(0, 100, 102, 98, 100.3)), true); // body .3, range 4
+  assert.equal(isDoji(bar(0, 100, 102, 98, 101)), false);
+  assert.equal(isDoji(bar(0, 100, 100, 100, 100)), false); // no range
+});
+test("isHammer: small body high up, long lower shadow, after a fall", () => {
+  const fall = Array.from({ length: 8 }, (_, i) => bar(i, 110 - i, 111 - i, 109 - i, 109.5 - i));
+  const h = bar(8, 101.2, 101.6, 98, 101.5); // body .3, lower shadow 3.2, upper .1, range 3.6
+  assert.equal(isHammer([...fall, h], 8), true);
+  // the same bar after a rise is not counted
+  const rise = Array.from({ length: 8 }, (_, i) => bar(i, 100 + i, 101 + i, 99 + i, 100.5 + i));
+  assert.equal(isHammer([...rise, bar(8, 108.2, 108.6, 105, 108.5)], 8), false);
+});
+test("engulfing: the second body covers the first, opposite colours", () => {
+  assert.equal(engulfing([bar(0, 102, 102.5, 99.5, 100), bar(1, 99.8, 103.5, 99.5, 103)], 1), "up");
+  assert.equal(engulfing([bar(0, 100, 102.5, 99.5, 102), bar(1, 102.2, 102.5, 98.5, 99)], 1), "down");
+  assert.equal(engulfing([bar(0, 100, 103, 99, 102), bar(1, 101.5, 102, 100, 101.8)], 1), null);
+});
+test("findPatterns: says 'possible' and explains itself", () => {
+  const bars = [bar(0, 100, 102, 98, 100.3)];
+  const hits = findPatterns(bars);
+  assert.equal(hits[0].kind, "doji");
+  assert.match(hits[0].how, /tenth of the bar's range/);
+  const ev = buildEvents(bars);
+  assert.match(ev[0].title, /^Possible doji/);
+});
+test("rounding bottom: a smooth bowl over 30 closes is found, once", () => {
+  const bars = Array.from({ length: 40 }, (_, i) => {
+    const c = i < 10 ? 120 - i : 100 + ((i - 20) * (i - 20)) / 25; // fall into 10..20, curve up
+    return bar(i, c, c + 0.3, c - 0.3, c);
+  });
+  const hits = findPatterns(bars).filter((h) => h.kind === "rounding-bottom");
+  assert.ok(hits.length >= 1 && hits.length <= 2);
+  assert.match(hits[0].how, /parabola/);
+});
+
+/* ---------------------------------------------------------------- events ---- */
+test("buildEvents: a breakout is listed with how it was detected, newest first", () => {
+  const bars = [...flat(20), bar(20, 99, 102, 98, 101, 2500)];
+  const ev = buildEvents(bars);
+  const b = ev.find((e) => e.kind === "breakout-up");
+  assert.ok(b);
+  assert.match(b.title, /^Possible breakout above the 20-bar high/);
+  assert.match(b.how, /closed at 101\.00/);
+  assert.match(b.how, /2\.50 times the average/);
+  assert.equal(b.t, bars[20].t);
+  for (let i = 1; i < ev.length; i++) assert.ok(ev[i - 1].index >= ev[i].index);
+});
+test("buildEvents: averages crossing and RSI extremes get plain-words titles", () => {
+  const closes = [...Array.from({ length: 30 }, () => 100), ...Array.from({ length: 12 }, (_, i) => 101 + i * 2)];
+  const bars = closes.map((c, i) => bar(i, c, c + 0.5, c - 0.5, c));
+  const ev = buildEvents(bars);
+  assert.ok(ev.some((e) => e.kind === "cross-5-20-up" && /moved above/.test(e.title)));
+  assert.ok(ev.some((e) => e.kind === "rsi-high" && /70 or above/.test(e.title)));
+});
+test("buildEvents: pivot crossings use the closes of the latest day only", () => {
+  const levels = classicPivots(105, 95, 100)!;
+  const bars = [bar(0, 99, 100, 98, 99.5), bar(1, 99.5, 101.5, 99, 101)]; // 100 is the pivot: crossed upward
+  const ev = buildEvents(bars, { pivots: { levels, date: "2026-11-10", from: 1 } });
+  assert.ok(ev.some((e) => e.group === "pivot" && /above the pivot/.test(e.title)));
+});
+
+/* ----------------------------------------------------------- freshness ---- */
+test("freshness: a shut market is 'Last session', never live", () => {
+  const f = freshness(flat(5), frameOf("5m"), T0 + 24 * 3600_000, { open: false, label: "Market closed" });
+  assert.equal(f.state, "last-session");
+  assert.equal(f.forming, false);
+});
+test("freshness: open market, current bar is forming; an old last bar is delayed", () => {
+  const bars = flat(5);
+  const during = bars[4].t + 2 * MIN;
+  const live = freshness(bars, frameOf("5m"), during, { open: true, label: "Market open" });
+  assert.equal(live.state, "live");
+  assert.equal(live.forming, true);
+  const late = freshness(bars, frameOf("5m"), bars[4].t + 40 * MIN, { open: true, label: "Market open" });
+  assert.equal(late.state, "delayed");
+  assert.equal(freshness([], frameOf("5m"), T0, { open: true, label: "" }).state, "none");
+});
+test("freshness: daily frame, today's bar forming; yesterday's last bar is delayed", () => {
+  const today = [{ t: Date.UTC(2026, 10, 11, 3, 45), o: 1, h: 2, l: 1, c: 1.5, v: 1 }];
+  const now = Date.UTC(2026, 10, 11, 6, 0);
+  assert.equal(freshness(today, frameOf("1D"), now, { open: true, label: "" }).forming, true);
+  const yday = [{ t: Date.UTC(2026, 10, 10, 3, 45), o: 1, h: 2, l: 1, c: 1.5, v: 1 }];
+  assert.equal(freshness(yday, frameOf("1D"), now, { open: true, label: "" }).state, "delayed");
+});
+
+/* ---------------------------------------------------------------- volume ---- */
+test("meanVolume and hasVolume: an index has none", () => {
+  assert.equal(meanVolume(flat(5, 0)), null);
+  assert.equal(meanVolume(flat(4, 10)), 10);
+  assert.equal(hasVolume(flat(20, 0)), false);
+  assert.equal(hasVolume(flat(20, 5)), true);
+});
+
+/* --------------------------------------------------------------- analyze ---- */
+import { analyze } from "./analyze";
+test("analyze: the bar still forming is left out of the closes and of the breakout test", () => {
+  const bars = [...flat(20), bar(20, 99, 102, 98, 101, 2500)];
+  const now = bars[20].t + 2 * MIN; // inside the last 5-minute bar
+  const a = analyze(bars, frameOf("5m"), now, { open: true, label: "Market open" });
+  assert.equal(a.fresh.forming, true);
+  assert.equal(a.closed.length, 20);
+  assert.equal(a.price, 101);
+  assert.equal(a.events.some((e) => e.kind === "breakout-up"), false);
+  assert.equal(a.watch.formingBeyond, "up");
+  // the same bars after it has finished: now it is a close, and a breakout
+  const later = analyze(bars, frameOf("5m"), bars[20].t + 6 * MIN, { open: true, label: "Market open" });
+  assert.equal(later.closed.length, 21);
+  assert.equal(later.events.some((e) => e.kind === "breakout-up"), true);
+});
+test("analyze: 8 bars gives counts of what can be worked out and '--' for the rest; no pivots from one day", () => {
+  const a = analyze(flat(8), frameOf("5m"), T0 + 3600_000, { open: false, label: "Market closed" });
+  assert.equal(a.sma50v200.dir, null);
+  assert.equal(a.rsi, null); // RSI(14) needs 15 bars
+  assert.equal(a.pivots, null);
+  assert.equal(a.watch.enough, false);
+  assert.equal(a.squeeze.state, null);
+  assert.equal(a.fresh.state, "last-session");
+});
+test("analyze: no candles at all", () => {
+  const a = analyze([], frameOf("1D"), T0, { open: true, label: "" });
+  assert.equal(a.fresh.state, "none");
+  assert.equal(a.price, null);
+  assert.equal(a.rsi, null);
+  assert.deepEqual(a.events, []);
+});
+
+/* ------------------------------------------------------------- wording ---- */
+import fs from "node:fs";
+import path from "node:path";
+test("wording: the Technicals code says nothing of buying, selling, entries, targets or scores, and names no broker app", () => {
+  const files = [
+    ...fs.readdirSync("lib/technicals").filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).map((f) => path.join("lib/technicals", f)),
+    ...fs.readdirSync("components/technicals").map((f) => path.join("components/technicals", f)),
+    "components/views/TechnicalsView.tsx",
+  ];
+  const bad: string[] = [];
+  for (const f of files) {
+    const src = fs.readFileSync(f, "utf8");
+    // user-facing words: string literals and JSX text. Code comments are not shown to anyone, but they are held to the same rule so the code reads the same.
+    for (const m of src.matchAll(/\b(buy|sell|entry|entries|target|targets|score|recommend(?:ed|ation)?s?)\b/gi)) {
+      const around = src.slice(Math.max(0, m.index - 30), m.index + 40);
+      if (/not a recommendation/i.test(around)) continue;
+      bad.push(`${f}: "${m[0]}" in ...${around.replace(/\s+/g, " ")}...`);
+    }
+    for (const m of src.matchAll(/zerodha|kite|groww|upstox|angel ?one|dhan|5paisa|tradingview|investing\.com|sensibull|streak|chartink/gi)) bad.push(`${f}: broker/app name "${m[0]}"`);
+    // "signal" appears only in the label that says the counts are not one
+    for (const m of src.matchAll(/signal/gi)) {
+      const around = src.slice(Math.max(0, m.index - 30), m.index + 12);
+      if (!/not a signal/i.test(around)) bad.push(`${f}: "signal" outside the label: ...${around.replace(/\s+/g, " ")}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+test("wording: every pattern and event title says 'possible'", () => {
+  const bars = [bar(0, 100, 102, 98, 100.3)];
+  for (const e of buildEvents([...flat(20), bar(20, 99, 102, 98, 101, 2500), ...bars])) {
+    if (e.group === "candle" || e.group === "breakout" || e.group === "range") assert.match(e.title, /^Possible/, e.title);
+  }
+});
