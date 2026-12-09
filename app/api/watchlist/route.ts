@@ -59,7 +59,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { value: { rows, note }, at } = await freshMemo(cacheKey, TTL, compute);
+    // When the Upstox call budget is nearly used, the rows held are served with the time they were really fetched (`asOf`), never newer; with none held: unavailable.
+    const { value: { rows, note }, at } = await freshMemo(cacheKey, TTL, compute, { staleOnBudget: true });
     return NextResponse.json(
       { source: "live", asOf: new Date(at).toISOString(), rows, note } satisfies WatchlistResponse,
       { headers: { "Cache-Control": cacheControlFor(at, TTL) } }

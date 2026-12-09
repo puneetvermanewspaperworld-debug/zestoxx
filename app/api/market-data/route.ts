@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { COINGECKO_IDS } from "@/lib/symbols";
 import { upstoxToken, fetchUpstoxQuotesAt, fetchUpstoxHistory, QUOTES_MAX_AGE_MS, type Quote } from "@/lib/upstox";
-import { cacheControlFor, freshMemo } from "@/lib/fresh";
+import { BudgetUsedError, cacheControlShort, freshMemo } from "@/lib/fresh";
 
 /** The most that a crypto price may be, whoever asks (an older cached answer is not served; the next visitor waits for a new one). */
 const CRYPTO_MAX_AGE_MS = 15_000;
+/** The daily candles (equities, about 400 days) and the 30-day crypto candles: they move once a day, so they are read at most this often per instance. */
+const HISTORY_MAX_AGE_MS = 5 * 60_000;
 
 /**
  * Market-data proxy. Keeps vendor credentials server-side and the browser on one origin.
@@ -16,7 +18,9 @@ const CRYPTO_MAX_AGE_MS = 15_000;
  *   ("--") for them: nothing is simulated.
  *
  * The two quote endpoints never serve a price older than their maximum age (10 s equities, 15 s crypto), at the server or at the CDN: the CDN may
- * share an answer only for what is left of that age, with no stale-while-revalidate.
+ * share an answer for 3 s at most, and never for longer than what is left of that age, with no stale-while-revalidate. The two candle endpoints are
+ * held for 5 minutes at most by the same rule (an entry older than that is not served: the first request after a quiet spell waits for a new read), and
+ * shared by the CDN for 3 s. When the Upstox call budget is nearly used (lib/upstox-budget.ts) no price is made up: the answer is empty and the page shows '--'.
  *
  * The two "quote" endpoints return `{ price, prevClose }` per symbol — `prevClose` is
  * the reference for "Chg %" (Upstox's `cp` for equities; the 24h-ago price for crypto).
@@ -50,7 +54,7 @@ export async function GET(request: Request) {
           typeof chg24h === "number" ? price / (1 + chg24h / 100) : 0;
         out[symId] = { price, prevClose: prevClose > 0 ? prevClose : 0 };
       }
-      return NextResponse.json(out, { headers: { "Cache-Control": Object.keys(out).length ? cacheControlFor(at, CRYPTO_MAX_AGE_MS) : "no-store" } });
+      return NextResponse.json(out, { headers: { "Cache-Control": Object.keys(out).length ? cacheControlShort(at, CRYPTO_MAX_AGE_MS) : "no-store" } });
     } catch {
       return NextResponse.json({ error: "fetch failed" }, { status: 502 });
     }
@@ -58,19 +62,20 @@ export async function GET(request: Request) {
 
   if (asset === "crypto-ohlc") {
     try {
-      const entries = Object.entries(COINGECKO_IDS);
-      const results = await Promise.all(
-        entries.map(([, cgId]) =>
-          fetch(`https://api.coingecko.com/api/v3/coins/${cgId}/ohlc?vs_currency=usd&days=30`, {
-            next: { revalidate: 300 },
-          }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-        )
-      );
-      const out: Record<string, number[][]> = {};
-      entries.forEach(([symId], i) => {
-        if (Array.isArray(results[i])) out[symId] = results[i];
+      const { value: out, at } = await freshMemo("coingecko:ohlc", HISTORY_MAX_AGE_MS, async () => {
+        const entries = Object.entries(COINGECKO_IDS);
+        const results = await Promise.all(
+          entries.map(([, cgId]) =>
+            fetch(`https://api.coingecko.com/api/v3/coins/${cgId}/ohlc?vs_currency=usd&days=30`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+          )
+        );
+        const got: Record<string, number[][]> = {};
+        entries.forEach(([symId], i) => {
+          if (Array.isArray(results[i])) got[symId] = results[i];
+        });
+        return got;
       });
-      return NextResponse.json(out);
+      return NextResponse.json(out, { headers: { "Cache-Control": cacheControlShort(at, HISTORY_MAX_AGE_MS) } });
     } catch {
       return NextResponse.json({ error: "fetch failed" }, { status: 502 });
     }
@@ -85,11 +90,17 @@ export async function GET(request: Request) {
     try {
       if (asset === "equity") {
         const { value, at } = await fetchUpstoxQuotesAt(token);
-        return NextResponse.json(value, { headers: { "Cache-Control": Object.keys(value).length ? cacheControlFor(at, QUOTES_MAX_AGE_MS) : "no-store" } });
+        return NextResponse.json(value, { headers: { "Cache-Control": Object.keys(value).length ? cacheControlShort(at, QUOTES_MAX_AGE_MS) : "no-store" } });
       }
-      return NextResponse.json(await fetchUpstoxHistory(token));
+      const { value, at } = await freshMemo("upstox:equity-ohlc", HISTORY_MAX_AGE_MS, async () => {
+        const got = await fetchUpstoxHistory(token);
+        if (Object.keys(got).length === 0) throw new Error("no history"); // an empty answer is not held
+        return got;
+      });
+      return NextResponse.json(value, { headers: { "Cache-Control": cacheControlShort(at, HISTORY_MAX_AGE_MS) } });
     } catch (err) {
-      console.error(`[/api/market-data] upstox ${asset} failed:`, err);
+      if (err instanceof BudgetUsedError) console.warn(`[/api/market-data] ${asset}: ${err.message}, answering with no prices`);
+      else console.error(`[/api/market-data] upstox ${asset} failed:`, err);
       return NextResponse.json({}, { headers: { "Cache-Control": "no-store" } });
     }
   }

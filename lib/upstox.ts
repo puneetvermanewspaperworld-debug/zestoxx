@@ -13,6 +13,8 @@
 
 import type { ChainRow, OptionLeg } from "./options";
 import { freshMemo, type Fresh } from "./fresh";
+import { spendUpstoxCall } from "./upstox-budget";
+import { pauseFor, pauseSeconds, pauseSecondsHere } from "./upstox-pause";
 import type { Candle5, ContractQuote, DepthLevel } from "./contract";
 
 export const UPSTOX_BASE = "https://api.upstox.com";
@@ -69,9 +71,8 @@ export interface Quote {
   prevClose: number;
 }
 
-let quotesBlockedUntil = 0;
-/** Seconds left of the pause after Upstox said "too many requests" to the quote call, or 0. */
-export const quoteBackoffSeconds = (): number => Math.max(0, Math.ceil((quotesBlockedUntil - Date.now()) / 1000));
+/** Seconds left of the pause after Upstox said "too many requests" to the quote call, or 0 (as this instance knows it; see lib/upstox-pause.ts for the shared one). */
+export const quoteBackoffSeconds = (): number => pauseSecondsHere("ltp");
 
 /**
  * Last price + previous close per symbol. Missing symbols simply aren't in the result. On a 429 it stops at once, remembers the Retry-After and does
@@ -89,16 +90,18 @@ export async function fetchUpstoxQuotes(token: string): Promise<Record<string, Q
 }
 
 async function loadUpstoxQuotes(token: string): Promise<Record<string, Quote>> {
-  if (quoteBackoffSeconds() > 0) throw new Error(`upstox ltp paused for ${quoteBackoffSeconds()}s after a 429`);
+  const paused = await pauseSeconds("ltp");
+  if (paused > 0) throw new Error(`upstox ltp paused for ${paused}s after a 429`);
   const keys = [...Object.values(UPSTOX_KEYS), ...Object.values(QUOTE_ONLY_KEYS)].join(",");
   // no-store: Next's own data cache would hand the first request after a quiet spell an entry of any age; the age limit is QUOTES_MAX_AGE_MS (above)
+  spendUpstoxCall("ltp");
   const res = await fetch(
     `${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(keys)}`,
     { headers: authHeaders(token), cache: "no-store" }
   );
   if (res.status === 429) {
     const retry = Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 60));
-    quotesBlockedUntil = Date.now() + retry * 1000;
+    await pauseFor("ltp", retry);
     throw new Error(`upstox ltp 429, paused for ${retry}s`);
   }
   if (!res.ok) throw new Error(`upstox ltp ${res.status}`);
@@ -131,10 +134,12 @@ export async function fetchUpstoxHistory(
   const results = await Promise.all(
     Object.entries(UPSTOX_KEYS).map(async ([sym, key]) => {
       try {
+        spendUpstoxCall("candles-daily");
         const res = await fetch(
           `${UPSTOX_BASE}/v3/historical-candle/${encodeURIComponent(key)}/days/1/${day(to)}/${day(from)}`,
-          { headers: authHeaders(token), next: { revalidate: 3600 } }
+          { headers: authHeaders(token), cache: "no-store" }
         );
+        if (res.status === 429) await pauseFor("candles-daily", Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 120)));
         if (!res.ok) return [sym, null] as const;
         const json = (await res.json()) as { data?: { candles?: unknown[][] } };
         const candles = json.data?.candles;
@@ -274,10 +279,18 @@ export function fetchOptionChainAt(token: string, key: string, expiry: string, o
 }
 
 async function loadOptionChain(token: string, key: string, expiry: string): Promise<{ spot: number; rows: ChainRow[] }> {
+  const paused = await pauseSeconds("chain");
+  if (paused > 0) throw new Error(`upstox option chain paused for ${paused}s after a 429`);
+  spendUpstoxCall("chain");
   const res = await fetch(
     `${UPSTOX_BASE}/v2/option/chain?instrument_key=${encodeURIComponent(key)}&expiry_date=${expiry}`,
     { headers: authHeaders(token), cache: "no-store" }
   );
+  if (res.status === 429) {
+    const retry = Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 60));
+    await pauseFor("chain", retry);
+    throw new Error(`upstox option chain 429, paused for ${retry}s`);
+  }
   if (!res.ok) throw new Error(`upstox option chain ${res.status}`);
   const json = (await res.json()) as { data?: ApiChainRow[] };
   const data = json.data ?? [];
@@ -397,10 +410,18 @@ export async function fetchQuotesBatch(token: string, keys: string[]): Promise<M
 
   const responses = await Promise.all(
     chunks.map(async (chunk) => {
+      const paused = await pauseSeconds("ltp");
+      if (paused > 0) throw new Error(`upstox bulk ltp paused for ${paused}s after a 429`);
+      spendUpstoxCall("ltp");
       const res = await fetch(
         `${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(chunk.join(","))}`,
         { headers: authHeaders(token), cache: "no-store" }
       );
+      if (res.status === 429) {
+        const retry = Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 60));
+        await pauseFor("ltp", retry);
+        throw new Error(`upstox bulk ltp 429, paused for ${retry}s`);
+      }
       if (!res.ok) throw new Error(`upstox bulk ltp ${res.status}`);
       return (await res.json()) as { data?: Record<string, LtpEntry & { volume?: number }> };
     })
@@ -574,7 +595,15 @@ export async function fetchChartWindow(token: string, key: string, unit: string,
 
 /** Today's candles so far, for an intraday interval (the historical endpoint does not carry the session in progress). Empty before the first trade and when the market is closed. */
 export async function fetchChartToday(token: string, key: string, unit: string, n: number): Promise<unknown[]> {
+  const paused = await pauseSeconds("candles-chart");
+  if (paused > 0) throw new Error(`upstox intraday candles paused for ${paused}s after a 429`);
+  spendUpstoxCall("candles-chart");
   const res = await fetch(`${UPSTOX_BASE}/v3/historical-candle/intraday/${encodeURIComponent(key)}/${unit}/${n}`, { headers: authHeaders(token), cache: "no-store" });
+  if (res.status === 429) {
+    const retry = Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 60));
+    await pauseFor("candles-chart", retry);
+    throw new Error(`upstox intraday candles 429, paused for ${retry}s`);
+  }
   if (!res.ok) throw new Error(`upstox intraday candles ${res.status}`);
   const rows = ((await res.json()) as { data?: { candles?: unknown[] } }).data?.candles;
   return Array.isArray(rows) ? rows : [];

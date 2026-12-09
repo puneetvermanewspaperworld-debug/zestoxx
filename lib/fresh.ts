@@ -17,13 +17,25 @@ const memo = new Map<string, Entry>();
 /** The shortest time between two forced reloads of the same key: a visitor cannot make the server call the feed faster than this. */
 export const FORCE_MIN_AGE_MS = 5_000;
 
+/** Thrown instead of a call to the feed when the call budget is nearly used (see lib/upstox-budget.ts). */
+export class BudgetUsedError extends Error {
+  constructor(readonly family: string) {
+    super(`the ${family} call budget is nearly used`);
+  }
+}
+
 export interface Fresh<T> {
   value: T;
   /** when the load began (ms since the epoch): how old the answer is */
   at: number;
 }
 
-export async function freshMemo<T>(key: string, ttlMs: number, load: () => Promise<T>, opts: { force?: boolean; forceAfterMs?: number } = {}): Promise<Fresh<T>> {
+export async function freshMemo<T>(
+  key: string,
+  ttlMs: number,
+  load: () => Promise<T>,
+  opts: { force?: boolean; forceAfterMs?: number; staleOnBudget?: boolean } = {}
+): Promise<Fresh<T>> {
   const now = Date.now();
   const hit = memo.get(key);
   // `force` skips a still-valid entry, but only one older than `forceAfterMs` (FORCE_MIN_AGE_MS unless said otherwise)
@@ -36,6 +48,17 @@ export async function freshMemo<T>(key: string, ttlMs: number, load: () => Promi
   value.catch(() => {
     if (memo.get(key) === entry) memo.delete(key);
   });
+  // When the call budget is nearly used and the caller's answer carries its own time, the held answer is served with its real time (`at`). With
+  // nothing held, or a caller that cannot show a time, the error goes up and the page shows no price ('--').
+  if (opts.staleOnBudget && hit) {
+    try {
+      return { value: await value, at: now };
+    } catch (err) {
+      if (!(err instanceof BudgetUsedError)) throw err;
+      if (!memo.has(key)) memo.set(key, hit);
+      return { value: (await hit.value) as T, at: hit.at };
+    }
+  }
   return { value: await value, at: now };
 }
 
@@ -52,4 +75,13 @@ export const clearFresh = (): void => memo.clear();
 export function cacheControlFor(at: number, ttlMs: number, now: number = Date.now()): string {
   const left = Math.floor((at + ttlMs - now) / 1000);
   return left >= 1 ? `public, s-maxage=${left}` : "no-store";
+}
+
+/** How long the CDN may share one /api/market-data answer, however long the answer itself may live: a short shared cache, not a second copy of the server's. */
+export const SHARED_CACHE_S = 3;
+
+/** `cacheControlFor`, but shared for `SHARED_CACHE_S` at most, and never past the answer's own hard age. */
+export function cacheControlShort(at: number, ttlMs: number, now: number = Date.now()): string {
+  const s = Math.min(SHARED_CACHE_S, Math.floor((at + ttlMs - now) / 1000));
+  return s >= 1 ? `public, s-maxage=${s}` : "no-store";
 }
