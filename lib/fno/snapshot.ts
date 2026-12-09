@@ -42,6 +42,9 @@ export interface FnoSnapshot {
   asOf: string;
   /** the exchange's last update to the underlying (its last trade time); null if the feed didn't say */
   feedAsOf: string | null;
+  /** when the option chain was fetched (ISO), and when the index quote was: the two are compared, see chainLagMs. Absent on a simulated snapshot. */
+  chainAt?: string | null;
+  indexAt?: string | null;
   source: FnoSource;
   underlying: string;
   /** the expiry this chain is for, YYYY-MM-DD */
@@ -86,6 +89,28 @@ export function classifySource(feedAsOf: string | null, now: Date = new Date(), 
   if (!Number.isFinite(t)) return "delayed";
   const age = now.getTime() - t;
   return age >= -5 * 60_000 && age <= maxAgeMs ? "live" : "delayed";
+}
+
+/** The index quote and the option chain further apart than this, with the market open, are not priced together (see chainIsStale). */
+export const CHAIN_LAG_MAX_MS = 30_000;
+
+/** How much later the index quote was taken than the option chain, in ms; null when either time is missing. */
+export function chainLagMs(snap: Pick<FnoSnapshot, "chainAt" | "indexAt">): number | null {
+  if (!snap.chainAt || !snap.indexAt) return null;
+  const c = Date.parse(snap.chainAt);
+  const i = Date.parse(snap.indexAt);
+  return Number.isFinite(c) && Number.isFinite(i) ? i - c : null;
+}
+
+/**
+ * True when, with the market open, the chain was fetched more than CHAIN_LAG_MAX_MS apart from the index quote (either way round): its option
+ * prices describe another moment than the spot they are read against, so results from it are not shown. A simulated snapshot, or one with no
+ * times, is not judged here.
+ */
+export function chainIsStale(snap: FnoSnapshot, marketOpen: boolean): boolean {
+  if (!marketOpen || snap.source === "simulated") return false;
+  const lag = chainLagMs(snap);
+  return lag != null && Math.abs(lag) > CHAIN_LAG_MAX_MS;
 }
 
 /* ------------------------------------------------------------------ time ---- */

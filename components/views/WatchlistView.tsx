@@ -30,11 +30,11 @@ type Tab = { kind: "explore" } | { kind: "primary" } | { kind: "list"; name: str
 /* ------------------------------------------------------------- index cards -- */
 
 function IndexCard({ id, expiryUnderlying }: { id: "NIFTY50" | "BANKNIFTY"; expiryUnderlying: string }) {
-  const { live, chgFor, setSelected, setActiveView } = useZestoxx();
+  const { live, chgFor, hasFeedQuote, setSelected, setActiveView } = useZestoxx();
   const expiryToday = useExpiryToday(expiryUnderlying);
   const sym = SYMBOL_MAP[id];
   const price = live[id];
-  const chg = chgFor(id);
+  const chg = price > 0 && hasFeedQuote(id) ? chgFor(id) : null; // no real quote yet: "--", never a made-up change
   return (
     <button
       type="button"
@@ -54,8 +54,8 @@ function IndexCard({ id, expiryUnderlying }: { id: "NIFTY50" | "BANKNIFTY"; expi
           </span>
         )}
       </div>
-      <div className="mt-1.5 font-mono text-[18px] font-semibold text-slate-900">{fmt(price, sym.type)}</div>
-      <div className={"font-mono text-[12px] " + tone(chg)}>{signed(chg)}%</div>
+      <div className="mt-1.5 font-mono text-[18px] font-semibold text-slate-900">{price > 0 ? fmt(price, sym.type) : "--"}</div>
+      <div className={"font-mono text-[12px] " + tone(chg)}>{chg == null ? "--" : `${signed(chg)}%`}</div>
     </button>
   );
 }
@@ -297,6 +297,8 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
   const { addToList } = useZestoxx();
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ symbol: string; name: string }[]>([]);
+  const [more, setMore] = useState(false); // there are results beyond the ones shown
+  const [expanded, setExpanded] = useState(false); // "Show more" was tapped: up to 100 results
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -305,18 +307,24 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/watchlist-search?q=${encodeURIComponent(term)}`);
+        const r = await fetch(`/api/watchlist-search?q=${encodeURIComponent(term)}${expanded ? "&limit=100" : ""}`);
         const data = r.ok ? await r.json() : { results: [] };
-        if (!cancelled) setResults(data.results ?? []);
+        if (!cancelled) {
+          setResults(data.results ?? []);
+          setMore(!!data.more);
+        }
       } catch {
-        if (!cancelled) setResults([]);
+        if (!cancelled) {
+          setResults([]);
+          setMore(false);
+        }
       }
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, expanded]);
 
   const shown = q.trim() ? results.filter((r) => !taken.includes(r.symbol)) : [];
 
@@ -329,6 +337,7 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
+            setExpanded(false);
             setError(null);
           }}
           placeholder="Search any NSE stock or ETF…"
@@ -356,6 +365,11 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
               <Plus size={13} className="shrink-0 text-blue-600" />
             </button>
           ))}
+          {more && !expanded && (
+            <button type="button" data-testid="watchlist-show-more" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-center text-[12px] font-semibold text-blue-600 hover:bg-blue-50">
+              Show more
+            </button>
+          )}
         </div>
       )}
     </div>

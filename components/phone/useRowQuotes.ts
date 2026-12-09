@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { SYMBOL_MAP } from "@/lib/symbols";
-import { mergeSavedQuotes, parseSavedQuotes, readSavedQuotes, readSavedQuotesRaw, writeSavedQuotes, type SavedQuote } from "@/lib/last-quotes";
+import { isCurrentQuote, mergeSavedQuotes, parseSavedQuotes, quoteStamp, readSavedQuotes, readSavedQuotesRaw, writeSavedQuotes, type SavedQuote } from "@/lib/last-quotes";
 import { useWatchRows } from "@/lib/useWatchlist";
 import { QUOTE_FEED_INDICES } from "@/lib/watchlists";
 import type { AssetType } from "@/lib/types";
@@ -15,8 +15,10 @@ export interface RowQuote {
   price: number | null;
   /** day change, per cent; null when there is no previous close to compare with */
   changePct: number | null;
-  /** when `price` is this device's last known quote rather than a live one: the time it was taken (ms since epoch). null for a live price. */
+  /** when `price` is this device's last known quote rather than a live one: the time it was true (ms since epoch). null for a live price, and for a quote only seconds old. */
   asOf: number | null;
+  /** the label for that time ("as of 15:30" when the feed gave a time, "received 15:30" when only this device's time is known); null when `asOf` is */
+  stamp: string | null;
 }
 
 /** An index id from a watchlist ("IDX NIFTY PVT BANK") is an index; the app's own indices are in SYMBOL_MAP. */
@@ -40,6 +42,13 @@ export function useRowQuotes(symbols: string[], opts: { lastKnown?: boolean } = 
   const { res } = useWatchRows(others.length ? `symbols=${others.map(encodeURIComponent).join(",")}` : null);
   const rows = useMemo(() => (res && res.source === "live" ? new Map(res.rows.map((r) => [r.symbol, r])) : new Map()), [res]);
 
+  // the clock the labels are judged by ("current" or "received 10:04"), moved on every few seconds
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, []);
+
   // this device's record of real quotes: read after hydration (the server renders without it), and re-read if another tab writes it
   const savedRaw = useSyncExternalStore(subscribeToStorage, () => (lastKnown ? readSavedQuotesRaw() : ""), () => "");
   const saved = useMemo(() => parseSavedQuotes(savedRaw), [savedRaw]);
@@ -49,33 +58,39 @@ export function useRowQuotes(symbols: string[], opts: { lastKnown?: boolean } = 
     if (fromMarketFeed(s)) {
       const info = SYMBOL_MAP[s];
       const real = hasFeedQuote(s) && live[s] > 0;
-      base[s] = { name: info?.name ?? QUOTE_FEED_INDICES[s], type: typeOfWatch(s), price: real ? live[s] : null, changePct: real ? chgFor(s) : null, asOf: null };
+      base[s] = { name: info?.name ?? QUOTE_FEED_INDICES[s], type: typeOfWatch(s), price: real ? live[s] : null, changePct: real ? chgFor(s) : null, asOf: null, stamp: null };
     } else {
       const r = rows.get(s);
-      base[s] = { name: r?.name ?? s.replace(/^IDX /, ""), type: typeOfWatch(s), price: r?.ltp ?? null, changePct: r?.changePct ?? null, asOf: null };
+      base[s] = { name: r?.name ?? s.replace(/^IDX /, ""), type: typeOfWatch(s), price: r?.ltp ?? null, changePct: r?.changePct ?? null, asOf: null, stamp: null };
     }
   }
 
-  // keep the device's record of real quotes up to date (only when a screen shows them as last-known)
+  // Keep the device's record of real quotes up to date (only when a screen shows them as last-known). Each answer renews the time of the quotes in it,
+  // even when the price did not change: the stamp says when the quote was last true, not when the price last moved. Written at most every 3 s.
   const sig = symbols.map((s) => `${s}:${base[s].price ?? ""}:${base[s].changePct ?? ""}`).join("|");
   const sigWritten = useRef("");
+  const writtenAt = useRef(0);
   useEffect(() => {
-    if (!lastKnown || sig === sigWritten.current) return;
+    if (!lastKnown) return;
     const now = Date.now();
+    if (sig === sigWritten.current && now - writtenAt.current < 3000) return;
     const fresh: Record<string, SavedQuote> = {};
     for (const s of symbols) if (base[s].price != null) fresh[s] = { price: base[s].price as number, changePct: base[s].changePct, at: now };
     if (Object.keys(fresh).length === 0) return;
     sigWritten.current = sig;
+    writtenAt.current = now;
     writeSavedQuotes(mergeSavedQuotes(readSavedQuotes(), fresh));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, lastKnown]);
+  }, [sig, lastKnown, live, res]);
 
   if (!lastKnown) return base;
   const out: Record<string, RowQuote> = {};
   for (const s of symbols) {
     const q = base[s];
     const was = saved[s];
-    out[s] = q.price == null && was ? { ...q, price: was.price, changePct: was.changePct, asOf: was.at } : q;
+    if (q.price != null || !was) out[s] = q;
+    else if (isCurrentQuote(was, now)) out[s] = { ...q, price: was.price, changePct: was.changePct }; // seconds old: the price, with no label
+    else out[s] = { ...q, price: was.price, changePct: was.changePct, asOf: was.feedAt ?? was.at, stamp: quoteStamp(was, now) };
   }
   return out;
 }

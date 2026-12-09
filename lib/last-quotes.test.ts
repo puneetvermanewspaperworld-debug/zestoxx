@@ -38,3 +38,27 @@ test("a quote's time is shown in IST: the clock time today, the weekday and time
   // 23:00 UTC on the 5th is 04:30 IST on the 6th: today
   assert.equal(fmtQuoteTime(Date.parse("2026-12-05T23:00:00Z"), now), "04:30");
 });
+
+import { QUOTE_CURRENT_MS, isCurrentQuote, quoteStamp } from "./last-quotes";
+
+test("a quote that is not current is labelled with the time it was true: the feed's own time when there is one, else when this device received it, never 'last seen'", () => {
+  const now = Date.parse("2026-12-08T04:40:00Z"); // 10:10 IST
+  const at = Date.parse("2026-12-08T04:34:00Z"); // 10:04 IST
+  assert.equal(quoteStamp({ at }, now), "received 10:04");
+  assert.equal(quoteStamp({ at, feedAt: Date.parse("2026-12-08T04:33:20Z") }, now), "as of 10:03");
+  assert.ok(!/last seen/.test(quoteStamp({ at }, now)));
+});
+
+test("a quote only seconds old is current and carries no label; one past the limit does", () => {
+  const now = Date.parse("2026-12-08T04:40:00Z");
+  assert.ok(isCurrentQuote({ at: now - 5_000 }, now));
+  assert.ok(isCurrentQuote({ at: now - QUOTE_CURRENT_MS }, now));
+  assert.ok(!isCurrentQuote({ at: now - QUOTE_CURRENT_MS - 1 }, now));
+  // the feed's time decides when there is one: a quote received just now about a trade a minute ago is not current
+  assert.ok(!isCurrentQuote({ at: now - 1_000, feedAt: now - 60_000 }, now));
+});
+
+test("a saved quote may carry the feed's time, and a malformed one is dropped", () => {
+  const ok = parseSavedQuotes(JSON.stringify({ A: { price: 1, changePct: null, at: 5, feedAt: 4 }, B: { price: 1, changePct: null, at: 5, feedAt: "x" } }));
+  assert.deepEqual(Object.keys(ok), ["A"]);
+});

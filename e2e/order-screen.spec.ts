@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { account, lastPut, openApp, openSheet, phone, screen, tick, typeKeepingFocus } from "./action-helpers";
+import { account, lastPut, openApp, openSheet, phone, recordAdded, sawAdded, screen, tick, typeKeepingFocus } from "./action-helpers";
 
 /** Buy and Sell as a full screen over the page, named by the address, closed by the back arrow or the browser's back button. */
 test.use(phone());
@@ -253,10 +253,12 @@ test.describe("the market and the price", () => {
     await page.getByTestId("order-qty").fill("4");
     await page.getByTestId("action-submit").click();
     await page.getByTestId("action-done").click();
+    // the message shows for 4.5 s of the page's clock, and the tick runs that clock 35 s at once, so it can come and go before a locator looks:
+    // record what the page adds before running the clock, and ask afterwards (see recordAdded; the alert and funds specs do the same)
+    await recordAdded(page);
     px.RELIANCE = 1440;
-    const seen = page.getByText(/was cancelled when it triggered: not enough virtual cash/).waitFor({ timeout: 30_000 });
     await tick(page);
-    await seen;
+    await sawAdded(page, /was cancelled when it triggered: not enough virtual cash/);
     await expect.poll(() => lastPut(puts)?.cash, { timeout: 15_000 }).toBe(4_000);
   });
 });

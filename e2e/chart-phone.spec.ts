@@ -3,6 +3,9 @@ import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { RELIANCE_BARS, openTrade, spot, stored, waitStored } from "./chart-helpers";
 import { legacyLook } from "./legacy-look";
 
+/** Where this spec leaves its screenshots: test-results/ is git-ignored, so running the tests never changes a tracked file (docs/ keeps the reference copies). */
+const SHOTS = "test-results/doc-shots";
+
 /**
  * Phone behaviour of the chart tools at 390 px, with real touch input (Chrome's own touch gestures, not mouse clicks):
  * the collapsible tool rail and floating quick bar, two-point tools placed by tap then tap, a pinch or two-finger pan never drawing,
@@ -237,8 +240,8 @@ test("390 px screenshot with several drawings", async ({ page }) => {
   expect(ds.map((d) => d.kind).sort()).toEqual(["hline", "rect", "text", "trend"]);
   await page.mouse.move(5, 5);
   await page.waitForTimeout(500);
-  fs.mkdirSync("docs/chart-tools", { recursive: true });
-  await page.getByTestId("chart-with-tools").screenshot({ path: "docs/chart-tools/chart-tools-390.png" });
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.getByTestId("chart-with-tools").screenshot({ path: `${SHOTS}/chart-tools-390.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
@@ -311,7 +314,7 @@ test("on a phone: tap a level, tap 'Alert when price crosses', and the level car
   await expect(btn).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("drawing-layer")).not.toHaveAttribute("data-alerted", "[]");
   await show(page);
-  await page.getByTestId("chart-with-tools").screenshot({ path: "docs/chart-tools/level-alert-390.png" });
+  await page.getByTestId("chart-with-tools").screenshot({ path: `${SHOTS}/level-alert-390.png` });
   await btn.tap();
   await expect(btn).toHaveAttribute("aria-pressed", "false");
 });
@@ -484,7 +487,7 @@ test("on a phone: the settings sheet, the dark theme, a starred tool and the new
   const rows = await page.locator('[data-testid^="tool-row-"]').evaluateAll((els) => els.slice(0, 2).map((e) => e.getAttribute("data-testid")));
   expect(rows).toEqual(["tool-row-select", "tool-row-fib"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  fs.mkdirSync("docs/chart-extras", { recursive: true });
+  fs.mkdirSync(SHOTS, { recursive: true });
   await page.waitForTimeout(500);
-  await page.getByTestId("chart-with-tools").screenshot({ path: "docs/chart-extras/dark-390.png" });
+  await page.getByTestId("chart-with-tools").screenshot({ path: `${SHOTS}/dark-390.png` });
 });

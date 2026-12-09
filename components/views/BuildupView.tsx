@@ -49,11 +49,11 @@ interface View {
   partial: boolean;
 }
 
-/** Spot used only to seed the simulation when Upstox isn't answering. */
+/** Spot used only to seed the simulation when Upstox isn't answering: the real index prices when there are some; 0 (the underlying's fixed example level is used) when there are none. */
 function fallbackSpot(id: string, live: Record<string, number>): number {
-  const nifty = live.NIFTY50 ?? 24000;
+  const nifty = live.NIFTY50 > 0 ? live.NIFTY50 : 0;
   if (id === "NIFTY") return nifty;
-  if (id === "BANKNIFTY") return live.BANKNIFTY ?? nifty * 2.1;
+  if (id === "BANKNIFTY") return live.BANKNIFTY > 0 ? live.BANKNIFTY : nifty * 2.1;
   if (id === "FINNIFTY") return nifty * 1.05;
   return nifty * 0.53;
 }

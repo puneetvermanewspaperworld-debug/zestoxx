@@ -2,8 +2,10 @@ import { istClock } from "./helpers";
 
 /**
  * The last real quote this device saw for a watchlist row, kept in localStorage so the list can show something the moment the page opens, instead of
- * a blank, while the live price is on its way. It is only ever shown with the time it was taken ("as of 15:30"), and the live price replaces it as soon
- * as one arrives. Nothing here is made up: every entry was a real quote from a feed, with its own time.
+ * a blank, while the live price is on its way. A quote that is no longer current is shown with the time it was true: the feed's own time when the
+ * feed gave one ("as of 15:30"), otherwise the time this device received it ("received 15:30"), never "last seen" (which said nothing about when it
+ * was true). The live price replaces it as soon as one arrives, and a quote only seconds old is shown as the price, with no label. Nothing here is
+ * made up: every entry was a real quote from a feed.
  */
 
 export const LAST_QUOTES_KEY = "zx.last-quotes.v1";
@@ -14,13 +16,18 @@ export interface SavedQuote {
   price: number;
   /** the day change at that time, per cent; null when there was no previous close */
   changePct: number | null;
-  /** when it was taken, ms since epoch */
+  /** when this device received it, ms since epoch (renewed every time a quote for the row arrives, even an unchanged price) */
   at: number;
+  /** the feed's own time for the quote (ms since epoch), when it gave one; none of the feeds the app reads sends one for a price today */
+  feedAt?: number;
 }
+
+/** A quote this young is current: shown as the price, with no label. */
+export const QUOTE_CURRENT_MS = 30_000;
 
 const isSaved = (v: unknown): v is SavedQuote => {
   const q = v as SavedQuote | null;
-  return !!q && typeof q.price === "number" && q.price > 0 && isFinite(q.price) && typeof q.at === "number" && isFinite(q.at) && (q.changePct === null || (typeof q.changePct === "number" && isFinite(q.changePct)));
+  return !!q && typeof q.price === "number" && q.price > 0 && isFinite(q.price) && typeof q.at === "number" && isFinite(q.at) && (q.feedAt === undefined || (typeof q.feedAt === "number" && isFinite(q.feedAt))) && (q.changePct === null || (typeof q.changePct === "number" && isFinite(q.changePct)));
 };
 
 /** The saved quotes in a stored string (anything unreadable or malformed is dropped). */
@@ -68,6 +75,16 @@ export function writeSavedQuotes(map: Record<string, SavedQuote>, storage: Pick<
     // storage full or blocked: the list just starts blank next time
   }
 }
+
+/** When the quote was true: the feed's own time if it gave one, else when this device received it. */
+export const quoteTime = (q: Pick<SavedQuote, "at" | "feedAt">): number => q.feedAt ?? q.at;
+
+/** True when the quote is young enough to be shown as the current price, with no label. */
+export const isCurrentQuote = (q: Pick<SavedQuote, "at" | "feedAt">, now: number = Date.now()): boolean => now - quoteTime(q) <= QUOTE_CURRENT_MS;
+
+/** The label for a quote that is no longer current: "as of 15:30" (the feed's time) or "received 15:30" (this device's). */
+export const quoteStamp = (q: Pick<SavedQuote, "at" | "feedAt">, now: number = Date.now()): string =>
+  q.feedAt != null ? `as of ${fmtQuoteTime(q.feedAt, now)}` : `received ${fmtQuoteTime(q.at, now)}`;
 
 /** "15:30" for a quote from today (IST), "Fri 15:30" for an earlier day. */
 export function fmtQuoteTime(at: number, now: number = Date.now()): string {

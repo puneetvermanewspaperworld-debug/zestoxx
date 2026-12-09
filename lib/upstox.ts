@@ -12,6 +12,7 @@
  */
 
 import type { ChainRow, OptionLeg } from "./options";
+import { freshMemo, type Fresh } from "./fresh";
 import type { Candle5, ContractQuote, DepthLevel } from "./contract";
 
 export const UPSTOX_BASE = "https://api.upstox.com";
@@ -68,13 +69,38 @@ export interface Quote {
   prevClose: number;
 }
 
-/** Last price + previous close per symbol. Missing symbols simply aren't in the result. */
+let quotesBlockedUntil = 0;
+/** Seconds left of the pause after Upstox said "too many requests" to the quote call, or 0. */
+export const quoteBackoffSeconds = (): number => Math.max(0, Math.ceil((quotesBlockedUntil - Date.now()) / 1000));
+
+/**
+ * Last price + previous close per symbol. Missing symbols simply aren't in the result. On a 429 it stops at once, remembers the Retry-After and does
+ * not call Upstox again until it has passed (the pages ask every few seconds; only the first of them gets as far as Upstox).
+ */
+/** The most that a price from the quote call may be, whoever asks: a cached answer older than this is not served, the next visitor waits for a new one. */
+export const QUOTES_MAX_AGE_MS = 10_000;
+
+/** `fetchUpstoxQuotes`, with the time its answer was fetched. */
+export function fetchUpstoxQuotesAt(token: string): Promise<Fresh<Record<string, Quote>>> {
+  return freshMemo("upstox:ltp", QUOTES_MAX_AGE_MS, () => loadUpstoxQuotes(token));
+}
 export async function fetchUpstoxQuotes(token: string): Promise<Record<string, Quote>> {
+  return (await fetchUpstoxQuotesAt(token)).value;
+}
+
+async function loadUpstoxQuotes(token: string): Promise<Record<string, Quote>> {
+  if (quoteBackoffSeconds() > 0) throw new Error(`upstox ltp paused for ${quoteBackoffSeconds()}s after a 429`);
   const keys = [...Object.values(UPSTOX_KEYS), ...Object.values(QUOTE_ONLY_KEYS)].join(",");
+  // no-store: Next's own data cache would hand the first request after a quiet spell an entry of any age; the age limit is QUOTES_MAX_AGE_MS (above)
   const res = await fetch(
     `${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(keys)}`,
-    { headers: authHeaders(token), next: { revalidate: 10 } }
+    { headers: authHeaders(token), cache: "no-store" }
   );
+  if (res.status === 429) {
+    const retry = Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 60));
+    quotesBlockedUntil = Date.now() + retry * 1000;
+    throw new Error(`upstox ltp 429, paused for ${retry}s`);
+  }
   if (!res.ok) throw new Error(`upstox ltp ${res.status}`);
   const json = (await res.json()) as { data?: Record<string, LtpEntry> };
 
@@ -234,15 +260,23 @@ const toLeg = (l?: ApiLeg): OptionLeg => ({
   ),
 });
 
+/** The most that an option chain may be, whoever asks (see QUOTES_MAX_AGE_MS). */
+export const CHAIN_MAX_AGE_MS = 15_000;
+
 /** Full chain for one underlying + expiry, strikes ascending. */
-export async function fetchOptionChain(
-  token: string,
-  key: string,
-  expiry: string
-): Promise<{ spot: number; rows: ChainRow[] }> {
+export async function fetchOptionChain(token: string, key: string, expiry: string): Promise<{ spot: number; rows: ChainRow[] }> {
+  return (await fetchOptionChainAt(token, key, expiry)).value;
+}
+
+/** `fetchOptionChain`, with the time its answer was fetched. `force` asks for a new one even though the held one is still within its age (at most once every 5 s per chain). */
+export function fetchOptionChainAt(token: string, key: string, expiry: string, opts: { force?: boolean } = {}): Promise<Fresh<{ spot: number; rows: ChainRow[] }>> {
+  return freshMemo(`upstox:chain:${key}:${expiry}`, CHAIN_MAX_AGE_MS, () => loadOptionChain(token, key, expiry), opts);
+}
+
+async function loadOptionChain(token: string, key: string, expiry: string): Promise<{ spot: number; rows: ChainRow[] }> {
   const res = await fetch(
     `${UPSTOX_BASE}/v2/option/chain?instrument_key=${encodeURIComponent(key)}&expiry_date=${expiry}`,
-    { headers: authHeaders(token), next: { revalidate: 15 } }
+    { headers: authHeaders(token), cache: "no-store" }
   );
   if (!res.ok) throw new Error(`upstox option chain ${res.status}`);
   const json = (await res.json()) as { data?: ApiChainRow[] };
@@ -327,14 +361,16 @@ export async function fetchVixCloses(token: string): Promise<number[]> {
 }
 
 export async function fetchIndiaVix(token: string): Promise<number | null> {
-  const res = await fetch(
-    `${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(INDIA_VIX_KEY)}`,
-    { headers: authHeaders(token), next: { revalidate: 30 } }
-  );
-  if (!res.ok) return null;
-  const json = (await res.json()) as { data?: Record<string, LtpEntry> };
-  const v = Object.values(json.data ?? {})[0]?.last_price;
-  return typeof v === "number" && v > 0 ? v : null;
+  // held for 30 s at most, and never an older one (see lib/fresh.ts); a failed answer is not held
+  return (
+    await freshMemo("upstox:vix", 30_000, async () => {
+      const res = await fetch(`${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(INDIA_VIX_KEY)}`, { headers: authHeaders(token), cache: "no-store" });
+      if (!res.ok) throw new Error(`upstox vix ${res.status}`);
+      const json = (await res.json()) as { data?: Record<string, LtpEntry> };
+      const v = Object.values(json.data ?? {})[0]?.last_price;
+      return typeof v === "number" && v > 0 ? v : null;
+    })
+  ).value;
 }
 
 /* ------------------------------------------------------------ bulk quotes ---- */
