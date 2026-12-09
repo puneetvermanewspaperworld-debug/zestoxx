@@ -199,7 +199,9 @@ test("Movers with the market open has no closed note", async ({ page }) => {
 test("no page scrolls sideways at 360px", async ({ page }) => {
   await quotes(page, { TCS: { price: 4200, prevClose: 4100 } });
   await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unsupported" } }));
-  await page.route("**/api/fno-movers**", (r) => r.fulfill({ json: equityMovers }));
+  // the equity feed answers the equity view only (as on the dashboard card); every other view is unavailable. The one body for every view that this test used to
+  // give made the dashboard's options card fail to draw, and the sweep measured the error page, which cannot scroll sideways.
+  await page.route("**/api/fno-movers**", (r) => r.fulfill({ json: new URL(r.request().url()).searchParams.get("view") === "equity" ? equityMovers : { source: "unavailable" } }));
   for (const path of ["/app/news", "/app/dashboard", "/app/pulse", "/app/trade/NIFTY50", "/app/movers"]) {
     await gotoHydrated(page, path);
     await page.waitForTimeout(500);
