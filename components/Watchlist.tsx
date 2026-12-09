@@ -29,6 +29,8 @@ export default function Watchlist({ watchlist, selected, onSelect, onAdd, onRemo
   const quotes = useRowQuotes(watchlist);
   const [q, setQ] = useState("");
   const [remote, setRemote] = useState<SearchResult[]>([]);
+  const [more, setMore] = useState(false); // there are results beyond the ones shown
+  const [expanded, setExpanded] = useState(false); // "Show more" was tapped: up to 100 results
   const [message, setMessage] = useState<string | null>(null);
 
   // the rest of the instrument list: asked for once two characters are typed, not on every key
@@ -38,18 +40,24 @@ export default function Watchlist({ watchlist, selected, onSelect, onAdd, onRemo
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/watchlist-search?q=${encodeURIComponent(term)}`);
+        const r = await fetch(`/api/watchlist-search?q=${encodeURIComponent(term)}${expanded ? "&limit=100" : ""}`);
         const data = r.ok ? await r.json() : { results: [] };
-        if (!cancelled) setRemote(data.results ?? []);
+        if (!cancelled) {
+          setRemote(data.results ?? []);
+          setMore(!!data.more);
+        }
       } catch {
-        if (!cancelled) setRemote([]);
+        if (!cancelled) {
+          setRemote([]);
+          setMore(false);
+        }
       }
     }, 250);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, expanded]);
 
   const term = q.trim().toLowerCase();
   const builtIn = SYMBOLS.filter((s) => !watchlist.includes(s.id) && term && (s.id.toLowerCase().includes(term) || s.name.toLowerCase().includes(term))).map((s) => ({ id: s.id, name: s.name }));
@@ -57,7 +65,7 @@ export default function Watchlist({ watchlist, selected, onSelect, onAdd, onRemo
   const fromList = (term.length >= 2 ? remote : [])
     .filter((r) => r.kind !== "index" && !watchlist.includes(r.symbol) && !seen.has(r.symbol))
     .map((r) => ({ id: r.symbol, name: r.name }));
-  const options = [...builtIn, ...fromList].slice(0, 12);
+  const options = [...builtIn, ...fromList].slice(0, expanded ? 100 : 25);
 
   return (
     <div className="flex h-full flex-col">
@@ -67,7 +75,7 @@ export default function Watchlist({ watchlist, selected, onSelect, onAdd, onRemo
             <Search size={14} className="text-slate-400" />
             <input
               value={q}
-              onChange={(e) => (setQ(e.target.value), setMessage(null))}
+              onChange={(e) => (setQ(e.target.value), setExpanded(false), setMessage(null))}
               placeholder="Add any NSE stock or ETF..."
               aria-label="Add a stock or ETF to the watchlist"
               data-testid="sidebar-search"
@@ -100,6 +108,11 @@ export default function Watchlist({ watchlist, selected, onSelect, onAdd, onRemo
                   <Plus size={13} className="shrink-0 text-blue-600" />
                 </button>
               ))}
+              {more && !expanded && (
+                <button type="button" data-testid="sidebar-show-more" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-center text-[12px] font-semibold text-blue-600 hover:bg-blue-50">
+                  Show more
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -113,7 +113,7 @@ describe("/api/quotes", () => {
     assert.equal((await quotes(many)).status, 400);
     const ok = Array.from({ length: MAX_QUOTE_SYMBOLS }, (_, i) => `T${i}`).join(",");
     assert.equal((await quotes(ok)).status, 200);
-    for (const bad of ["itc", "IDX%20NIFTY", "A;B", "TOO-LONG-A-SYMBOL-NAME-X"]) assert.equal((await quotes(bad)).status, 400, bad);
+    for (const bad of ["itc", "IDX%20NIFTY;X", "A;B", "TOO-LONG-A-SYMBOL-NAME-X"]) assert.equal((await quotes(bad)).status, 400, bad);
   });
   it("is unavailable, with no price, without a token and when the feed fails", async () => {
     delete process.env.UPSTOX_ANALYTICS_TOKEN;
@@ -152,8 +152,8 @@ describe("/api/candles for a symbol the app does not chart on its own", () => {
     assert.equal(other.headers.get("cache-control"), own.headers.get("cache-control"));
     assert.match(other.headers.get("cache-control") ?? "", /s-maxage=600/);
   });
-  it("refuses a symbol that is not on the list, crypto, an index id and a malformed one, and never asks the feed for candles", async () => {
-    for (const s of ["NOSUCH", "BTC", "IDX%20NIFTY%20PVT%20BANK", "bad%20symbol"]) {
+  it("refuses a symbol that is not on the list, crypto, an index id that is not on the list and a malformed one, and never asks the feed for candles", async () => {
+    for (const s of ["NOSUCH", "BTC", "IDX%20NO%20SUCH%20INDEX", "IDX%20BAD;ID", "bad%20symbol"]) {
       const res = await candles(`symbol=${s}&interval=1D&range=1Y`);
       assert.equal(res.status, 400, s);
     }

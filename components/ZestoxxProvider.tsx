@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { SYMBOL_MAP, typeOf } from "@/lib/symbols";
 import { CRYPTO_POLL_MS, MIN_GAP_MS, equityPollMs, pollDelay } from "@/lib/quote-poll";
 import { isMarketOpen } from "@/lib/market-calendar";
-import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
+import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isOnDemandId, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
 import { storage } from "@/lib/storage";
 import { journalMap, withEntry, type Journal } from "@/lib/journal";
@@ -794,7 +794,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const quoteIds = useCallback((): string[] => {
     const ids: string[] = [];
     const add = (id: string) => {
-      if (isDynamicEquity(id) && !ids.includes(id)) ids.push(id);
+      if (isOnDemandId(id) && !ids.includes(id)) ids.push(id);
     };
     for (const list of watched.current.values()) list.forEach(add);
     Object.keys(holdingsRef.current).forEach(add);
@@ -922,7 +922,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const histRequested = useRef(new Set<string>());
   useEffect(() => {
     const requested = histRequested.current;
-    if (!isDynamicEquity(selected) || requested.has(selected)) return;
+    if (!isOnDemandId(selected) || requested.has(selected)) return;
     requested.add(selected);
     let cancelled = false;
     let done = false;

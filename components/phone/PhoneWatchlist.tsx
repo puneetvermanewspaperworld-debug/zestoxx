@@ -177,6 +177,8 @@ export default function PhoneWatchlist() {
 function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: string[]; onAdd: (symbol: string) => string | null; full: boolean }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [more, setMore] = useState(false); // there are results beyond the ones shown
+  const [expanded, setExpanded] = useState(false); // "Show more" was tapped: up to 100 results
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -185,25 +187,31 @@ function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: 
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/watchlist-search?q=${encodeURIComponent(term)}`);
+        const r = await fetch(`/api/watchlist-search?q=${encodeURIComponent(term)}${expanded ? "&limit=100" : ""}`);
         const data = r.ok ? await r.json() : { results: [] };
-        if (!cancelled) setResults(data.results ?? []);
+        if (!cancelled) {
+          setResults(data.results ?? []);
+          setMore(!!data.more);
+        }
       } catch {
-        if (!cancelled) setResults([]);
+        if (!cancelled) {
+          setResults([]);
+          setMore(false);
+        }
       }
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, expanded]);
 
   const shown = q.trim() ? results : [];
   return (
     <div className="relative" data-testid="wl-search">
       <div className="flex h-[var(--search-h)] items-center gap-2 rounded-lg border border-slate-200 bg-surface px-3">
         <Search size={16} className="shrink-0 text-slate-400" aria-hidden />
-        <input aria-label="Search stocks, ETFs and indices to add" data-testid="wl-search-input" value={q} onChange={(e) => (setQ(e.target.value), setMessage(null))} placeholder="Search stocks, ETFs, indices…" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-h-[44px] w-full bg-transparent text-[14px] text-slate-900 placeholder-slate-400 outline-none" />
+        <input aria-label="Search stocks, ETFs and indices to add" data-testid="wl-search-input" value={q} onChange={(e) => (setQ(e.target.value), setExpanded(false), setMessage(null))} placeholder="Search stocks, ETFs, indices…" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-h-[44px] w-full bg-transparent text-[14px] text-slate-900 placeholder-slate-400 outline-none" />
         {q && (
           <button type="button" aria-label="Clear search" onClick={() => (setQ(""), setResults([]))} data-compact className="flex h-8 w-8 shrink-0 items-center justify-center text-slate-400">
             <X size={16} aria-hidden />
@@ -248,6 +256,13 @@ function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: 
               </li>
             );
           })}
+          {more && !expanded && (
+            <li>
+              <button type="button" data-testid="wl-show-more" onClick={() => setExpanded(true)} className="flex min-h-[48px] w-full items-center justify-center text-[13px] font-semibold text-blue-600">
+                Show more
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>
