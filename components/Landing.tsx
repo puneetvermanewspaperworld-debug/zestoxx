@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { FOOTER_LEGAL } from "@/lib/legal-pages";
 import {
   LineChart,
   Zap,
@@ -302,11 +304,13 @@ export default function Landing() {
           </div>
           <div>
             <h4 className="mb-3 text-sm font-semibold text-slate-900">Legal</h4>
-            <div className="space-y-2 text-sm text-slate-500">
-              <div>Terms</div>
-              <div>Privacy</div>
-              <div>Disclosures</div>
-            </div>
+            <nav aria-label="Legal" data-testid="landing-legal" className="space-y-2 text-sm text-slate-500">
+              {FOOTER_LEGAL.map((l) => (
+                <Link key={l.href} href={l.href} className="block py-1 hover:text-slate-900 hover:underline">
+                  {l.title}
+                </Link>
+              ))}
+            </nav>
           </div>
         </div>
         <div className="mt-10 flex items-center gap-2 text-xs text-slate-400">
