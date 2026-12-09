@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { bsm } from "../lib/fno/pricing";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * parity-quick-wins, in the browser at 360px with the network mocked (no Upstox token, no database):
@@ -43,7 +44,7 @@ test("2.1 the Watchlist page has a Watchlist | Options toggle that switches to /
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockQuotes(page);
   await page.route("**/api/options-chain**", (r) => r.fulfill({ json: chain("NIFTY50", "2026-11-17") }));
-  await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/watchlist");
   const toggle = page.getByRole("navigation", { name: "Watchlist or Options" });
   await expect(toggle).toBeVisible();
   await expect(toggle.getByRole("link", { name: "Watchlist" })).toHaveAttribute("aria-current", "page");
@@ -59,7 +60,7 @@ test("17.3 on a phone /app/options has no Paper sell buttons: tapping a strike o
   await page.route("**/api/options-chain**", (r) => r.fulfill({ json: chain("NIFTY50", "2026-11-17") }));
   await page.route("**/api/option-quote**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/option-candles**", (r) => r.fulfill({ json: { source: "unavailable" } }));
-  await page.goto("/app/options", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/options");
   await expect(page.getByTestId("chain-spot-row")).toBeVisible();
   await expect(page.getByRole("button", { name: /Paper sell/ })).toHaveCount(0); // the two shortcuts are gone from the phone's chain (the wide screen keeps them)
   await noSideScroll(page, "options");
@@ -90,7 +91,7 @@ async function openOptionMovers(page: Page) {
     const view = new URL(r.request().url()).searchParams.get("view");
     return r.fulfill({ json: view === "options" ? optionMovers : { source: "unavailable" } });
   });
-  await page.goto("/app/movers", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/movers");
   // a click that lands before the page has hydrated does nothing, so the first tap is repeated until the sub-tabs are there
   await expect(async () => {
     await page.getByRole("tab", { name: /^F&O/ }).click();
@@ -149,7 +150,7 @@ test("20.1 the dashboard has a Futures gainers card from the Movers feed, only f
   await page.route("**/api/fno-movers**", (r) =>
     r.fulfill({ json: futuresRes([fut("TATASTEEL", 4.21, 168), fut("DOWNCO", -1.5), fut("SBIN", 2.05, 812)]) })
   );
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   const card = page.getByTestId("futures-gainers-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("TATASTEEL");
@@ -165,7 +166,7 @@ test("20.2 the dashboard has an FII/DII summary card with the latest stored day"
   await mockQuotes(page);
   await page.route("**/api/fno-movers**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/fiidii", (r) => r.fulfill({ json: { status: "ok", rows: fiiRows() } }));
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   const card = page.getByTestId("fii-dii-card");
   await expect(card).toContainText("−₹3,401 Cr");
   await expect(card).toContainText("+₹475 Cr");
@@ -178,7 +179,7 @@ test("20.2 with nothing stored the FII/DII card says 'Data not available yet'", 
   await mockQuotes(page);
   await page.route("**/api/fno-movers**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/fiidii", (r) => r.fulfill({ json: { status: "empty", rows: [] } }));
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   await expect(page.getByTestId("fii-dii-card")).toContainText("Data not available yet");
   await expect(page.getByTestId("futures-gainers-card")).toContainText("not available right now");
 });

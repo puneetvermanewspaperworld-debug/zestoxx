@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
 import { recordAdded, sawAdded } from "./action-helpers";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * Every order goes through one funds check: a buy needs the cash, a sell needs the shares. A resting limit or GTD order is checked when it is
@@ -27,7 +27,7 @@ async function open(page: Page, portfolio: Record<string, unknown>) {
   await page.route("**/api/symbol-detail**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/quotes**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/watchlist?symbols=**", (r) => r.fulfill({ json: { source: "unavailable" } }));
-  await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/watchlist");
   await page.getByTestId("app-content").waitFor();
   await hydrated(page.getByTestId("app-content"));
   const x = page.getByTestId("guest-notice-dismiss");

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * Integrity fixes, in the browser: no invented news, real depth or a message on the Trade page, honest dashboard
@@ -33,12 +33,12 @@ async function quotes(page: Page, equity: Record<string, { price: number; prevCl
 
 test("News page and dashboard card say news is not connected, with no headlines", async ({ page }) => {
   await quotes(page, {});
-  await page.goto("/app/news", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/news");
   await expect(page.getByText("News is not connected yet").first()).toBeVisible();
   for (const invented of ["Market Desk", "Bourse Wire", "CoinLedger", "RBI holds repo", "2h ago"]) {
     await expect(page.getByText(invented)).toHaveCount(0);
   }
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   await expect(page.getByText("News is not connected yet")).toBeVisible();
   await expect(page.getByText("Market Desk")).toHaveCount(0);
 });
@@ -64,7 +64,7 @@ test("Pulse page: says what the scores are based on; a score only with a real qu
   });
   await page.route("**/api/market-data?asset=equity-ohlc", (r) => r.fulfill({ json: { TCS: dailyBars(120), SBIN: dailyBars(30, 780) } }));
   await page.route("**/api/market-data?asset=crypto-ohlc", (r) => r.fulfill({ json: { BTC: fourHourBars() } }));
-  await page.goto("/app/pulse", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/pulse");
   await expect(page.getByText(/Pulse scores are based on price momentum \(day change\) and RSI positioning\./)).toBeVisible();
   await expect(page.getByText(/News is not part of the score/)).toBeVisible();
   await page.waitForTimeout(800);
@@ -85,7 +85,7 @@ test("Trade page Pulse pill: Loading with a quote but no real history, a score o
   await page.clock.install({ time: OPEN });
   await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await quotes(page, { RELIANCE: { price: 1500, prevClose: 1490 } });
-  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/RELIANCE");
   // on a phone the Pulse pill is in the chart's More sheet
   await hydrated(page.getByTestId("more-button"));
   await page.getByTestId("more-button").click();
@@ -96,7 +96,7 @@ test("Trade page Pulse pill: Loading with a quote but no real history, a score o
   await withHistory.clock.install({ time: OPEN });
   await quotes(withHistory, { RELIANCE: { price: 1500, prevClose: 1490 } });
   await withHistory.route("**/api/market-data?asset=equity-ohlc", (r) => r.fulfill({ json: { RELIANCE: dailyBars(150, 1400) } }));
-  await withHistory.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(withHistory, "/app/trade/RELIANCE");
   await hydrated(withHistory.getByTestId("more-button"));
   await withHistory.getByTestId("more-button").click();
   await expect(withHistory.getByTestId("pulse-pill")).toHaveText(/^\s*Pulse \d+ · (Bullish|Neutral|Bearish)$/);
@@ -114,7 +114,7 @@ test("Trade page order book: real depth for a listed stock", async ({ page }) =>
       },
     })
   );
-  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/RELIANCE");
   await openDrawer(page); // on a phone the order book is in the Trade tab of the drawer
   const ladder = page.getByTestId("depth-ladder");
   await expect(ladder).toBeVisible();
@@ -127,7 +127,7 @@ test("Trade page order book: a message, not a ladder, for an index", async ({ pa
   await page.clock.install({ time: OPEN });
   await quotes(page, { NIFTY50: { price: 25250, prevClose: 25200 } });
   await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unsupported" } }));
-  await page.goto("/app/trade/NIFTY50", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/NIFTY50");
   await openDrawer(page);
   await expect(page.getByTestId("depth-message")).toHaveText("Depth not available for this symbol");
   await expect(page.getByTestId("depth-ladder")).toHaveCount(0);
@@ -137,7 +137,7 @@ test("Trade page order book: an empty book with the market shut says when it is 
   await page.clock.install({ time: SHUT });
   await quotes(page, { RELIANCE: { price: 1500, prevClose: 1490 } });
   await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "live", bids: [], asks: [] } }));
-  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/RELIANCE");
   await openDrawer(page);
   await expect(page.getByTestId("depth-message")).toHaveText("Available when the market is open");
 });
@@ -145,7 +145,7 @@ test("Trade page order book: an empty book with the market shut says when it is 
 test("the order panel says Paper buy and Paper sell", async ({ page }) => {
   await quotes(page, { RELIANCE: { price: 1500, prevClose: 1490 } });
   await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unavailable" } }));
-  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/RELIANCE");
   // on a phone the ticket sits behind a trigger button; on any width its buttons carry the paper labels
   const buy = page.getByRole("button", { name: "Paper buy", exact: true });
   const sell = page.getByRole("button", { name: "Paper sell", exact: true });
@@ -177,7 +177,7 @@ test("Movers with the market shut: the last-close note appears and blank changes
   await page.clock.install({ time: SHUT });
   await quotes(page, {});
   await page.route("**/api/fno-movers**", (r) => r.fulfill({ json: equityMovers }));
-  await page.goto("/app/movers", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/movers");
   const note = page.getByTestId("movers-note");
   await expect(note).toContainText("Market closed, last close shown");
   await expect(note).toContainText("available when the market is open");
@@ -191,7 +191,7 @@ test("Movers with the market open has no closed note", async ({ page }) => {
   await page.clock.install({ time: OPEN });
   await quotes(page, {});
   await page.route("**/api/fno-movers**", (r) => r.fulfill({ json: equityMovers }));
-  await page.goto("/app/movers", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/movers");
   await expect(page.locator("tr", { hasText: "TCS" })).toBeVisible();
   await expect(page.getByTestId("movers-note")).toHaveCount(0);
 });
@@ -201,7 +201,7 @@ test("no page scrolls sideways at 360px", async ({ page }) => {
   await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unsupported" } }));
   await page.route("**/api/fno-movers**", (r) => r.fulfill({ json: equityMovers }));
   for (const path of ["/app/news", "/app/dashboard", "/app/pulse", "/app/trade/NIFTY50", "/app/movers"]) {
-    await page.goto(path, { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, path);
     await page.waitForTimeout(500);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over, path).toBeLessThanOrEqual(0);
@@ -212,14 +212,14 @@ test("Trade page badge: Live data while the market is open, Last close once it i
   await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.clock.install({ time: OPEN });
   await quotes(page, { RELIANCE: { price: 1500, prevClose: 1490 } });
-  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/RELIANCE");
   await expect(page.getByTestId("data-badge")).toHaveText("Live data");
 
   const shut = await page.context().newPage();
   await shut.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await shut.clock.install({ time: SHUT });
   await quotes(shut, { RELIANCE: { price: 1500, prevClose: 1490 } });
-  await shut.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(shut, "/app/trade/RELIANCE");
   await expect(shut.getByTestId("data-badge")).toHaveText("Last close");
   await expect(shut.getByText("Live data")).toHaveCount(0);
 });
@@ -228,13 +228,13 @@ test("Trade page badge: crypto is Live data even while the Indian market is shut
   await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unsupported" } }));
   await page.clock.install({ time: SHUT });
   await quotes(page, {});
-  await page.goto("/app/trade/BTC", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/BTC");
   await expect(page.getByTestId("data-badge")).toHaveText("Live data");
 });
 
 test("News page: the sentence has its lead-in", async ({ page }) => {
   await quotes(page, {});
-  await page.goto("/app/news", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/news");
   await expect(page.getByText("Pulse scores are based on price momentum (day change) and RSI positioning.")).toBeVisible();
   await expect(page.getByText(/^Price momentum \(day change\)/)).toHaveCount(0);
 });
@@ -258,7 +258,7 @@ for (const [label, time, expected] of [["open", OPEN, "Live data"], ["shut", SHU
     await page.route("**/api/option-candles**", (r) => r.fulfill({ json: { source: "unavailable" } }));
 
     // Movers
-    await page.goto("/app/movers", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/movers");
     await expect(page.locator("tr", { hasText: "TCS" })).toBeVisible();
     const movers = page.getByTestId("data-badge");
     await expect(movers).toContainText(expected);
@@ -266,7 +266,7 @@ for (const [label, time, expected] of [["open", OPEN, "Live data"], ["shut", SHU
     else await expect(movers).not.toContainText("IST");
 
     // options chain
-    await page.goto("/app/options", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/options");
     // a phone's chain says it in a small tag: Live while the market is open, Market closed (last session's figures) once it is shut
     await expect(page.getByTestId("chain-tag")).toHaveText(expected === "Live data" ? "Live" : "Market closed");
     await expect(page.getByTestId("chain-tag")).toHaveAttribute("title", expected === "Live data" ? /Live option prices/ : /last session/);
@@ -284,7 +284,7 @@ test("option sheet badge: a live contract quote says Last close when the market 
     await p.route("**/api/option-quote**", (r) => r.fulfill({ json: liveQuote }));
     await p.route("**/api/option-candles**", (r) => r.fulfill({ json: { source: "unavailable" } }));
     await p.setViewportSize({ width: 1280, height: 800 }); // the contract sheet is opened from the wide screen's chain table: a phone's chain opens the order screen directly
-    await p.goto("/app/options", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(p, "/app/options");
     await p.locator("table tbody tr").nth(8).locator("button").first().click();
     await p.waitForSelector("#order-sheet-title");
     await expect(p.getByRole("dialog").getByTestId("data-badge")).toHaveText(expected);

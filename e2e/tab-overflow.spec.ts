@@ -119,7 +119,7 @@ test.describe("no tab, pill or chip has text that does not fit its box", () => {
         const phone = w < 768;
         await page.setViewportSize({ width: w, height: 800 });
         if (r.path === "/") {
-          await page.goto("/", { waitUntil: "domcontentloaded" });
+          await page.goto("/", { waitUntil: "domcontentloaded" }); // raw goto: the landing page has no app shell to wait for
           await page.waitForTimeout(1500);
         } else {
           await openApp(page, r.path, account(), mocks);

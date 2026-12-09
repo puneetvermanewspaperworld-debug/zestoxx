@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { account, lastPut, openApp, openSheet, phone, recordAdded, sawAdded, screen, tick, typeKeepingFocus } from "./action-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /** Set, edit and delete a price alert as one full screen. */
 test.use(phone());
@@ -77,7 +78,7 @@ test.describe("set", () => {
     const { puts } = await openApp(page, "/app/watchlist", account(), async (p) => {
       await p.route("**/api/quotes**", (r) => r.fulfill({ json: { source: "live", quotes: { SLEEPY: { state: "none", prevClose: 88, name: "Sleepy" } } } }));
     });
-    await page.goto("/app/watchlist?act=alert&s=SLEEPY", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/watchlist?act=alert&s=SLEEPY");
     await page.getByTestId("app-content").waitFor();
     await expect(page.getByTestId("alert-no-price")).toContainText("No recent trades");
     await page.getByTestId("alert-target").fill("90");
@@ -139,7 +140,7 @@ test.describe("the list, edit and delete", () => {
     await page.goBack();
     await expect(screen(page)).toHaveCount(0);
     await expect(page.getByTestId("orders-tab-alerts")).toHaveAttribute("aria-selected", "true");
-    await page.goto("/app/orders?act=alert&s=RELIANCE&e=nope", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/orders?act=alert&s=RELIANCE&e=nope");
     await expect(page.getByTestId("alert-missing")).toContainText("no longer set");
   });
 });

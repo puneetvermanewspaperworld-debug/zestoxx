@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * The phone shell: a bottom bar of Watchlist, Orders, Portfolio, Explore and Account, with the Watchlist as the home screen; lists with search
@@ -80,7 +81,7 @@ async function mock(page: Page, o: Opts = {}) {
 
 async function go(page: Page, path: string, o: Opts = {}) {
   const m = await mock(page, o);
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, path);
   await page.getByTestId("app-content").waitFor();
   await page.waitForTimeout(800);
   return m;
@@ -116,7 +117,7 @@ test.describe("bottom bar and home", () => {
 
   test("a phone opens on the Watchlist", async ({ page }) => {
     await mock(page);
-    await page.goto("/app", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app");
     await expect(page).toHaveURL(/\/app\/watchlist$/);
     await expect(page.getByTestId("phone-watchlist")).toBeVisible();
   });
@@ -132,12 +133,12 @@ test.describe("desktop keeps the sidebar", () => {
     test(`at ${w}x${h}: the sidebar with Trade, no bottom bar, and /app opens the Dashboard`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await mock(page);
-      await page.goto("/app", { waitUntil: "domcontentloaded" });
+      await gotoHydrated(page, "/app");
       await expect(page).toHaveURL(/\/app\/dashboard$/);
       await expect(page.getByRole("link", { name: "Trade" }).first()).toBeVisible();
       await expect(page.getByRole("link", { name: "Dashboard" }).first()).toBeVisible();
       await expect(page.getByTestId("bottom-nav")).toBeHidden();
-      await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
+      await gotoHydrated(page, "/app/watchlist");
       await expect(page.getByTestId("phone-watchlist")).toHaveCount(0); // the desktop watchlist
       await expect(page.getByTestId("bottom-nav")).toBeHidden();
     });
@@ -582,7 +583,7 @@ test.describe("orders: GTT and stop-loss", () => {
       return p;
     };
     const [a, b] = [await tab(), await tab()];
-    await Promise.all([a.goto("/app/orders", { waitUntil: "domcontentloaded" }), b.goto("/app/orders", { waitUntil: "domcontentloaded" })]);
+    await Promise.all([gotoHydrated(a, "/app/orders"), gotoHydrated(b, "/app/orders")]);
     await Promise.all([a.getByTestId("app-content").waitFor(), b.getByTestId("app-content").waitFor()]);
     // Wait for the check to happen rather than for a fixed time: it starts only once the page has loaded and the first prices are in (a 2 s timer),
     // so on a busy machine a fixed wait can end before it began. Then give a second request time to show up: there must be none.
@@ -633,7 +634,7 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
   test("the day after, the same shares have settled and are all Holdings", async ({ page }) => {
     await mock(page, { portfolio });
     await page.clock.setFixedTime(new Date("2026-11-12T11:00:00+05:30"));
-    await page.goto("/app/portfolio", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/portfolio");
     await page.getByTestId("app-content").waitFor();
     await dismissNotice(page);
     await expect(page.getByTestId("pf-rows-holdings").getByTestId("pf-row-RELIANCE")).toContainText("10 @ ₹1,400.00");
@@ -656,7 +657,7 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
     // the balance is not in the phone's top bar at all
     await expect(page.getByText("₹9,00,000.00").filter({ visible: true })).toHaveCount(0);
     // another place: the dashboard
-    await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/dashboard");
     await page.getByTestId("app-content").waitFor();
     await expect(page.getByText("****").filter({ visible: true }).first()).toBeVisible(); // (the phone's top bar no longer carries the balance)
     await expect(page.getByText("***", { exact: true }).first()).toBeVisible();
@@ -665,7 +666,7 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByTestId("app-content").waitFor();
     await expect(page.getByText("****").filter({ visible: true }).first()).toBeVisible(); // (the phone's top bar no longer carries the balance)
-    await page.goto("/app/portfolio", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/portfolio");
     await page.getByTestId("app-content").waitFor();
     await expect(page.getByTestId("pf-total")).toHaveText("****");
     await expect(page.getByTestId("privacy-eye")).toHaveAttribute("aria-pressed", "true");

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * Search "Show more" and the charts of the other indices. The market and the server are mocked (clock fixed on Wed 11 Nov 2026, 13:50 IST).
@@ -30,7 +31,7 @@ test.describe("search shows 25 and a Show more", () => {
       const asked: string[] = [];
       await baseMocks(page);
       await searchWith40(page, asked);
-      await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
+      await gotoHydrated(page, "/app/watchlist");
       await page.getByTestId("wl-search-input").fill("testco");
       const results = page.getByTestId("wl-results");
       await expect(results.locator("li button[data-testid^='wl-result-']")).toHaveCount(25);
@@ -51,7 +52,7 @@ test.describe("search shows 25 and a Show more", () => {
       const asked: string[] = [];
       await baseMocks(page);
       await searchWith40(page, asked);
-      await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+      await gotoHydrated(page, "/app/trade/RELIANCE");
       await page.getByTestId("sidebar-search").fill("testco");
       const box = page.getByTestId("sidebar-results");
       await expect(box.locator("button[data-testid^='sidebar-result-']")).toHaveCount(25);
@@ -72,7 +73,7 @@ test.describe("an index that the app does not chart on its own opens a chart", (
       asked.push(...syms);
       return r.fulfill({ json: { source: "live", quotes: Object.fromEntries(syms.map((s) => [s, { state: "live", ltp: 38210.5, prevClose: 38000, name: "Nifty IT" }])) } });
     });
-    await page.goto(`/app/trade/${encodeURIComponent("IDX NIFTY IT")}`, { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, `/app/trade/${encodeURIComponent("IDX NIFTY IT")}`);
     await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
     await expect.poll(() => asked.includes("IDX NIFTY IT"), { timeout: 15_000 }).toBe(true);
     await expect(page.getByText("38,210.50").first()).toBeVisible();
@@ -81,7 +82,7 @@ test.describe("an index that the app does not chart on its own opens a chart", (
   });
   test("an index id that is not on the list is a 404, as before", async ({ page }) => {
     await baseMocks(page);
-    const res = await page.goto("/app/trade/IDX%20BAD%3BID", { waitUntil: "domcontentloaded" });
+    const res = await gotoHydrated(page, "/app/trade/IDX%20BAD%3BID");
     expect(res?.status()).toBe(404);
   });
 });

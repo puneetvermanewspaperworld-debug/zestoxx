@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 import { legacyLook } from "./legacy-look";
 
 /**
@@ -24,7 +24,7 @@ async function open(page: Page, path = "/app/watchlist", dismiss = true) {
   await page.route("**/api/quotes**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/watchlist?symbols=**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/watchlist-search**", (r) => r.fulfill({ json: { results: [{ symbol: "SBIN", name: "State Bank of India", kind: "equity", fno: true }, { symbol: "RELAXO", name: "Relaxo Footwears Ltd", kind: "equity", fno: false }, { symbol: "ITC", name: "ITC Ltd", kind: "equity", fno: true }] } }));
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, path);
   await page.getByTestId("app-content").waitFor();
   const x = page.getByTestId("guest-notice-dismiss");
   await hydrated(page.getByTestId("app-content"));
@@ -174,7 +174,7 @@ test.describe("Portfolio and Orders", () => {
     const strip = () => page.getByRole("tablist").first().evaluate((e) => e.getBoundingClientRect().height).catch(() => 0);
     await expect.poll(strip).toBeGreaterThan(0);
     near(await strip(), 36.1);
-    await page.goto("/app/orders", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/orders");
     await page.getByTestId("app-content").waitFor();
     await expect.poll(strip).toBeGreaterThan(0);
     near(await strip(), 36.1);
@@ -203,7 +203,7 @@ test.describe("the screens for any NSE symbol (not only the twelve built in)", (
     });
     await page.route("**/api/watchlist?symbols=**", (r) => r.fulfill({ json: { source: "unavailable" } }));
     await page.route("**/api/watchlist-search**", (r) => r.fulfill({ json: { results: [{ symbol: "ITC", name: "ITC Ltd", kind: "equity", fno: true }] } }));
-    await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/watchlist");
     await page.getByTestId("app-content").waitFor();
     const x = page.getByTestId("guest-notice-dismiss");
     if (await x.isVisible()) await x.click();

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { bsm } from "../lib/fno/pricing";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The analyzer's "Is the market cheap or expensive?" panel against a mocked /api/fno/snapshot carrying (or not) NSE's index P/E:
@@ -45,7 +45,7 @@ function snapshot(indexPE: IndexPEMock) {
 
 async function open(page: Page, indexPE: IndexPEMock) {
   await page.route("**/api/fno/snapshot**", (route) => route.fulfill({ json: snapshot(indexPE) }));
-  await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fno");
   await page.waitForSelector("#ctx-pe", { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   await page.waitForTimeout(400);

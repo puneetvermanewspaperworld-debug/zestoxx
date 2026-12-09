@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The dashboard's Market Movers card against a mocked /api/fno-movers (the same feed the Movers page uses): the top three gainers
@@ -40,7 +40,7 @@ const card = (page: Page) => page.getByTestId("market-movers-card");
 test("shows the top three real gainers and losers from the all-NSE feed, ANUP +20.00% first", async ({ page }) => {
   await page.clock.install({ time: OPEN });
   await mock(page);
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   const rows = card(page).getByTestId("mover-row");
   await expect(rows).toHaveCount(6);
   const text = await card(page).innerText();
@@ -67,9 +67,9 @@ test("shows the top three real gainers and losers from the all-NSE feed, ANUP +2
 test("the Movers page lists the same gainers: one feed, so the two agree", async ({ page }) => {
   await page.clock.install({ time: OPEN });
   await mock(page);
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   await expect(card(page).getByTestId("mover-row")).toHaveCount(6);
-  await page.goto("/app/movers", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/movers");
   const first = page.locator("tbody tr").first();
   await expect(first).toContainText("ANUP");
   await expect(first).toContainText("+20.00%");
@@ -78,7 +78,7 @@ test("the Movers page lists the same gainers: one feed, so the two agree", async
 test("a More link goes to the Movers page", async ({ page }) => {
   await page.clock.install({ time: OPEN });
   await mock(page);
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   const more = card(page).getByRole("link", { name: /^More/ });
   await expect(more).toHaveAttribute("href", "/app/movers");
   // The link is in the server-rendered page long before it works, and the cards above and below fill in after it (each shows a placeholder until its feed
@@ -94,7 +94,7 @@ test("a More link goes to the Movers page", async ({ page }) => {
 test("market open: Live data badge and no closed-market note", async ({ page }) => {
   await page.clock.install({ time: OPEN });
   await mock(page);
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   await expect(card(page).getByTestId("data-badge")).toHaveText("Live data");
   await expect(card(page).getByTestId("movers-note")).toHaveCount(0);
 });
@@ -102,7 +102,7 @@ test("market open: Live data badge and no closed-market note", async ({ page }) 
 test("market shut: Last close badge and the note 'Market closed, last close shown', never Live data", async ({ page }) => {
   await page.clock.install({ time: SHUT });
   await mock(page);
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   await expect(card(page).getByTestId("mover-row")).toHaveCount(6);
   await expect(card(page).getByTestId("data-badge")).toHaveText("Last close");
   await expect(card(page).getByTestId("movers-note")).toHaveText("Market closed, last close shown");
@@ -112,7 +112,7 @@ test("market shut: Last close badge and the note 'Market closed, last close show
 test("with no real gainers or losers, it says so", async ({ page }) => {
   await page.clock.install({ time: OPEN });
   await mock(page, "empty");
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   await expect(card(page)).toContainText("No gainers right now");
   await expect(card(page)).toContainText("No losers right now");
   await expect(card(page).getByTestId("mover-row")).toHaveCount(0);
@@ -121,7 +121,7 @@ test("with no real gainers or losers, it says so", async ({ page }) => {
 test("with the feed unavailable it says so and lists nothing", async ({ page }) => {
   await page.clock.install({ time: OPEN });
   await mock(page, "unavailable");
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   await expect(card(page).getByTestId("movers-unavailable")).toHaveText("Live market data is unavailable right now");
   await expect(card(page).getByTestId("mover-row")).toHaveCount(0);
   await expect(card(page).getByTestId("data-badge")).toHaveCount(0);
@@ -131,7 +131,7 @@ test("no demo symbols or crypto ever appear as movers", async ({ page }) => {
   await page.clock.install({ time: OPEN });
   await mock(page);
   await page.route("**/api/market-data?asset=crypto", (r) => r.fulfill({ json: { BTC: { price: 99000, prevClose: 90000 }, ETH: { price: 3000, prevClose: 3300 } } }));
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   await expect(card(page).getByTestId("mover-row")).toHaveCount(6);
   expect(await card(page).innerText()).not.toMatch(/BTC|ETH|SOL|SENSEX|NIFTY|BANKNIFTY/);
 });

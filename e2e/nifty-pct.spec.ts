@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { isTradingDay } from "../lib/market-calendar";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The Nifty % column on /app/fiidii at 360px, against a mocked /api/fiidii carrying FII/DII days and Nifty 50's stored closes. The
@@ -51,7 +51,7 @@ function closes(without: string[] = []) {
 
 async function open(page: Page, body: unknown) {
   await page.route("**/api/fiidii", (r) => r.fulfill({ json: body }));
-  await page.goto("/app/fiidii", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fiidii");
   await page.waitForSelector("table", { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
 }

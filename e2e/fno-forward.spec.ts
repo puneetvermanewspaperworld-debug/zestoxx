@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { bsm } from "../lib/fno/pricing";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * What the options say about their own forward, on the analyzer page. Nifty 25,698.90 on Friday 4 Dec 2026, during the session; the 8 Dec options
@@ -28,7 +28,7 @@ const days = (expiry: string) => (Date.parse(`${expiry}T15:30:00+05:30`) - Date.
 async function open(page: Page, snap: unknown) {
   await page.route("**/api/fno/snapshot**", (r) => r.fulfill({ json: snap }));
   await page.clock.install({ time: new Date("2026-12-04T15:25:00+05:30") });
-  await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fno");
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   const x = page.getByTestId("guest-notice-dismiss");

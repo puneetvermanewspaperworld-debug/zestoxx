@@ -3,7 +3,7 @@ import { DEFAULT_PREFS, THEME_KEY, serialize } from "../lib/theme/prefs";
 import { STARTER_WATCHLIST } from "../lib/watchlists";
 import { mockMarket } from "./chart-helpers";
 import { account, openApp, phone, type PortfolioBlob } from "./action-helpers";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * What a new visitor gets: the light theme with the chart following it, no running price ticker, the phone opening on the Watchlist, and the
@@ -136,11 +136,11 @@ test.describe("no running ticker, and the phone opens on the Watchlist", () => {
       await mockMarket(page);
       await feeds(page);
       await page.route("**/api/portfolio", (r) => r.fulfill({ json: null }));
-      await page.goto("/app", { waitUntil: "domcontentloaded" });
+      await gotoHydrated(page, "/app");
       await expect(page).toHaveURL(/\/app\/watchlist$/);
       await expect(page.getByTestId("phone-watchlist")).toBeVisible();
       await expect(page.getByTestId("nav-watchlist")).toHaveAttribute("aria-current", "page");
-      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await page.goto("/", { waitUntil: "domcontentloaded" }); // raw goto: the landing page has no app shell to wait for
       const start = page.getByRole("button", { name: "Start paper trading free" });
       await hydrated(start);
       await start.click();
@@ -155,7 +155,7 @@ test.describe("no running ticker, and the phone opens on the Watchlist", () => {
       await mockMarket(page);
       await feeds(page);
       await page.route("**/api/portfolio", (r) => r.fulfill({ json: null }));
-      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await page.goto("/", { waitUntil: "domcontentloaded" }); // raw goto: the landing page has no app shell to wait for
       const start = page.getByRole("button", { name: "Start paper trading free" });
       await hydrated(start);
       await start.click();

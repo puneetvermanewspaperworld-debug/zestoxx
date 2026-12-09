@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { bsm } from "../lib/fno/pricing";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The F&O analyzer on a bull call spread (buy a lower strike call, sell a higher strike call): what it costs (each leg, the net debit), what it can
@@ -24,7 +24,7 @@ function snapshot() {
 async function open(page: Page) {
   await page.route("**/api/fno/snapshot**", (r) => r.fulfill({ json: snapshot() }));
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
-  await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fno");
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   const x = page.getByTestId("guest-notice-dismiss");

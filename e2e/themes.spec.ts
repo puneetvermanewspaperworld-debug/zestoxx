@@ -4,6 +4,7 @@ import { account, openApp, phone } from "./action-helpers";
 import { EXPIRIES, SCREENS, rgbOf, setMode, withTheme } from "./theme-helpers";
 import { legacyLook } from "./legacy-look";
 import { simulateChain } from "../lib/options";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * Appearance: the theme is chosen in Account, applied at once, remembered on this device and in place before the first paint. The accent changes
@@ -106,7 +107,7 @@ test("the theme is in place before the first paint: no flash of the light page f
     };
     new MutationObserver(note).observe(document, { childList: true, subtree: true });
   });
-  await page.goto("/app/account", { waitUntil: "commit" });
+  await page.goto("/app/account", { waitUntil: "commit" }); // raw goto: this test reads the page before it hydrates, on purpose
   await expect(page.getByTestId("appearance")).toBeVisible();
   const first = await page.evaluate(() => (window as unknown as { __first?: { theme: string | null; accent: string } }).__first);
   expect(first?.theme).toBe("dark");
@@ -207,7 +208,7 @@ test.describe("the chart", () => {
     await page.route("**/api/market-data?asset=equity", (r) => r.fulfill({ json: { RELIANCE: { price: 1500, prevClose: 1490 }, TCS: { price: 4200, prevClose: 4100 }, NIFTY50: { price: 25250, prevClose: 25200 } } }));
     await page.route("**/api/candles**", (r) => r.fulfill({ status: 502, json: { source: "unavailable" } }));
     await page.route("**/api/symbol-depth**", (r) => r.fulfill({ json: { source: "unavailable" } }));
-    await page.goto("/app/trade", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/trade");
     await page.getByTestId("chart-with-tools").waitFor();
   }
   const chartTheme = (page: Page) => page.getByTestId("chart-with-tools").getAttribute("data-theme");

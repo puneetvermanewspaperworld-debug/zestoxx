@@ -3,7 +3,7 @@ import { bsm } from "../lib/fno/pricing";
 import { simulateChain, type OptionChain } from "../lib/options";
 import { DEFAULT_PREFS, THEME_KEY, serialize, type ThemePrefs } from "../lib/theme/prefs";
 import { account, openApp, openSheet } from "./action-helpers";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /** Start a page with a theme already chosen, as if it had been picked on an earlier visit (set before any page script runs). */
 export async function withTheme(page: Page, prefs: Partial<ThemePrefs>): Promise<void> {
@@ -71,7 +71,7 @@ export const SCREENS: Screen[] = [
     open: async (page) => {
       await page.route("**/api/fno/snapshot**", (r) => r.fulfill({ json: fnoSnapshot() }));
       await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
-      await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+      await gotoHydrated(page, "/app/fno");
       await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
       await hydrated(page.getByTestId("app-content"));
       const x = page.getByTestId("guest-notice-dismiss");

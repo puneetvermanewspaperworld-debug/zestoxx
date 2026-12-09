@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The MTF calculator at 360px, with the live price mocked at the network (no Upstox token needed). The numbers are the worked
@@ -37,7 +37,7 @@ const cell = (page: Page, label: string, col: 1 | 2) => page.getByTestId("mtf-re
 
 test("the price fills from the live quote, and the worked example comes out as the spec says", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/mtf");
   await expect(page.locator("#mtf-price")).toHaveValue("839");
   await expect(page.getByText(/Live price of RELIANCE/)).toBeVisible();
   await setWorkedExample(page);
@@ -57,7 +57,7 @@ test("the price fills from the live quote, and the worked example comes out as t
 
 test("the side-by-side table has every row the spec names, for both choices", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/mtf");
   await expect(page.locator("#mtf-price")).toHaveValue("839");
   const t = page.getByTestId("mtf-results");
   await expect(t.getByRole("columnheader", { name: "With MTF" })).toBeVisible();
@@ -69,7 +69,7 @@ test("the side-by-side table has every row the spec names, for both choices", as
 
 test("a grid of net profit at -20, -10, -5, 0, +5, +10 and +20% for both choices, with losses shown", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/mtf");
   await setWorkedExample(page);
   const rows = page.getByTestId("mtf-grid").locator("tbody tr");
   await expect(rows).toHaveCount(7);
@@ -83,7 +83,7 @@ test("a grid of net profit at -20, -10, -5, 0, +5, +10 and +20% for both choices
 
 test("the wording: 'See how MTF works', never 'Buy with MTF', and the risk text is shown in full", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/mtf");
   const how = page.getByRole("button", { name: "See how MTF works" });
   await expect(how).toBeVisible();
   await hydrated(how); // a tap before React has hydrated the button does nothing
@@ -100,7 +100,7 @@ test("the wording: 'See how MTF works', never 'Buy with MTF', and the risk text 
 
 test("a typed price overrides the live one; searching switches stock and refills the price", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/mtf");
   await expect(page.locator("#mtf-price")).toHaveValue("839");
   await page.fill("#mtf-price", "900");
   await expect(page.getByText("Your own price.")).toBeVisible();
@@ -112,7 +112,7 @@ test("a typed price overrides the live one; searching switches stock and refills
 
 test("editing a delivery charge changes the charges and the net profit", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/mtf");
   await setWorkedExample(page);
   const before = await cell(page, "Charges", 1).innerText();
   await page.locator("details summary").click();
@@ -125,7 +125,7 @@ test("editing a delivery charge changes the charges and the net profit", async (
 test("without a live price the page asks for one instead of inventing it", async ({ page }) => {
   await page.route("**/api/market-data**", (r) => r.fulfill({ json: {} }));
   await page.route("**/api/watchlist?**", (r) => r.fulfill({ json: { source: "unavailable" } }));
-  await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/mtf");
   await expect(page.getByText("Live price not available right now. Type the price.")).toBeVisible();
   await expect(page.locator("#mtf-price")).toHaveValue("");
   await expect(page.getByText("Enter a price and an expected exit price")).toBeVisible();
@@ -136,7 +136,7 @@ test("without a live price the page asks for one instead of inventing it", async
 
 test("an amount too small for one share says so", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/mtf");
   await hydrated(page.locator("#mtf-own"));
   await page.fill("#mtf-own", "100");
   await expect(page.getByText(/less than the price of one share/)).toBeVisible();
@@ -146,7 +146,7 @@ for (const width of [360, 390]) {
   test(`no sideways scroll at ${width}px, with results, the grid and the charges panel open`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await mock(page);
-    await page.goto("/app/mtf", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/mtf");
     await setWorkedExample(page);
     await page.getByRole("button", { name: "See how MTF works" }).click();
     await page.locator("details summary").click();
@@ -162,7 +162,7 @@ for (const width of [360, 390]) {
 
 test("MTF is in the navigation", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   // The tab bar is part of the server-rendered page and only works once the page has hydrated: a tap before that is lost (it is not
   // queued), which is what made this test fail now and then on a busy machine. So wait for hydration, then tap once.
   const explore = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Explore/ });

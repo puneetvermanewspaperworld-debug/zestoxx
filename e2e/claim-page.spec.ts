@@ -20,7 +20,7 @@ test.describe("with the secret set", () => {
       seen.push({ url: q.url(), auth: q.headers()["authorization"], body: q.postData(), referrer: q.headers()["referer"] });
       return r.fulfill({ json: { result: "claimed" } });
     });
-    await page.goto("/claim", { waitUntil: "domcontentloaded" });
+    await page.goto("/claim", { waitUntil: "domcontentloaded" }); // raw goto: the claim page has no app shell to wait for
     const field = page.getByTestId("claim-secret");
     await expect(field).toHaveAttribute("type", "password");
     await expect(field).toHaveAttribute("autocomplete", "off");
@@ -54,7 +54,7 @@ test.describe("with the secret set", () => {
   ] as const) {
     test(`a ${status} answer is explained, in words`, async ({ page }) => {
       await page.route("**/api/account/claim-demo", (r) => r.fulfill({ status, json: { error: "x" } }));
-      await page.goto("/claim", { waitUntil: "domcontentloaded" });
+      await page.goto("/claim", { waitUntil: "domcontentloaded" }); // raw goto: the claim page has no app shell to wait for
       await hydrated(page.getByTestId("claim-secret"));
       await page.getByTestId("claim-secret").fill(PASSWORD);
       await page.getByTestId("claim-submit").click();
@@ -71,7 +71,7 @@ test.describe("with the secret set", () => {
       bodies.push(body);
       return JSON.parse(body).replace === true ? r.fulfill({ json: { result: "claimed" } }) : r.fulfill({ status: 409, json: { result: "guest_has_data" } });
     });
-    await page.goto("/claim", { waitUntil: "domcontentloaded" });
+    await page.goto("/claim", { waitUntil: "domcontentloaded" }); // raw goto: the claim page has no app shell to wait for
     await hydrated(page.getByTestId("claim-secret"));
     await page.getByTestId("claim-secret").fill(PASSWORD);
     await expect(page.getByTestId("claim-replace")).toHaveCount(0);
@@ -87,7 +87,7 @@ test.describe("with the secret set", () => {
 
   test("a network failure is reported, not swallowed", async ({ page }) => {
     await page.route("**/api/account/claim-demo", (r) => r.abort());
-    await page.goto("/claim", { waitUntil: "domcontentloaded" });
+    await page.goto("/claim", { waitUntil: "domcontentloaded" }); // raw goto: the claim page has no app shell to wait for
     await hydrated(page.getByTestId("claim-secret"));
     await page.getByTestId("claim-secret").fill(PASSWORD);
     await page.getByTestId("claim-submit").click();
@@ -98,7 +98,7 @@ test.describe("with the secret set", () => {
 test.describe("without the secret", () => {
   test.skip(SET, "needs DEMO_CLAIM_SECRET to be unset");
   test("the page says claiming is off and has no form", async ({ page }) => {
-    await page.goto("/claim", { waitUntil: "domcontentloaded" });
+    await page.goto("/claim", { waitUntil: "domcontentloaded" }); // raw goto: the claim page has no app shell to wait for
     await expect(page.getByTestId("claim-off")).toContainText("not turned on");
     await expect(page.getByTestId("claim-form")).toHaveCount(0);
     await expect(page.getByTestId("claim-secret")).toHaveCount(0);

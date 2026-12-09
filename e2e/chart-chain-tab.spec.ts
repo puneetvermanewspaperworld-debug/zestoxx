@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { legBuildup, simulateChain, type OptionChain } from "../lib/options";
 import { topPerCategory } from "../lib/chain-buildup";
 import { mockMarket, openTrade } from "./chart-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * The index chart screen's own Option Chain tab is the same chain as the Options screen (centre columns pinned, the spot row, the controls and the
@@ -106,6 +107,6 @@ test.describe("on a phone", () => {
 test("a wide screen does not get the phone chain screen", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockMarket(page);
-  await page.goto("/app/options");
+  await gotoHydrated(page, "/app/options");
   await expect(page.getByTestId("phone-options")).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 import { ROUTES, measure } from "../scripts/mobile-audit";
 import { bsm } from "../lib/fno/pricing";
 
@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function open(page: import("@playwright/test").Page, path: string, ready?: string) {
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, path);
   if (ready) await page.waitForSelector(ready, { timeout: 30_000 }).catch(() => {});
   await hydrated(page.getByTestId("app-content"), 5_000).catch(() => {}); // (the routes of this sweep that have no app shell are only looked at)
   await page.waitForTimeout(ready ? 3500 : 2500);
@@ -201,7 +201,7 @@ test("frozen mode: the analysis holds still while the feed moves, updates on req
   let n = 0;
   await page.route("**/api/fno/snapshot**", (route) => route.fulfill({ json: mockSnapshot(n++) }));
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") }); // a Wednesday in market hours, so the page polls
-  await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fno");
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   await page.getByTestId("price-mode").getByRole("button", { name: "Frozen" }).click(); // Live is the default; this test is about Frozen
@@ -260,7 +260,7 @@ test("live mode (the default): each feed update re-prices everything together; t
   let n = 0;
   await page.route("**/api/fno/snapshot**", (route) => route.fulfill({ json: mockSnapshot(n++) }));
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
-  await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fno");
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   const mode = () => page.getByTestId("price-mode").locator('button[aria-pressed="true"]').innerText();
@@ -373,7 +373,7 @@ test("one spot: the index quote is the only spot shown; the chain's level only a
     route.request().url().includes("asset=equity") ? route.fulfill({ json: { NIFTY50: { price: 25200, prevClose: 25100 } } }) : route.fulfill({ status: 502, json: {} })
   );
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
-  await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fno");
   await page.waitForSelector('[data-testid="spot-note"]', { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   await openFolds(page);
