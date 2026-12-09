@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { RELIANCE_BARS, TODAY, candleRows, layerBox, mockMarket, openTrade, spot, stored, type MockOpts, waitStored } from "./chart-helpers";
 import { timeToLogical, DAY } from "../lib/chart/coords";
 import { toChartSeconds } from "../lib/chart/intervals";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * Interval and range controls: only intervals and ranges with real data, candles fetched on demand (with a Loading state, an error state
@@ -61,7 +62,7 @@ test("before the exchange quote has answered the live bar is not moved: the pric
     await held;
     await r.fallback();
   });
-  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/RELIANCE");
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await expect.poll(async () => (await series(page)).bars, { timeout: 20_000 }).toBeGreaterThan(200);
   await pickInterval(page, "5m");
@@ -172,7 +173,7 @@ test("a stock's intraday bars carry their real volume", async ({ page }) => {
 
 test("crypto is daily only: other intervals are listed but cannot be chosen, and there are no range buttons", async ({ page }) => {
   await mockMarket(page);
-  await page.goto("/app/trade/BTC", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/BTC");
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await expect(page.getByTestId("range-row")).toHaveCount(0);
   await expect(page.getByTestId("tz-note")).toHaveCount(0); // crypto is UTC, not IST
@@ -186,7 +187,7 @@ test("crypto is daily only: other intervals are listed but cannot be chosen, and
 
 test("with no real candles there is no chart made up: the intraday intervals say 'Needs live data' and no bars are drawn", async ({ page }) => {
   await mockMarket(page, { live: false });
-  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/RELIANCE");
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await page.getByTestId("drawing-layer").waitFor({ timeout: 15_000 });
   await expect(page.getByTestId("range-row")).toHaveCount(0);

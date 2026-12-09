@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The expiry and holiday calendar, with /api/expiry-calendar mocked at the network (no Upstox token needed). The dates are the ones the
@@ -19,7 +19,7 @@ const ROWS = [
 async function open(page: Page, today = "2026-11-06", rows: unknown[] = ROWS, source = "live") {
   await mockMarket(page);
   await page.route("**/api/expiry-calendar", (r) => r.fulfill({ json: { today, source, rows } }));
-  await page.goto("/app/calendar", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/calendar");
   await hydrated(page.getByTestId("app-content"));
   const x = page.getByTestId("guest-notice-dismiss");
   if (await x.isVisible()) await x.click();
@@ -111,7 +111,7 @@ test.describe("on a phone", () => {
   test("when the request itself fails the page says so and still shows the holidays", async ({ page }) => {
     await mockMarket(page);
     await page.route("**/api/expiry-calendar", (r) => r.fulfill({ status: 500, json: {} }));
-    await page.goto("/app/calendar", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/calendar");
     await expect(page.getByTestId("cal-failed")).toBeVisible();
     await expect(page.getByTestId("cal-holidays")).toBeVisible();
   });
@@ -129,7 +129,7 @@ test.describe("on a wide screen", () => {
   test("the sidebar has the page, and the indices sit in two columns", async ({ page }) => {
     await mockMarket(page);
     await page.route("**/api/expiry-calendar", (r) => r.fulfill({ json: { today: "2026-11-06", source: "live", rows: ROWS } }));
-    await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/dashboard");
     await hydrated(page.getByTestId("app-content"));
     await page.getByRole("link", { name: "Expiry calendar", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/calendar$/);

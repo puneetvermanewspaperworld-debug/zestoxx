@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * Step 1 of the chart tools: the Trade page chart is TradingView's Lightweight Charts and plots everything the old SVG chart did
@@ -71,7 +71,7 @@ async function open(page: Page, symbol = "RELIANCE", live = true) {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await mock(page, live);
-  await page.goto(`/app/trade/${symbol}`, { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, `/app/trade/${symbol}`);
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   await expect.poll(async () => (await summary(page)).bars, { timeout: 20_000 }).toBeGreaterThan(0);
@@ -123,7 +123,7 @@ test("a quote that arrives before the candle history is still on the last bar wh
     await new Promise((res) => setTimeout(res, 1500));
     await r.fallback();
   });
-  await page.goto("/app/trade/RELIANCE", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/RELIANCE");
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   await expect.poll(async () => (await summary(page)).bars, { timeout: 20_000 }).toBe(271);
@@ -137,7 +137,7 @@ test("BTC: a quote that arrives before the candle history is on the last bar whe
     await new Promise((res) => setTimeout(res, 1500));
     await r.fallback();
   });
-  await page.goto("/app/trade/BTC", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/BTC");
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   // the chart has no made-up starting bars: it is empty until the real history lands (30 days of 4-hour bars, resampled to days), so wait for
@@ -160,7 +160,7 @@ test("a symbol the app does not chart on its own: a quote that arrives before it
     await new Promise((res) => setTimeout(res, 2000)); // the quote (0.25 s after the page opens) is long there first
     await r.fulfill({ json: { source: "live", bars } });
   });
-  await page.goto("/app/trade/ITC", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/ITC");
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   await expect.poll(async () => (await summary(page)).bars, { timeout: 20_000 }).toBe(120);

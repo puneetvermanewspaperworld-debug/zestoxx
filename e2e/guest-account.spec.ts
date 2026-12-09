@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The guest-account screens: the cookie notice, and "Reset my paper account". The database and the cookie itself are covered by
@@ -23,7 +23,7 @@ async function mock(page: Page, opts: { resetStatus?: number } = {}) {
 
 test("a short notice says the app uses a cookie to keep a guest's paper account; it can be dismissed and stays dismissed", async ({ page }) => {
   await mock(page);
-  await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/dashboard");
   const notice = page.getByTestId("guest-notice");
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("cookie");
@@ -49,7 +49,7 @@ test("a short notice says the app uses a cookie to keep a guest's paper account;
 
 test("the Account page has a Paper account panel with the notice and Reset my paper account, which asks first", async ({ page }) => {
   const seen = await mock(page);
-  await page.goto("/app/account", { waitUntil: "domcontentloaded" }); // on a phone the reset is under Account
+  await gotoHydrated(page, "/app/account"); // on a phone the reset is under Account
   const panel = page.getByTestId("account-panel");
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("cookie on this device");
@@ -69,7 +69,7 @@ test("the Account page has a Paper account panel with the notice and Reset my pa
 
 test("confirming the reset asks the server once and reloads the page; nothing is saved over it in between", async ({ page }) => {
   const seen = await mock(page);
-  await page.goto("/app/account", { waitUntil: "domcontentloaded" }); // on a phone the reset is under Account
+  await gotoHydrated(page, "/app/account"); // on a phone the reset is under Account
   await hydrated(page.getByTestId("reset-account"));
   await page.getByTestId("reset-account").click();
   const reload = page.waitForNavigation({ waitUntil: "domcontentloaded" });
@@ -84,7 +84,7 @@ test("confirming the reset asks the server once and reloads the page; nothing is
 
 test("if the server cannot reset the account the page says so and stays as it was", async ({ page }) => {
   await mock(page, { resetStatus: 500 });
-  await page.goto("/app/account", { waitUntil: "domcontentloaded" }); // on a phone the reset is under Account
+  await gotoHydrated(page, "/app/account"); // on a phone the reset is under Account
   await hydrated(page.getByTestId("reset-account"));
   await page.getByTestId("reset-account").click();
   await page.getByTestId("reset-account-confirm").click();

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { account, lastPut, openApp, openSheet, phone, recordAdded, sawAdded, screen, tick, typeKeepingFocus } from "./action-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /** Buy and Sell as a full screen over the page, named by the address, closed by the back arrow or the browser's back button. */
 test.use(phone());
@@ -54,7 +55,7 @@ test.describe("opening and closing", () => {
     await expect(screen(page)).toBeVisible();
     await expect(page.getByTestId("order-qty")).toHaveValue("3"); // prefilled
     await expect(page.getByTestId("action-label")).toHaveText("Sell");
-    await page.goto("/app/watchlist?act=order&s=IDX%20NIFTY%20PVT%20BANK&side=buy", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/watchlist?act=order&s=IDX%20NIFTY%20PVT%20BANK&side=buy");
     await page.getByTestId("app-content").waitFor();
     await page.waitForTimeout(800);
     await expect(screen(page)).toHaveCount(0);

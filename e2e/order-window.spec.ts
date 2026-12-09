@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { account, lastPut, openApp, openSheet, phone, type PortfolioBlob } from "./action-helpers";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The order history an account keeps is 500 orders (ORDER_LOG_LIMIT in lib/orders.ts), and the Orders page lists the newest 100 of them first
@@ -136,7 +136,7 @@ test.describe("on a wide screen with 500 orders", () => {
     await openApp(page, "/app/portfolio", held(LIMIT));
     await expect(page.getByTestId("app-content")).toBeVisible();
     expect(await noSideways(page)).toBe(true);
-    await page.goto("/app/journal", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/journal");
     await hydrated(page.getByTestId("app-content"));
     await expect(page.getByTestId("j-closed-value")).toHaveText("250");
     expect(await noSideways(page)).toBe(true);

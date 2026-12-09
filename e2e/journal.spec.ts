@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 import fs from "node:fs";
 
 /**
@@ -34,7 +34,7 @@ async function open(page: Page, p: Portfolio = account(), o: { privacy?: boolean
     return r.fulfill({ json: p });
   });
   if (o.privacy) await page.addInitScript(() => window.localStorage.setItem("zestoxx:privacy:v1", "1"));
-  await page.goto("/app/journal", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/journal");
   await hydrated(page.getByTestId("app-content"));
   const x = page.getByTestId("guest-notice-dismiss");
   if (await x.isVisible()) await x.click();
@@ -183,7 +183,7 @@ test.describe("on a wide screen", () => {
   test("the sidebar has the Journal, and the results sit in four columns", async ({ page }) => {
     await mockMarket(page);
     await page.route("**/api/portfolio", (r) => (r.request().method() === "PUT" ? r.fulfill({ json: { ok: true } }) : r.fulfill({ json: account() })));
-    await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/dashboard");
     await hydrated(page.getByTestId("app-content"));
     await page.getByRole("link", { name: "Journal", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/journal$/);

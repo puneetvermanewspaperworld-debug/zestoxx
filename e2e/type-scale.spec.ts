@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
 import { ROUTES } from "../scripts/mobile-audit";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * The phone type scale (app/globals.css: the --text-* tokens). On a phone every page uses only these sizes, nothing is smaller than 11px, fields
@@ -53,7 +54,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
 
     for (const r of ROUTES.filter((x) => x.path !== "/")) {
       test(r.name, async ({ page }) => {
-        await page.goto(r.path, { waitUntil: "domcontentloaded" });
+        await gotoHydrated(page, r.path);
         if (r.ready) await page.waitForSelector(r.ready, { timeout: 30_000 }).catch(() => {});
         await page.waitForTimeout(2500);
         const rep = await page.evaluate(report, [...SCALE]);
@@ -74,7 +75,7 @@ test.describe("a wide screen keeps its sizes", () => {
 
   test("the pixel sizes the components were written with are what a desktop shows, and table rows keep their 10px", async ({ page }) => {
     await mockMarket(page);
-    await page.goto("/app/markets", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/markets");
     await page.getByTestId("app-content").waitFor();
     await page.waitForTimeout(1500);
     const sizes = await page.evaluate(() => {
@@ -103,7 +104,7 @@ test.describe("the row sheet needs little scrolling", () => {
     await page.route("**/api/portfolio", (r) => (r.request().method() === "PUT" ? r.fulfill({ json: { ok: true } }) : r.fulfill({ json: { watchlist: ["RELIANCE", "TCS"], cash: 900_000, holdings: { RELIANCE: { qty: 10, avgPrice: 1400 } }, orderLog: [], alerts: [] } })));
     await page.route("**/api/symbol-detail**", (r) => r.fulfill({ json: { source: "live", ltp: 1500, ohlc: { open: 1490, high: 1512, low: 1481 }, depth: { bids: [1, 2, 3, 4, 5].map((i) => ({ price: 1500 - i / 10, qty: 10 * i, orders: i })), asks: [1, 2, 3, 4, 5].map((i) => ({ price: 1500 + i / 10, qty: 10 * i, orders: i })), totalBuyQty: 150, totalSellQty: 150 } } }));
     await page.route("**/api/quotes**", (r) => r.fulfill({ json: { source: "unavailable" } }));
-    await page.goto("/app/watchlist", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/watchlist");
     await page.getByTestId("app-content").waitFor();
     const x = page.getByTestId("guest-notice-dismiss");
     if (await x.isVisible()) await x.click();

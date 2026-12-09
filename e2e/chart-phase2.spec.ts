@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { RELIANCE_BARS, centre, drag, layerBox, mockMarket, openTrade, placeAt, spot, stored, waitStored } from "./chart-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * Chart tools, phase 2 (desktop): the Reset view button, the crosshair readout, the alert on a horizontal level, the freehand brush
@@ -35,7 +36,7 @@ test("Reset view jumps back to the latest candle and re-scales the price axis", 
 
 test("Reset view is a 44 px button, and it is there for crypto as well", async ({ page }) => {
   await mockMarket(page);
-  await page.goto("/app/trade/BTC", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/BTC");
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await expect(page.getByTestId("reset-view")).toBeVisible();
   const b = (await page.getByTestId("reset-view").boundingBox())!;
@@ -70,7 +71,7 @@ test("hovering shows the open, high, low and close of the bar under the pointer,
 
 test("the readout for crypto is in dollars-style grouping, and a bar that is not there is never invented", async ({ page }) => {
   await mockMarket(page);
-  await page.goto("/app/trade/BTC", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/BTC");
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await page.getByTestId("drawing-layer").waitFor({ timeout: 10_000 });
   await page.waitForTimeout(600);

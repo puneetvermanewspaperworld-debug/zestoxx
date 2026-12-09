@@ -3,6 +3,7 @@ import { mockMarket, openTrade } from "./chart-helpers";
 import { measureShare } from "./screen-share";
 import { simulateChain } from "../lib/options";
 import { legacyLook } from "./legacy-look";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * The Trade chart screen on a phone. From the top: one header row, one interval bar (with the chart type, the studies and More at its end),
@@ -484,7 +485,7 @@ for (const [w, h] of [
 
     test("crypto has no Option Chain button", async ({ page }) => {
       await mockMarket(page);
-      await page.goto("/app/trade/BTC", { waitUntil: "domcontentloaded" });
+      await gotoHydrated(page, "/app/trade/BTC");
       await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
       await expect.poll(async () => JSON.parse((await page.getByTestId("trade-chart").getAttribute("data-series")) ?? "{}").bars ?? 0, { timeout: 20_000 }).toBeGreaterThan(20);
       await expect(page.getByTestId("tab-chain")).toHaveCount(0);
@@ -508,7 +509,7 @@ for (const [w, h] of [
     });
 
     test("back goes to the page before", async ({ page }) => {
-      await page.goto("/app/dashboard", { waitUntil: "domcontentloaded" });
+      await gotoHydrated(page, "/app/dashboard");
       await openTrade(page, "RELIANCE");
       await page.getByTestId("trade-back").click();
       await expect(page).toHaveURL(/\/app\/dashboard/);

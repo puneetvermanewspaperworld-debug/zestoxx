@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { STARTER_WATCHLIST } from "../lib/watchlists";
 import { bsm } from "../lib/fno/pricing";
 import { account, openApp, phone } from "./action-helpers";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * Prices that are real, or a dash, and numbers that are not older than they look. The market and the server are mocked.
@@ -96,7 +96,7 @@ async function openFno(page: Page, answer: (url: string, n: number) => Promise<u
     await r.fulfill({ json: await answer(u, urls.length) });
   });
   await page.clock.install({ time: new Date(NOW) });
-  await page.goto("/app/fno", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fno");
   await hydrated(page.getByTestId("app-content"));
   const x = page.getByTestId("guest-notice-dismiss");
   if (await x.isVisible()) await x.dispatchEvent("click");

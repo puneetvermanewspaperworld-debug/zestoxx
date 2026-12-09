@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { measure } from "../scripts/mobile-audit";
 import { isTradingDay } from "../lib/market-calendar";
-import { hydrated } from "./hydrate";
+import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
  * The FII/DII page on a phone, against a mocked /api/fiidii serving rows shaped like the stored NSE data. No database is needed and
@@ -55,7 +55,7 @@ async function mock(page: Page, body: unknown, status = 200) {
 }
 
 async function open(page: Page) {
-  await page.goto("/app/fiidii", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/fiidii");
   await page.waitForSelector("h2", { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
   await page.waitForTimeout(800);

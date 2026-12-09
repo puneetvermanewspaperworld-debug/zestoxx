@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { RELIANCE_BARS, at, barTime, centre, drag, layerBox, openTrade, place, placeAt, stored, waitStored } from "./chart-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * Chart drawing tools on desktop (mouse): every tool, select / drag / resize, style, lock / clone / delete, undo and redo, the bulk
@@ -264,7 +265,7 @@ test("drawings are kept per symbol, survive a reload and a timeframe change, and
   expect(await stored(page)).toEqual(saved);
   await expect(page.getByTestId("drawing-layer")).toHaveAttribute("data-levels", JSON.stringify(saved.filter((d) => d.kind === "hline").map((d) => d.price)));
   // another symbol starts empty and keeps its own
-  await page.goto("/app/trade/TCS", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/trade/TCS");
   await page.getByTestId("drawing-layer").waitFor({ timeout: 20_000 });
   await expect(count(page)).toHaveText("0 drawings");
   await place(page, "hline", [[0.5, 0.4]]);

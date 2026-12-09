@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { account, lastPut, openApp, openSheet, phone, screen, typeKeepingFocus } from "./action-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /** Create GTT, Edit GTT and Delete GTT as one full screen. */
 test.use(phone());
@@ -96,7 +97,7 @@ test.describe("create", () => {
     await openApp(page, "/app/watchlist", account({ lists: [{ name: "Z", symbols: ["SLEEPY"] }] }), async (p) => {
       await p.route("**/api/quotes**", (r) => r.fulfill({ json: { source: "live", quotes: { SLEEPY: { state: "none", prevClose: 88, name: "Sleepy" } } } }));
     });
-    await page.goto("/app/watchlist?act=gtt&s=SLEEPY", { waitUntil: "domcontentloaded" });
+    await gotoHydrated(page, "/app/watchlist?act=gtt&s=SLEEPY");
     await page.getByTestId("app-content").waitFor();
     await expect(page.getByTestId("gtt-no-price")).toContainText("No recent trades");
     await expect(page.getByTestId("strip-price")).toHaveText("No recent trades");

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { account, lastPut, openApp, phone, screen, typeKeepingFocus } from "./action-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /** Starting a Stock SIP as a full screen. */
 test.use(phone());
@@ -70,7 +71,7 @@ test("an empty or non-numeric amount, below the minimum, over the maximum, and a
 test("the limit on the number of SIPs is explained, and refused at the limit", async ({ page }) => {
   await openApp(page, "/app/orders?tab=sips", account({ sips: Array.from({ length: 20 }, () => existing()) }));
   await expect(page.getByTestId("sip-new")).toHaveCount(0); // the tab stops offering a new one at 20
-  await page.goto("/app/orders?tab=sips&act=sip", { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, "/app/orders?tab=sips&act=sip");
   await page.getByTestId("app-content").waitFor();
   await expect(page.getByTestId("sip-note")).toContainText("you have 20");
   await page.getByTestId("action-submit").click();

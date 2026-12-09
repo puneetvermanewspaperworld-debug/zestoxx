@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
 import { ROUTES } from "../scripts/mobile-audit";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * On a phone the keyboard closed after each digit. The app re-renders every couple of seconds (the price tick), and the dialogs took focus back
@@ -17,7 +18,7 @@ async function setup(page: Page, path: string) {
   await page.route("**/api/symbol-detail**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/quotes**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   await page.route("**/api/watchlist**", (r) => r.fulfill({ json: { source: "unavailable" } }));
-  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, path);
   await page.getByTestId("app-content").waitFor();
   const x = page.getByTestId("guest-notice-dismiss");
   if (await x.isVisible()) await x.click();

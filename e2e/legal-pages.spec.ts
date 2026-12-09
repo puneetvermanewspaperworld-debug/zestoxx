@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { openApp, phone } from "./action-helpers";
+import { gotoHydrated } from "./hydrate";
 import { DRAFT_LINE, FOOTER_LEGAL, LEGAL_PAGES } from "../lib/legal-pages";
 
 /**
@@ -17,7 +18,7 @@ for (const [w, h] of SIZES) {
 
     for (const p of LEGAL_PAGES) {
       test(`${p.href}: the draft line is the first thing on the page, the text fits the screen, and the other legal pages are linked`, async ({ page }) => {
-        const res = await page.goto(p.href); // raw goto: a static page, there is no app shell to wait for
+        const res = await gotoHydrated(page, p.href, { root: "legal-draft" }); // a legal page has no app shell: its draft line is the root to wait for
         expect(res?.status()).toBe(200);
         const draft = page.getByTestId("legal-draft");
         await expect(draft).toHaveText(DRAFT_LINE);
@@ -44,7 +45,7 @@ for (const [w, h] of SIZES) {
     }
 
     test("the Data sources page lists Upstox, NSE, CoinGecko and TradingView Lightweight Charts, with the chart library's notice and link", async ({ page }) => {
-      await page.goto("/data-sources"); // raw goto: a static page, there is no app shell to wait for
+      await gotoHydrated(page, "/data-sources", { root: "legal-draft" });
       for (const name of ["Upstox", "NSE", "CoinGecko", "TradingView Lightweight Charts"]) await expect(page.getByRole("heading", { name })).toBeVisible();
       await expect(page.getByTestId("tv-notice")).toContainText("TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc.");
       await expect(page.getByRole("link", { name: "Charts by TradingView Lightweight Charts" })).toHaveAttribute("href", "https://www.tradingview.com/");
@@ -52,7 +53,7 @@ for (const [w, h] of SIZES) {
     });
 
     test("the landing page footer links to each legal page, and a link opens it", async ({ page }) => {
-      await page.goto("/"); // raw goto: the landing page has no app shell to wait for
+      await gotoHydrated(page, "/", { root: "landing-legal" }); // the landing page has no app shell: its footer legal links are the root to wait for
       const nav = page.getByTestId("landing-legal");
       await nav.scrollIntoViewIfNeeded();
       for (const l of FOOTER_LEGAL) await expect(nav.getByRole("link", { name: l.title })).toHaveAttribute("href", l.href);

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { gotoHydrated } from "./hydrate";
 
 /** Shared by the chart specs: mocked market data (daily bars shaped like Upstox's, 4-hour bars like CoinGecko's) and drawing helpers. */
 export const OPEN = new Date("2026-11-11T13:50:00+05:30");
@@ -157,7 +158,7 @@ export const waitStored = async (page: Page, n: number, symbol = "RELIANCE") => 
 
 export async function openTrade(page: Page, symbol = "RELIANCE", opts: MockOpts = {}) {
   await mockMarket(page, opts);
-  await page.goto(`/app/trade/${symbol}`, { waitUntil: "domcontentloaded" });
+  await gotoHydrated(page, `/app/trade/${symbol}`);
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await expect.poll(async () => JSON.parse((await page.getByTestId("trade-chart").getAttribute("data-series")) ?? "{}").bars ?? 0, { timeout: 20_000 }).toBeGreaterThan(200);
   await page.getByTestId("drawing-layer").waitFor({ timeout: 10_000 });

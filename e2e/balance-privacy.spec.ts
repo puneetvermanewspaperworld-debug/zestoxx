@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { account, openApp, phone } from "./action-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * The balance is not in the phone's top bar (it keeps the market status); it is on Portfolio and Account, and in the order screens' funds line.
@@ -24,11 +25,11 @@ test.describe("on a phone", () => {
   test("the balance is on Portfolio and on Account, and in the order screen's funds line", async ({ page }) => {
     await openApp(page, "/app/portfolio", held);
     await expect(page.getByTestId("pf-cash")).toHaveText("₹9,87,165.10");
-    await page.goto("/app/account");
+    await gotoHydrated(page, "/app/account");
     await expect(page.getByTestId("acct-cash")).toHaveText("₹9,87,165.10");
     await expect(page.getByTestId("acct-total")).toHaveText("₹10,02,165.10"); // cash + 10 x 1,500
     await expect(page.getByTestId("acct-pnl")).toHaveText("+₹1,000.00");
-    await page.goto("/app/watchlist?act=order&s=RELIANCE&side=buy");
+    await gotoHydrated(page, "/app/watchlist?act=order&s=RELIANCE&side=buy");
     await expect(page.getByTestId("funds-available")).toHaveText("₹9,87,165.10");
   });
 
@@ -45,20 +46,20 @@ test.describe("on a phone", () => {
     await page.reload();
     await expect(page.getByTestId("pf-cash")).toHaveText("****"); // remembered on this device
     // Account follows, and has its own eye
-    await page.goto("/app/account");
+    await gotoHydrated(page, "/app/account");
     for (const [id, mask] of [["acct-cash", "****"], ["acct-total", "****"], ["acct-pnl", "***"]] as const) await expect(page.getByTestId(id)).toHaveText(mask);
     await expect(page.getByTestId("privacy-eye")).toHaveAttribute("aria-pressed", "true");
     await page.getByTestId("privacy-eye").click();
     await expect(page.getByTestId("acct-cash")).toHaveText("₹9,87,165.10");
     // and back on Portfolio it is shown again
-    await page.goto("/app/portfolio");
+    await gotoHydrated(page, "/app/portfolio");
     await expect(page.getByTestId("pf-cash")).toHaveText("₹9,87,165.10");
   });
 
   test("hidden, the order screen's funds line still shows what you can spend", async ({ page }) => {
     await openApp(page, "/app/account", held);
     await page.getByTestId("privacy-eye").click();
-    await page.goto("/app/watchlist?act=order&s=RELIANCE&side=buy");
+    await gotoHydrated(page, "/app/watchlist?act=order&s=RELIANCE&side=buy");
     await expect(page.getByTestId("funds-available")).toHaveText("₹9,87,165.10");
   });
 
