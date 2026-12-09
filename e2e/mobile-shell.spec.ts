@@ -307,7 +307,7 @@ test.describe("the symbol sheet", () => {
     await expect(sheet.getByTestId("sheet-name")).toHaveText("Reliance Industries");
     await expect(sheet.getByTestId("sheet-price")).toHaveText("₹1,500.00");
     await expect(sheet.getByTestId("sheet-change")).toHaveText(/[+−-]?\d/);
-    for (const id of ["sheet-buy", "sheet-sell", "sheet-chart", "sheet-chain", "sheet-alert", "sheet-notes", "sheet-gtt", "show-20-depth"]) {
+    for (const id of ["sheet-buy", "sheet-sell", "sheet-chart", "sheet-technicals", "sheet-chain", "sheet-alert", "sheet-notes", "sheet-gtt", "show-20-depth"]) {
       const b = (await sheet.getByTestId(id).boundingBox())!;
       await expect(sheet.getByTestId(id), id).toBeVisible();
       expect(b.height, id).toBeGreaterThanOrEqual(43.5);
@@ -315,6 +315,7 @@ test.describe("the symbol sheet", () => {
     await expect(sheet.getByTestId("sheet-buy")).toHaveText("Buy");
     await expect(sheet.getByTestId("sheet-sell")).toHaveText("Sell");
     await expect(sheet.getByTestId("sheet-chart")).toHaveText("View chart");
+    await expect(sheet.getByTestId("sheet-technicals")).toHaveText("Technicals");
     await expect(sheet.getByTestId("sheet-chain")).toHaveText("Option chain");
     await expect(sheet.getByTestId("sheet-alert")).toHaveText("Set alert");
     await expect(sheet.getByTestId("sheet-notes")).toHaveText("Add notes");
@@ -693,11 +694,11 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
 test.describe("explore", () => {
   test.use(phone(390, 844));
 
-  test("a grid of Pulse, F&O Analyzer, MTF, FII/DII, Expiry calendar, Journal, Movers, Options and Buildup that open their pages", async ({ page }) => {
+  test("a grid of Pulse, F&O Analyzer, MTF, FII/DII, Expiry calendar, Journal, Movers, Options, Technicals and Buildup that open their pages", async ({ page }) => {
     await go(page, "/app/explore");
     await dismissNotice(page);
-    const labels = ["Pulse", "F&O Analyzer", "MTF", "FII/DII", "Expiry calendar", "Journal", "Movers", "Options", "Buildup"];
-    await expect(page.getByTestId("explore-grid").getByRole("link")).toHaveCount(9);
+    const labels = ["Pulse", "F&O Analyzer", "MTF", "FII/DII", "Expiry calendar", "Journal", "Movers", "Options", "Technicals", "Buildup"];
+    await expect(page.getByTestId("explore-grid").getByRole("link")).toHaveCount(10);
     for (const l of labels) await expect(page.getByTestId("explore-grid").getByRole("link", { name: new RegExp("^" + l.replace(/[/&]/g, "\\$&")) })).toBeVisible();
     for (const l of await page.getByTestId("explore-grid").getByRole("link").all()) expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await page.getByTestId("explore-mtf").click();

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, Bell, FileText, SlidersHorizontal, Target } from "lucide-react";
+import { Activity, BarChart3, Bell, FileText, SlidersHorizontal, Target } from "lucide-react";
 import { useAction } from "@/components/action/useAction";
 import Sheet from "@/components/chart/Sheet";
 import { useZestoxx } from "@/components/ZestoxxProvider";
@@ -135,6 +135,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
         <div className="px-2">
           <div className="mt-1 flex h-11 items-center justify-between">
             <ActionButton icon={<BarChart3 size={16} aria-hidden />} label="View chart" testId="sheet-chart" disabled={!chartListed} onClick={() => (setSelected(symbol), router.push(`/app/trade/${symbol}`))} />
+            <ActionButton icon={<SlidersHorizontal size={16} aria-hidden />} label="Technicals" testId="sheet-technicals" disabled={!chartListed} onClick={() => router.push(`/app/technicals/${encodeURIComponent(symbol)}`)} />
             <ActionButton icon={<SlidersHorizontal size={16} aria-hidden />} label="Option chain" testId="sheet-chain" disabled={!OPTION_CHAIN_SYMBOLS.has(symbol)} onClick={() => (setSelected(symbol), router.push("/app/options"))} />
           </div>
           <div className="my-[var(--link-gap)] h-px bg-slate-200" />
