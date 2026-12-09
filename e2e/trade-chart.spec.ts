@@ -140,10 +140,13 @@ test("BTC: a quote that arrives before the candle history is on the last bar whe
   await page.goto("/app/trade/BTC", { waitUntil: "domcontentloaded" });
   await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
-  // the history is in once the simulated starting bars (271) have been replaced by the real ones (30 days of 4-hour bars, resampled to days)
-  await expect.poll(async () => (await summary(page)).bars, { timeout: 20_000 }).toBeLessThan(60);
+  // the chart has no made-up starting bars: it is empty until the real history lands (30 days of 4-hour bars, resampled to days), so wait for
+  // that (10 or more bars, and fewer than 60) before reading the last bar; "fewer than 60" alone is true of an empty chart
+  await expect.poll(async () => {
+    const n = (await summary(page)).bars;
+    return n >= 10 && n < 60;
+  }, { timeout: 20_000 }).toBe(true);
   const s = await summary(page);
-  expect(s.bars).toBeGreaterThanOrEqual(10);
   // read straight away, not polled: the next quote is seconds away and would hide the missing price
   expect(s.lastClose).toBe(91500);
 });
