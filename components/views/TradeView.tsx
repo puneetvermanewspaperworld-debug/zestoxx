@@ -98,7 +98,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
   // the custom formula are worked out on all of it: Wilder's smoothing and the EMA need the earlier bars.
   //
   // Where the candles come from. Until an interval or range is chosen, the usual daily view (the app's own history). Once one is chosen,
-  // live Indian symbols get their candles on demand for that interval and range; crypto and simulated symbols stay on daily, weekly and monthly.
+  // live Indian symbols get their candles on demand for that interval and range; crypto and symbols no feed has answered for stay on daily, weekly and monthly.
   const [ownChartSettings, updateChartSettings] = useChartSettings();
   // the chart's theme: its own setting, unless Account → Appearance → Chart says to match the app or to stay dark or light
   const chartMode = useChartTheme(ownChartSettings.theme);

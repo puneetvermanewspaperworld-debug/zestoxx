@@ -12,7 +12,8 @@ export interface DataBadge {
  * market hours never apply to it. `marketOpen` is null until the market status is known; nothing is claimed until then.
  */
 export function dataBadge(source: "live" | "sim" | undefined, marketOpen: boolean | null, type: AssetType): DataBadge | null {
-  if (source !== "live") return { label: "Simulated", tone: "sim" };
+  if (source === "sim") return { label: "Simulated", tone: "sim" }; // only an option chain can be an example (labelled so)
+  if (source !== "live") return null; // no feed has answered for this symbol yet: nothing is claimed, and nothing is generated
   if (type === "crypto") return { label: "Live data", tone: "live" };
   if (marketOpen === null) return null;
   return marketOpen ? { label: "Live data", tone: "live" } : { label: "Last close", tone: "closed" };
