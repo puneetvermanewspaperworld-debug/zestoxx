@@ -7,7 +7,7 @@ import type { AssetType } from "@/lib/types";
 
 /**
  * The pill that says where a price comes from: "Live data" while the exchange is open, "Last close" once it is shut,
- * "Simulated" for a stand-in. Crypto trades around the clock and stays "Live data". `suffix` is shown after "Live data" only
+ * "Simulated" only for an option chain that is an example. A symbol no feed has answered for gets no pill (it shows "--"). Crypto trades around the clock and stays "Live data". `suffix` is shown after "Live data" only
  * (Movers adds the time of the last update; a last close has no such time).
  */
 export default function DataBadge({

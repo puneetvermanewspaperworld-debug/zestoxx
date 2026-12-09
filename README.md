@@ -26,7 +26,7 @@ npm run dev
 
 Open http://localhost:3000 — the landing page. "Start paper trading" enters the terminal
 at `/app/dashboard`. Without a Postgres URL the app builds and runs but the portfolio
-won't persist; without an Upstox token, NSE/BSE symbols stay on the simulation.
+won't persist; without an Upstox token, stock and index symbols have no price or chart (shown as `--`).
 
 ## Routes
 
@@ -92,7 +92,7 @@ lib/
   fiidii/                      FII/DII: parse.ts (NSE JSON/CSV), ingest.ts (daily run + backfill), rollup.ts, store.ts (Postgres)
   useIsClient.ts               defers date-dependent UI past hydration
   db.ts                        Prisma client singleton
-  auth.ts                      getCurrentUser() — demo user until real auth
+  auth.ts                      the guest account of a request (withGuest / resolveGuest); no sign-in yet
   portfolio.ts                 blob <-> relational tables (loadPortfolio / savePortfolio)
   storage.ts                   get/set shim -> fetch('/api/portfolio')
 prisma/
@@ -109,9 +109,9 @@ to `/api/portfolio`. The route decomposes it across the relational tables in one
 transaction (`lib/portfolio.ts`); `GET` reassembles the same shape, or returns `null`
 when nothing is saved yet so the client keeps its default watchlist.
 
-There is no auth yet, so every request resolves to one shared demo user
-(`lib/auth.ts` → `getCurrentUser()`). Wiring real auth (NextAuth / Clerk / Supabase
-Auth) touches only that function.
+There is no sign-in yet: each browser gets its own guest account through an httpOnly
+cookie (`lib/guest.ts`, resolved per request by `withGuest` in `lib/auth.ts`). A sign-in
+would start from that resolver.
 
 Useful scripts: `npm run db:deploy` (apply committed migrations — used locally and by
 the Vercel build), `npm run db:migrate` (create a new dev migration after a schema
@@ -135,7 +135,7 @@ production database (and previews don't need `DIRECT_URL`).
    |---|---|---|
    | `DATABASE_URL` | pooled Postgres URL | auto-added when you connect the DB in step 1 |
    | `DIRECT_URL` | direct / non-pooled Postgres URL | **add manually** — paste the value of the non-pooled URL the DB gave you (`DATABASE_URL_UNPOOLED` etc.). If you have no pooler, set it equal to `DATABASE_URL`. |
-   | `UPSTOX_ANALYTICS_TOKEN` | your Upstox Analytics Token | **add manually**. Omit to ship with equities on the simulation. |
+   | `UPSTOX_ANALYTICS_TOKEN` | your Upstox Analytics Token | **add manually**. Without it NSE prices and charts are unavailable (`--`); option chains show a labelled simulated example. |
 
    `NODE_ENV` is set by Vercel; nothing else is needed. CoinGecko needs no key.
 3. **Push to GitHub and import the repo** into Vercel (or `vercel --prod`). The first
@@ -148,9 +148,11 @@ routes are provider-agnostic.
 
 ## Live market data
 
-Every symbol starts as a seeded random walk. `ZestoxxProvider` then asks
-`/api/market-data` for real data and, per symbol that a feed answers for, swaps in real
-candles + price and flips that symbol's badge from **Simulated** to **Live data**:
+Nothing is generated for a price or a chart: a symbol has a price and candles only once a
+feed has answered for it, and shows `--` until then. `ZestoxxProvider` asks
+`/api/market-data` for the data and, per symbol that a feed answers for, fills in the
+candles and price; the badge then says **Live data** while the exchange is open and
+**Last close** when it is shut. Prices may be delayed:
 
 | Symbols | Feed | Auth | Refresh |
 |---|---|---|---|
@@ -166,7 +168,8 @@ callback route. Instrument keys live in `lib/upstox.ts` (`UPSTOX_KEYS`).
 
 Setup: put the token in `.env.local` (gitignored) as `UPSTOX_ANALYTICS_TOKEN=…`, or in
 Vercel project env for production. With no token the equity endpoints return `{}` and
-those symbols stay simulated — nothing breaks.
+those symbols show `--` (no price, no chart) — nothing breaks and nothing is made up. Option
+chains fall back to a clearly labelled simulated example.
 
 ### Market movers
 
@@ -383,7 +386,6 @@ and the Pulse "Momentum". It is `(price − previousClose) / previousClose`, whe
 - **equities/indices** — Upstox's `cp` (previous session close) from the LTP feed
 - **crypto** — the price 24 h ago, derived from CoinGecko `usd_24h_change` (a 24/7
   market has no session close; this is the crypto-standard reference)
-- **simulated symbols** — the prior candle's close in the generated history
 
 Before the Indian market opens (09:15 IST) equities correctly read 0.00% — they
 haven't traded yet that day; indices already move in the pre-open session.
@@ -398,8 +400,8 @@ haven't traded yet that day; indices already move in the pre-open session.
   "Data layer" above. Same `get`/`set` signatures, so components are untouched.
 - Inline `<style>` font imports → `next/font/google`; keyframes moved to `globals.css`.
 - Market data: see "Live market data" below. Crypto via CoinGecko, NSE/BSE via Upstox,
-  both proxied through `/api/market-data`; anything a feed doesn't answer for stays a
-  seeded random walk.
+  both proxied through `/api/market-data`; anything a feed doesn't answer for has no price
+  or chart (`--`): nothing is generated.
 
 ## Next steps (from the handoff brief)
 

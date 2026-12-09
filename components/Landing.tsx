@@ -241,7 +241,7 @@ export default function Landing() {
           Free, because it&apos;s practice
         </h2>
         <p className="mx-auto mt-3 max-w-lg text-slate-500">
-          No brokerage, no account minimums, no real money — Zestoxx is a simulation, so the pricing
+          No brokerage, no account minimums, no real money — Zestoxx is paper trading, so the pricing
           is simple.
         </p>
         <div className="mx-auto mt-10 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-3">
@@ -314,14 +314,15 @@ export default function Landing() {
           </div>
         </div>
         <div className="mt-10 flex items-center gap-2 text-xs text-slate-400">
-          <TrendingUp size={14} />© 2026 Zestoxx. All prices simulated unless marked &quot;Live&quot;.
+          <TrendingUp size={14} />© 2026 Zestoxx. Prices come from Upstox (NSE) and CoinGecko (crypto) and may be delayed. Orders are paper trades.
         </div>
         <p className="mt-4 max-w-3xl text-xs leading-relaxed text-slate-400">
-          Zestoxx is a paper-trading simulation and educational product. It is not a registered
+          Zestoxx is a paper-trading and educational product. It is not a registered
           stockbroker, investment advisor, or exchange member, does not execute real trades, and no
-          real money changes hands on this platform. Nothing here is investment advice. Simulated
-          prices are illustrative; only BTC, ETH and SOL pull live prices, and only when the network
-          allows it.
+          real money changes hands on this platform. Nothing here is investment advice. Prices for
+          NSE symbols come from Upstox and prices for crypto from CoinGecko; they may be delayed or
+          unavailable, and where a price is not available the app shows &quot;--&quot;. Option chains that
+          Upstox cannot supply are shown as examples and labelled &quot;Simulated&quot;.
         </p>
       </div>
     </div>
