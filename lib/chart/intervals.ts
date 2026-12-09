@@ -240,7 +240,7 @@ export function applyTick(bars: readonly Candle[], price: number, nowMs: number,
 
 /* ------------------------------------------------------------------------------ what can be chosen -- */
 
-/** Where a symbol's candles come from: the live feed (all intervals), the app's simulated series (daily and longer only), or crypto (daily only). */
+/** Where a symbol's candles come from: the live feed (all intervals), no feed yet (the daily view only; the name "simulated" is old, nothing is generated), or crypto (daily only). */
 export type DataKind = "live" | "simulated" | "crypto";
 
 export const NEEDS_LIVE = "Needs live data";

@@ -111,9 +111,9 @@ interface ZestoxxContextValue {
   chgFor: (id: string) => number;
   /** Previous-close reference for any symbol. */
   prevCloseFor: (id: string) => number;
-  /** True only when this symbol's price and previous close came from a live feed (not the simulation). */
+  /** True only when this symbol's price and previous close came from a live feed. Nothing is generated: until then the symbol has no price. */
   hasFeedQuote: (id: string) => boolean;
-  /** True only when this symbol's candle history came from a feed. Until then `histories` holds the 250 invented starting bars. */
+  /** True only when this symbol's candle history came from a feed. Until then `histories` has no bars for it (nothing is generated). */
   hasRealHistory: (id: string) => boolean;
   setActiveView: (v: ViewId) => void;
   /** Place a paper order for the selected symbol. Returns the reason it was refused (funds, holdings, no price), or null when it was placed or filled. */
