@@ -70,13 +70,16 @@ describe("/api/market-data (equity)", () => {
     assert.equal(inits.length, 1);
   });
 
-  it("the CDN may keep it for what is left of the 10 s, with no stale-while-revalidate", async () => {
+  it("the CDN may keep it for 3 s at most and never past what is left of the 10 s, with no stale-while-revalidate", async () => {
     const a = await get();
-    assert.equal(a.headers.get("cache-control"), "public, s-maxage=10");
+    assert.equal(a.headers.get("cache-control"), "public, s-maxage=3");
     now += 6_000;
     const b = await get();
-    assert.equal(b.headers.get("cache-control"), "public, s-maxage=4");
-    assert.ok(!/stale-while-revalidate/.test(b.headers.get("cache-control") ?? ""));
+    assert.equal(b.headers.get("cache-control"), "public, s-maxage=3", "6 s old, 4 s left: 3 s shared, so 9 s old at the very most");
+    now += 2_500;
+    const c = await get();
+    assert.equal(c.headers.get("cache-control"), "public, s-maxage=1", "8.5 s old, 1.5 s left: shared for 1 s, not 3");
+    assert.ok(!/stale-while-revalidate/.test(c.headers.get("cache-control") ?? ""));
   });
 });
 

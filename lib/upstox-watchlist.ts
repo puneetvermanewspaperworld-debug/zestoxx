@@ -3,6 +3,8 @@ import { equityMovers, getUniverse, memoized, type StockInfo, type Universe } fr
 import { titleCase } from "./movers";
 import { OPTION_UNDERLYINGS } from "./upstox";
 import { rankMatches, type Candidate } from "./search-match";
+import { spendUpstoxCall } from "./upstox-budget";
+import { pauseFor, pauseSeconds } from "./upstox-pause";
 import type { PopularList, SearchResult, WatchRow } from "./watchlists";
 
 /**
@@ -18,7 +20,6 @@ const HISTORY_DAYS = 365;
 // Kept low on purpose: a burst of ~200 parallel candle calls got an IP rate-limited by Upstox's
 // edge (Cloudflare 1015, ~5 min Retry-After). A few in flight is plenty for a cached hourly job.
 const HISTORY_CONCURRENCY = 4;
-let candlesBlockedUntil = 0;
 
 const displayName = (s: StockInfo): string => s.shortName ?? titleCase(s.name);
 
@@ -90,20 +91,22 @@ async function weekRanges(token: string, u: Universe): Promise<Map<string, Range
     const to = new Date();
     const from = new Date(to.getTime() - HISTORY_DAYS * 86_400_000);
     const day = (d: Date) => d.toISOString().slice(0, 10);
-    if (Date.now() < candlesBlockedUntil) throw new Error("candle endpoint is rate-limited, backing off");
+    const paused = await pauseSeconds("candles-daily");
+    if (paused > 0) throw new Error("candle endpoint is rate-limited, backing off");
     const out = new Map<string, Range>();
     const queue = [...u.fnoStocks];
 
     const worker = async () => {
       for (let s = queue.shift(); s; s = queue.shift()) {
         try {
+          spendUpstoxCall("candles-daily"); // refuses (BudgetUsedError) when this API's call budget is nearly used
           const res = await fetch(
             `https://api.upstox.com/v3/historical-candle/${encodeURIComponent(s.key)}/days/1/${day(to)}/${day(from)}`,
             { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, cache: "no-store" }
           );
           if (res.status === 429) {
             // Stop at once and remember the Retry-After rather than hammering a limited endpoint.
-            candlesBlockedUntil = Date.now() + Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 120)) * 1000;
+            await pauseFor("candles-daily", Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 120)));
             queue.length = 0;
             return;
           }
