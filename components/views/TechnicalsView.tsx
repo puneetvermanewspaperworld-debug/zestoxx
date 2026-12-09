@@ -311,7 +311,7 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
             aria-pressed={f.id === frameId}
             data-testid={`tf-${f.id}`}
             onClick={() => setFrameId(f.id)}
-            className={"min-h-[44px] rounded-lg border px-2 text-[13px] font-semibold " + (f.id === frameId ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-surface text-slate-700")}
+            className={"min-h-[44px] rounded-lg border px-2 text-[13px] font-semibold " + (f.id === frameId ? "border-accent bg-accent text-white" : "border-slate-200 bg-surface text-slate-700")}
           >
             {f.label}
           </button>
