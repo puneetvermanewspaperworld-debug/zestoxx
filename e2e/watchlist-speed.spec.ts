@@ -98,8 +98,8 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       const g = await open(page, held);
       await expect(price(page, "NIFTY50")).toHaveText("₹25,100.00");
       await expect(price(page, "NIFTY50")).toHaveAttribute("data-stale", "");
-      await expect(chg(page, "NIFTY50")).toHaveText("last seen Tue 15:30");
-      await expect(chg(page, "IDX INDIA VIX")).toHaveText("last seen Tue 15:30");
+      await expect(chg(page, "NIFTY50")).toHaveText("received Tue 15:30");
+      await expect(chg(page, "IDX INDIA VIX")).toHaveText("received Tue 15:30");
       // a row the device has no quote for stays a dash
       await expect(price(page, "SENSEX")).toHaveText("--");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

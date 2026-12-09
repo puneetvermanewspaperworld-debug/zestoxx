@@ -6,7 +6,7 @@ import { account, openApp, phone, type PortfolioBlob } from "./action-helpers";
 import { hydrated } from "./hydrate";
 
 /**
- * What a new visitor gets: the dark theme with the chart following it, no running price ticker, the phone opening on the Watchlist, and the
+ * What a new visitor gets: the light theme with the chart following it, no running price ticker, the phone opening on the Watchlist, and the
  * starter watchlist (Nifty 50, Bank Nifty, Sensex, BTC, India VIX) with a way back to it. Someone who already chose a look, or has a list of
  * their own, keeps it. The market and the server are mocked; nothing here depends on a live feed.
  */
@@ -32,7 +32,7 @@ const html = (page: Page) => page.locator("html");
 test.describe("the look, on a phone", () => {
   test.use(phone(390, 844));
 
-  test("with nothing saved the page is dark from the first paint: it is never light, not even for a frame", async ({ page }) => {
+  test("with nothing saved the page is light from the first paint: it is never dark, not even for a frame", async ({ page }) => {
     const seen: string[] = [];
     await page.exposeFunction("__seen", (v: string) => seen.push(v));
     await page.addInitScript(() => {
@@ -40,25 +40,52 @@ test.describe("the look, on a phone", () => {
       new MutationObserver(() => (window as unknown as { __seen: (v: string) => void }).__seen(document.documentElement.getAttribute("data-theme") ?? "none")).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     });
     await open(page, "/app/account");
-    await expect(html(page)).toHaveAttribute("data-theme", "dark");
+    await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).toHaveAttribute("data-chart", "match");
-    expect(seen.filter((v) => v !== "dark"), "data-theme only ever took the value dark").toEqual([]);
+    expect(seen.filter((v) => v !== "light"), "data-theme only ever took the value light").toEqual([]);
     const [r, g, b] = (await page.evaluate(() => getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number))) as number[];
-    expect(r + g + b, "a dark page").toBeLessThan(150);
+    expect(r + g + b, "a light page").toBeGreaterThan(600);
     expect(await page.evaluate((k) => window.localStorage.getItem(k), THEME_KEY), "nothing is stored until a choice is made").toBeNull();
   });
 
-  test("Account shows Dark and Match app chosen, and a choice made there is kept", async ({ page }) => {
+  test("Account shows Light and Match app chosen, and a choice made there is kept", async ({ page }) => {
     await open(page, "/app/account");
-    await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByTestId("mode-device")).toHaveAttribute("aria-checked", "false");
     await expect(page.getByTestId("chart-pref-match")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("chart-pref-note")).toContainText("Set here");
-    await page.getByTestId("mode-light").click();
-    await expect(html(page)).toHaveAttribute("data-theme", "light");
+    await page.getByTestId("mode-dark").click();
+    await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await page.reload();
-    await expect(html(page)).toHaveAttribute("data-theme", "light");
-    await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
+    await expect(html(page)).toHaveAttribute("data-theme", "dark");
+    await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "true");
+  });
+
+  test("a fresh private-tab visitor gets Light (even on a dark device), and a saved Dark choice stays Dark after reload", async ({ browser }) => {
+    // a new context is what a private tab is: nothing stored, nothing remembered; the device itself is set to dark, which "Light" must not follow
+    const ctx = await browser.newContext({ ...phone(390, 844), colorScheme: "dark", baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100" });
+    try {
+      const page = await ctx.newPage();
+      await open(page, "/app/account");
+      await expect(html(page)).toHaveAttribute("data-theme", "light");
+      await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
+      expect(await page.evaluate((k) => window.localStorage.getItem(k), THEME_KEY), "nothing is stored until a choice is made").toBeNull();
+      // choosing Dark is kept through a reload, from the first paint: no frame of Light on the way
+      await page.getByTestId("mode-dark").click();
+      await expect(html(page)).toHaveAttribute("data-theme", "dark");
+      const seen: string[] = [];
+      await page.exposeFunction("__seenAfter", (v: string) => seen.push(v));
+      await page.addInitScript(() => {
+        new MutationObserver(() => (window as unknown as { __seenAfter: (v: string) => void }).__seenAfter(document.documentElement.getAttribute("data-theme") ?? "none")).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      });
+      await page.reload();
+      await expect(html(page)).toHaveAttribute("data-theme", "dark");
+      await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "true");
+      expect(seen.filter((v) => v !== "dark"), "data-theme only ever took the value dark").toEqual([]);
+    } finally {
+      await ctx.close();
+    }
   });
 
   for (const mode of ["light", "dark", "device"] as const) {

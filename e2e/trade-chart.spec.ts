@@ -203,22 +203,6 @@ test("every indicator of the old chart is plotted and can be switched on and off
   await expect.poll(async () => (await plotted(page)).some((x) => x.id === "rsi")).toBe(false);
 });
 
-test("on the app's own daily series (no live feed) weekly and monthly aggregate the daily bars", async ({ page }) => {
-  await open(page, "RELIANCE", false);
-  const daily = (await summary(page)).bars;
-  expect(daily).toBeGreaterThan(100);
-  const pick = async (id: string) => {
-    await page.getByTestId("interval-button").click();
-    await page.getByTestId(`interval-${id}`).click();
-  };
-  await pick("1W");
-  await expect.poll(async () => (await summary(page)).bars).toBe(Math.ceil(daily / 5));
-  await pick("1M");
-  await expect.poll(async () => (await summary(page)).bars).toBe(Math.ceil(daily / 21));
-  await pick("1D");
-  await expect.poll(async () => (await summary(page)).bars).toBe(daily);
-});
-
 test("compare and the custom formula are plotted", async ({ page }) => {
   await open(page);
   // on a phone, Compare and the formula are in the More sheet

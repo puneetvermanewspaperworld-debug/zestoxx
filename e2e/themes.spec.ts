@@ -23,26 +23,25 @@ async function account390(page: Page) {
   await expect(page.getByTestId("appearance")).toBeVisible();
 }
 
-test("the default for someone who never chose: Dark, blue, green up and red down, nothing stored", async ({ page }) => {
+test("the default for someone who never chose: Light, blue, green up and red down, nothing stored", async ({ page }) => {
   await account390(page);
-  await expect(html(page)).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "true");
+  await expect(html(page)).toHaveAttribute("data-theme", "light");
+  await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("accent-blue")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("cb-switch")).toHaveAttribute("aria-checked", "false");
   expect(await stored(page)).toBeNull();
-  const [r, g, b] = (await rgbOf(page, "body", "backgroundColor")).split(",").map(Number);
-  expect(r + g + b, "a dark page").toBeLessThan(150);
+  expect(await rgbOf(page, "body", "backgroundColor")).toBe("248,250,252"); // slate-50, untouched
 });
 
-test("Light is still one tap away, replaces the page at once, and is remembered", async ({ page }) => {
+test("a device set to dark still gets Light until Device is chosen, and nothing is stored", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await account390(page);
-  await setMode(page, "light");
-  await expect(html(page)).toHaveAttribute("data-theme", "light");
-  expect(await rgbOf(page, "body", "backgroundColor")).toBe("248,250,252"); // slate-50, untouched
-  expect(JSON.parse((await stored(page))!).mode).toBe("light");
-  await page.reload();
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
+  expect(await rgbOf(page, "body", "backgroundColor")).toBe("248,250,252");
+  expect(await stored(page)).toBeNull();
+  await setMode(page, "device");
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
 });
 
 test("Dark changes the whole page at once, and is still there after a reload", async ({ page }) => {
@@ -76,13 +75,16 @@ test("the phone's top bar has a quick switch that cycles light, dark and device"
   await openApp(page, "/app/watchlist", account());
   const sw = page.getByTestId("theme-cycle");
   await expect(sw).toBeVisible();
-  await expect(html(page)).toHaveAttribute("data-theme", "dark"); // the default
+  await expect(html(page)).toHaveAttribute("data-theme", "light"); // the default
+  await sw.click();
+  expect(JSON.parse((await stored(page))!).mode).toBe("dark");
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await sw.click();
   expect(JSON.parse((await stored(page))!).mode).toBe("device");
+  await expect(html(page)).toHaveAttribute("data-theme", "light"); // the test device is on a light system
   await sw.click();
+  expect(JSON.parse((await stored(page))!).mode).toBe("light");
   await expect(html(page)).toHaveAttribute("data-theme", "light");
-  await sw.click();
-  await expect(html(page)).toHaveAttribute("data-theme", "dark");
   // a tap target of 44px or more even though the icon is small
   const box = (await sw.boundingBox())!;
   expect(box.height).toBeLessThanOrEqual(30);

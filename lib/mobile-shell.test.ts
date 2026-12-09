@@ -208,7 +208,7 @@ describe("the instrument master: indices, F&O underlyings and a daily refresh", 
       assert.equal(by["NIFTYBEES"].kind, "etf");
       assert.deepEqual((await searchSymbols("zzzz")), []);
       assert.deepEqual((await searchSymbols("   ")), []);
-      assert.equal(calls, 1, "the master was downloaded once for all of these");
+      assert.equal(calls, 2, "the NSE list and the BSE list (for its indices) were each downloaded once for all of these");
     } finally {
       globalThis.fetch = realFetch;
     }

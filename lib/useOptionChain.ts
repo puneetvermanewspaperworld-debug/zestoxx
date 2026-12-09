@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { simulateChain, type OptionChain } from "./options";
+import { UNDERLYINGS } from "./fno/lots";
 
 /**
  * Option chain for an underlying + expiry: live from /api/options-chain when Upstox
  * answers, otherwise a deterministic simulated chain (check `chain.source`).
  *
- * `expiry = null` means "nearest". `fallbackSpot` seeds the simulation only. Returns
+ * `expiry = null` means "nearest". `fallbackSpot` seeds the simulation only: the index's real price when there is one, and when there is none (0), the
+ * underlying's fixed example level, so a simulated chain is always an example (labelled "Simulated" wherever it is shown), never built on a made-up live price. Returns
  * `chain: null` while the first response for the current (underlying, expiry) is in
  * flight — callers should render a skeleton, which also keeps SSR/hydration identical
  * because nothing date-dependent is computed until after mount.
@@ -48,7 +50,9 @@ export function useOptionChain(
         // fall through to the simulation
       }
       if (cancelled) return;
-      setState({ key, chain: simulateChain(underlying, spotRef.current, expiry) });
+      const spot = spotRef.current > 0 ? spotRef.current : (UNDERLYINGS[underlying]?.sampleSpot ?? 0);
+      if (!(spot > 0)) return;
+      setState({ key, chain: simulateChain(underlying, spot, expiry) });
     };
 
     load();

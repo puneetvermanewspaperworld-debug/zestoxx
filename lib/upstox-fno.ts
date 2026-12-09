@@ -3,7 +3,7 @@ import {
   fetchIndiaVixQuote,
   fetchLastTradeTime,
   fetchLastTradeTimes,
-  fetchOptionChain,
+  fetchOptionChainAt,
   fetchOptionExpiries,
   fetchQuotesBatch,
   fetchVixCloses,
@@ -45,7 +45,8 @@ export function percentileOf(value: number, closes: number[]): number | null {
   return (closes.filter((c) => c <= value).length / closes.length) * 100;
 }
 
-export async function liveSnapshot(token: string, underlying: string, expiry: string | null): Promise<FnoSnapshot | null> {
+/** `fresh`: the visitor found the chain too old beside the index quote, so it is fetched again now (the server allows that at most every 5 s per chain). */
+export async function liveSnapshot(token: string, underlying: string, expiry: string | null, opts: { fresh?: boolean } = {}): Promise<FnoSnapshot | null> {
   const key = OPTION_UNDERLYINGS[underlying];
   if (!key) return null;
   // The feed's last update decides what has expired: an expiry whose 15:30 IST is not after it is over, even while the
@@ -56,13 +57,15 @@ export async function liveSnapshot(token: string, underlying: string, expiry: st
   if (!exp) return null;
 
   const feedAsOf = lastUpdate;
-  const [chain, vixQuote, closes, indexQuote] = await Promise.all([
-    fetchOptionChain(token, key, exp),
+  const [chainFetched, vixQuote, closes, indexQuote] = await Promise.all([
+    fetchOptionChainAt(token, key, exp, { force: opts.fresh }),
     fetchIndiaVixQuote(token).catch(() => null),
     memoized("fno:vix-closes", VIX_HISTORY_TTL, () => fetchVixCloses(token)).catch(() => [] as number[]),
     // the index quote's last price, the same field and endpoint the watchlist uses: this is the spot shown everywhere
     fetchQuotesBatch(token, [key]).catch(() => null),
   ]);
+  const indexAt = Date.now();
+  const chain = chainFetched.value;
   if (chain.rows.length === 0 || chain.spot <= 0) return null;
   // The chain carries its own underlying level (the index when the option prices were quoted); it only feeds the pricing maths.
   const indexLtp = indexQuote?.get(key)?.ltp ?? 0;
@@ -76,6 +79,8 @@ export async function liveSnapshot(token: string, underlying: string, expiry: st
   return {
     asOf: new Date().toISOString(),
     feedAsOf,
+    chainAt: new Date(chainFetched.at).toISOString(),
+    indexAt: new Date(indexAt).toISOString(),
     source: classifySource(feedAsOf),
     underlying,
     expiry: exp,

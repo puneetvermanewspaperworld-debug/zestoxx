@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { upstoxToken } from "@/lib/upstox";
-import { memoized } from "@/lib/upstox-movers";
+import { cacheControlFor, freshMemo } from "@/lib/fresh";
 import { dynamicQuotes } from "@/lib/upstox-quotes";
 import { MAX_QUOTE_SYMBOLS, type DynamicQuote } from "@/lib/dynamic-symbols";
-import { isNseSymbol } from "@/lib/watchlists";
+import { isWatchSymbol } from "@/lib/watchlists";
 import { clientIp } from "@/lib/guest";
 import { makeLimiter } from "@/lib/rateLimit";
 
@@ -13,11 +13,12 @@ import { makeLimiter } from "@/lib/rateLimit";
  *
  *   GET /api/quotes?symbols=TCS,ITC   ->  { source: "live", quotes: { ITC: { state: "live", ltp, prevClose, name }, XYZ: { state: "none", prevClose, name } } }
  *   state "none"    listed, but no recent trade: there is no price and none is made up
- *   state "unknown" not an NSE equity or ETF on the instrument list
+ *   state "unknown" not an NSE equity, ETF or index (or BSE index) on the instrument list
  *   { source: "unavailable" }   no token, or Upstox did not answer
  *
  * Limits, because the feed's rate limit is shared by everyone on the token: at most 25 symbols per request, the same set answered from memory for
- * 10 s (and CDN-cached for as long), and 60 requests a minute from one address.
+ * 10 s, and 60 requests a minute from one address. A price is never older than those 10 s whoever asks: the CDN shares an answer only for what is
+ * left of them (no stale-while-revalidate), and an older one is not served, the next visitor waits for a new one.
  */
 export const dynamic = "force-dynamic";
 
@@ -34,12 +35,12 @@ export async function GET(request: Request) {
   }
   const raw = new URL(request.url).searchParams.get("symbols") ?? "";
   const symbols = [...new Set(raw.split(",").filter(Boolean))].sort();
-  if (symbols.length === 0 || symbols.length > MAX_QUOTE_SYMBOLS || !symbols.every(isNseSymbol)) return NextResponse.json({ error: "bad symbols" }, { status: 400 });
+  if (symbols.length === 0 || symbols.length > MAX_QUOTE_SYMBOLS || !symbols.every(isWatchSymbol)) return NextResponse.json({ error: "bad symbols" }, { status: 400 });
   const token = upstoxToken();
   if (!token) return NextResponse.json({ source: "unavailable", reason: "no token" }, { headers: { "Cache-Control": "no-store" } });
   try {
-    const quotes: Record<string, DynamicQuote> = await memoized(`quotes:${symbols.join(",")}`, TTL, () => dynamicQuotes(token, symbols));
-    return NextResponse.json({ source: "live", quotes }, { headers: { "Cache-Control": "public, s-maxage=10" } });
+    const { value: quotes, at } = await freshMemo<Record<string, DynamicQuote>>(`quotes:${symbols.join(",")}`, TTL, () => dynamicQuotes(token, symbols));
+    return NextResponse.json({ source: "live", quotes }, { headers: { "Cache-Control": cacheControlFor(at, TTL) } });
   } catch (err) {
     console.error(`[/api/quotes] ${symbols.join(",")} failed:`, err);
     return NextResponse.json({ source: "unavailable", reason: "feed error" }, { headers: { "Cache-Control": "no-store" } });

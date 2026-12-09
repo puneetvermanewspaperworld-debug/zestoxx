@@ -1,6 +1,6 @@
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
-import { fetchQuotesBatch, istToday, type RawQuote } from "./upstox";
+import { UPSTOX_KEYS, fetchQuotesBatch, istToday, type RawQuote } from "./upstox";
 import { EQUITY_FILTER } from "./movers";
 import type {
   FutureMover,
@@ -22,6 +22,11 @@ import type {
  */
 
 const MASTER_URL = "https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz";
+/**
+ * The BSE file (about 0.9 MB gzipped) is read for its INDICES only (Sensex, Bankex and the other BSE indices): no BSE stock or fund is kept, so the
+ * parsed rows are dropped as soon as the indices are picked out. If it cannot be read the NSE list works as before, without the BSE indices.
+ */
+const BSE_MASTER_URL = "https://assets.upstox.com/market-quote/instruments/exchange/BSE.json.gz";
 /** The master is rebuilt by Upstox before each market day (about 6 AM IST); a copy is kept for at most this long as well. */
 const MASTER_MAX_AGE = 24 * 3_600_000;
 /** From this time of day (IST, minutes after midnight) the day's master is the one to use. */
@@ -115,11 +120,32 @@ const gunzipAsync = promisify(gunzip);
 /** The two indices the app already charts keep their ids; the master calls them NIFTY and BANKNIFTY. */
 const INDEX_IDS: Record<string, string> = { NIFTY: "NIFTY50", BANKNIFTY: "BANKNIFTY" };
 
-async function buildUniverse(): Promise<Universe> {
+async function loadMaster(url: string): Promise<MasterItem[]> {
   // Not run through Next's data cache: ~2 MB body, and we keep the parsed result ourselves.
-  const res = await fetch(MASTER_URL, { cache: "no-store" });
+  const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`instrument master ${res.status}`);
-  const raw = JSON.parse((await gunzipAsync(Buffer.from(await res.arrayBuffer()))).toString("utf8")) as MasterItem[];
+  return JSON.parse((await gunzipAsync(Buffer.from(await res.arrayBuffer()))).toString("utf8")) as MasterItem[];
+}
+
+/** The BSE indices of a BSE master, by watchlist id: Sensex keeps the id the app charts ("SENSEX"), the others are "IDX BSE " and the exchange's symbol. */
+export function bseIndices(items: MasterItem[]): Map<string, StockInfo> {
+  const out = new Map<string, StockInfo>();
+  for (const i of items) {
+    if (i.segment !== "BSE_INDEX" || i.instrument_type !== "INDEX" || !i.trading_symbol) continue;
+    const id = i.trading_symbol === "SENSEX" ? "SENSEX" : `IDX BSE ${i.trading_symbol}`;
+    if (/^[A-Z0-9& -]{1,35}$/.test(id)) out.set(id, { symbol: id, name: i.name ?? i.trading_symbol, key: i.instrument_key });
+  }
+  return out;
+}
+
+async function buildUniverse(): Promise<Universe> {
+  const [raw, bse] = await Promise.all([
+    loadMaster(MASTER_URL),
+    loadMaster(BSE_MASTER_URL).catch((err) => {
+      console.warn("[instrument master] the BSE list could not be read, so there are no BSE indices:", err instanceof Error ? err.message : err);
+      return [] as MasterItem[];
+    }),
+  ]);
 
   const allEq: StockInfo[] = [];
   const indices = new Map<string, StockInfo>();
@@ -167,6 +193,10 @@ async function buildUniverse(): Promise<Universe> {
     }
   }
 
+  for (const [id, info] of bseIndices(bse)) indices.set(id, info);
+  // Sensex is one of the app's own symbols, with a fixed key: it is searchable and chartable even when the BSE list could not be read
+  if (!indices.has("SENSEX")) indices.set("SENSEX", { symbol: "SENSEX", name: "BSE Sensex", key: UPSTOX_KEYS.SENSEX });
+
   return {
     allEq,
     indices,
@@ -194,20 +224,8 @@ export function getUniverse(): Promise<Universe> {
 
 /* ------------------------------------------------------- tiny result memo ---- */
 
-const memo = new Map<string, { at: number; value: Promise<unknown> }>();
-
-/** Share one computation between concurrent/near-simultaneous callers for `ttlMs`. */
-export function memoized<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
-  const hit = memo.get(key);
-  if (hit && Date.now() - hit.at < ttlMs) return hit.value as Promise<T>;
-  const value = fn();
-  const entry = { at: Date.now(), value };
-  memo.set(key, entry);
-  value.catch(() => {
-    if (memo.get(key) === entry) memo.delete(key);
-  });
-  return value;
-}
+/** Share one computation between concurrent/near-simultaneous callers for `ttlMs`: an answer older than that is never served (see lib/fresh.ts). */
+export { memoized } from "./fresh";
 
 /* --------------------------------------------------------------- helpers ----- */
 

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { COINGECKO_IDS } from "@/lib/symbols";
-import { upstoxToken, fetchUpstoxQuotes, fetchUpstoxHistory, type Quote } from "@/lib/upstox";
+import { upstoxToken, fetchUpstoxQuotesAt, fetchUpstoxHistory, QUOTES_MAX_AGE_MS, type Quote } from "@/lib/upstox";
+import { cacheControlFor, freshMemo } from "@/lib/fresh";
+
+/** The most that a crypto price may be, whoever asks (an older cached answer is not served; the next visitor waits for a new one). */
+const CRYPTO_MAX_AGE_MS = 15_000;
 
 /**
  * Market-data proxy. Keeps vendor credentials server-side and the browser on one origin.
@@ -8,8 +12,11 @@ import { upstoxToken, fetchUpstoxQuotes, fetchUpstoxHistory, type Quote } from "
  * - Crypto (BTC/ETH/SOL): CoinGecko, key-less, public.
  * - NSE/BSE equities & indices: Upstox, using the static Analytics Token in
  *   `UPSTOX_ANALYTICS_TOKEN` as a Bearer header (see lib/upstox.ts). If the token is
- *   absent or Upstox errors, these endpoints return `{}` and the client stays on the
- *   seeded simulation.
+ *   absent or Upstox errors, these endpoints return `{}` and the client shows no price
+ *   ("--") for them: nothing is simulated.
+ *
+ * The two quote endpoints never serve a price older than their maximum age (10 s equities, 15 s crypto), at the server or at the CDN: the CDN may
+ * share an answer only for what is left of that age, with no stale-while-revalidate.
  *
  * The two "quote" endpoints return `{ price, prevClose }` per symbol — `prevClose` is
  * the reference for "Chg %" (Upstox's `cp` for equities; the 24h-ago price for crypto).
@@ -26,12 +33,11 @@ export async function GET(request: Request) {
   if (asset === "crypto") {
     try {
       const ids = Object.values(COINGECKO_IDS).join(",");
-      const res = await fetch(
-        `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`,
-        { next: { revalidate: 15 } }
-      );
-      if (!res.ok) return NextResponse.json({ error: "upstream error" }, { status: 502 });
-      const data = await res.json();
+      const { value: data, at } = await freshMemo("coingecko:simple-price", CRYPTO_MAX_AGE_MS, async () => {
+        const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`coingecko ${res.status}`);
+        return await res.json();
+      });
       const out: Record<string, Quote> = {};
       for (const [symId, cgId] of Object.entries(COINGECKO_IDS)) {
         const price = data[cgId]?.usd;
@@ -44,7 +50,7 @@ export async function GET(request: Request) {
           typeof chg24h === "number" ? price / (1 + chg24h / 100) : 0;
         out[symId] = { price, prevClose: prevClose > 0 ? prevClose : 0 };
       }
-      return NextResponse.json(out);
+      return NextResponse.json(out, { headers: { "Cache-Control": Object.keys(out).length ? cacheControlFor(at, CRYPTO_MAX_AGE_MS) : "no-store" } });
     } catch {
       return NextResponse.json({ error: "fetch failed" }, { status: 502 });
     }
@@ -73,18 +79,18 @@ export async function GET(request: Request) {
   if (asset === "equity" || asset === "equity-ohlc") {
     const token = upstoxToken();
     if (!token) {
-      // No token configured — no live equities. Client keeps the simulation.
+      // No token configured — no live equities, and the client shows no price for them.
       return NextResponse.json({});
     }
     try {
-      const data =
-        asset === "equity"
-          ? await fetchUpstoxQuotes(token)
-          : await fetchUpstoxHistory(token);
-      return NextResponse.json(data);
+      if (asset === "equity") {
+        const { value, at } = await fetchUpstoxQuotesAt(token);
+        return NextResponse.json(value, { headers: { "Cache-Control": Object.keys(value).length ? cacheControlFor(at, QUOTES_MAX_AGE_MS) : "no-store" } });
+      }
+      return NextResponse.json(await fetchUpstoxHistory(token));
     } catch (err) {
       console.error(`[/api/market-data] upstox ${asset} failed:`, err);
-      return NextResponse.json({});
+      return NextResponse.json({}, { headers: { "Cache-Control": "no-store" } });
     }
   }
 

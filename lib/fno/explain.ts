@@ -1,7 +1,7 @@
 import { computeExtremes, evaluate, marginKind, type GreekRow, type Market, type OpenEnd, type PreparedLeg, type SideView, type StaticResult } from "./engine";
 import type { StrikeColumn } from "./strikes";
 import { CMP_MOVES } from "./strikes";
-import { TONE_CLASS, nf, pct, rs, rsS, tone, type Tone } from "./format";
+import { TONE_CLASS, nf, pct, pointWord, rs, rsS, tone, type Tone } from "./format";
 
 /**
  * The page's plain-language commentary. Each line is a small HTML string built only from numbers
@@ -90,7 +90,7 @@ export function explain(
     if (st.beGross.length === st.beNet.length && st.beNet.length === 1) {
       const dpt = Math.abs(st.beNet[0] - st.beGross[0]);
       extra = dpt >= 1
-        ? ` Charges alone push this out by about ${nf(dpt)} ${Math.round(dpt) === 1 ? "point" : "points"} (before charges it would be ${nf(st.beGross[0])}).`
+        ? ` Charges alone push this out by about ${nf(dpt)} ${pointWord(Math.round(dpt))} (before charges it would be ${nf(st.beGross[0])}).`
         : " Charges barely move this level.";
     }
     L.push({ kind: "", html: `You break even at expiry if ${name} finishes at ${parts}.${extra}` });
