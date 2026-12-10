@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { applyTick, intervalInfo, isIntraday, rowsToCandles, type BarRow, type Selection } from "@/lib/chart/intervals";
 import { isMarketOpen } from "@/lib/market-calendar";
+import { readBeforeFinal } from "@/lib/chart/sessionBar";
 import type { Candle } from "@/lib/types";
 
 /**
@@ -28,7 +29,9 @@ export async function load(symbol: string, sel: Selection, fresh: boolean): Prom
   const key = `${symbol}|${sel.interval}|${sel.range}`;
   const hit = cache.get(key);
   const ttl = isIntraday(sel.interval) ? TTL_INTRADAY : TTL_HISTORY;
-  if (hit && !fresh && Date.now() - hit.at < ttl) return hit.rows;
+  // (daily candles read before the day's bar was due are read once more when it is: see lib/chart/sessionBar.ts)
+  const behind = !isIntraday(sel.interval) && !!hit && readBeforeFinal(hit.at, Date.now());
+  if (hit && !fresh && !behind && Date.now() - hit.at < ttl) return hit.rows;
   const running = inflight.get(key);
   if (running) return running;
   const p = (async () => {

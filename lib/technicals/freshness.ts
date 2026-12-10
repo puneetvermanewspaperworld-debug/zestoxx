@@ -1,6 +1,7 @@
 import type { TBar } from "./indicators";
 import type { Frame } from "./frames";
 import { istDay } from "./pivots";
+import { latestSessionDate } from "../market-calendar";
 
 /**
  * How current the bars are, in words, and whether the latest bar is still forming. Data that is not current is never labelled live: with the market shut it
@@ -43,10 +44,13 @@ export function freshness(bars: readonly TBar[], frame: Frame, now: number, mark
   const barMs = frame.barSeconds ? frame.barSeconds * 1000 : 0;
 
   if (!market.open) {
+    // after the bell the day's own daily bar comes a little later than the close (lib/chart/sessionBar.ts): until it is in, say so
+    const session = latestSessionDate(new Date(now));
+    const waiting = !frame.barSeconds && lastDay < session ? ` The bar for ${fmtDay(session)} is not in yet.` : "";
     return {
       state: "last-session",
       label: "Last session",
-      detail: `${market.label}. These are the candles up to ${frame.barSeconds ? `${fmtClock(last.t + barMs)} on ` : ""}${fmtDay(lastDay)}, not live prices.`,
+      detail: `${market.label}. These are the candles up to ${frame.barSeconds ? `${fmtClock(last.t + barMs)} on ` : ""}${fmtDay(lastDay)}, not live prices.${waiting}`,
       forming: false,
     };
   }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { THEMES } from "../chart/theme";
 import { contrast } from "../chart/theme";
 import { analyze } from "./analyze";
-import { AVERAGE_LENGTHS, DEFAULT_SHOW, chartColors, chartModel, chartSummary, drawnNames } from "./chart-data";
+import { AVERAGE_LENGTHS, DEFAULT_SHOW, chartColors, chartModel, chartSummary, drawnNames, numberHidden, tagLayout } from "./chart-data";
 import { frameOf } from "./frames";
 import type { TBar } from "./indicators";
 
@@ -138,4 +138,43 @@ test("no event markers on the chart: they were tried at 360 px and were unreadab
   const src = fs.readFileSync("components/technicals/PriceChart.tsx", "utf8");
   assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, ""), /createSeriesMarkers|setMarkers/);
   assert.match(src, /There are no event markers on the candles, on purpose/);
+});
+
+
+test("tags that would sit on each other are folded into one", () => {
+  const out = tagLayout([
+    { id: "r1", title: "R1", y: 40 },
+    { id: "high", title: "20-bar high", y: 41 },
+    { id: "p", title: "P", y: 120 },
+    { id: "s1", title: "S1", y: 200 },
+    { id: "low", title: "20-bar low", y: 199 },
+  ]);
+  const by = Object.fromEntries(out.map((x) => [x.id, x]));
+  assert.deepEqual([by.r1.show, by.high.show], [true, false]);
+  assert.equal(by.r1.title, "R1 · 20-bar high");
+  assert.deepEqual([by.s1.show, by.low.show], [true, false]);
+  assert.equal(by.s1.title, "S1 · 20-bar low");
+  assert.deepEqual([by.p.show, by.p.title], [true, "P"]);
+});
+
+test("tags far enough apart are all kept, and a line the chart cannot place keeps its own tag", () => {
+  const out = tagLayout([
+    { id: "a", title: "R2", y: 10 },
+    { id: "b", title: "R1", y: 60 },
+    { id: "c", title: "S1", y: null },
+  ]);
+  assert.deepEqual(out.map((x) => [x.show, x.title]), [[true, "R2"], [true, "R1"], [true, "S1"]]);
+});
+
+test("a long run of tags is named by its first two and a count", () => {
+  const out = tagLayout([0, 1, 2, 3, 4].map((i) => ({ id: `t${i}`, title: `L${i}`, y: 50 + i * 3 })));
+  assert.equal(out[0].title, "L0 · L1 +3");
+  assert.deepEqual(out.map((x) => x.show), [true, false, false, false, false]);
+});
+
+test("a plain axis number close to a tag is left out; one clear of every tag stays", () => {
+  assert.equal(numberHidden(100, [95, 300]), true);
+  assert.equal(numberHidden(150, [95, 300]), false);
+  assert.equal(numberHidden(null, [95]), false);
+  assert.equal(numberHidden(100, []), false);
 });

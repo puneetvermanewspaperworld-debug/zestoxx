@@ -278,6 +278,25 @@ test("freshness: daily frame, today's bar forming; yesterday's last bar is delay
   assert.equal(freshness(yday, frameOf("1D"), now, { open: true, label: "" }).state, "delayed");
 });
 
+test("freshness: after the close the daily candles are still the last session's, and say so while the day's own bar is missing", () => {
+  const yday = [{ t: Date.UTC(2026, 10, 10, 3, 45), o: 1, h: 2, l: 1, c: 1.5, v: 1 }];
+  const evening = Date.UTC(2026, 10, 11, 10, 6); // 15:36 IST on 11 Nov 2026, the market shut, the day's bar not in
+  const waiting = freshness(yday, frameOf("1D"), evening, { open: false, label: "Market Closed" });
+  assert.equal(waiting.state, "last-session");
+  assert.equal(waiting.label, "Last session");
+  assert.match(waiting.detail, /The bar for 11 Nov 2026 is not in yet\./);
+  const today = [...yday, { t: Date.UTC(2026, 10, 11, 3, 45), o: 1, h: 2, l: 1, c: 1.2, v: 1 }];
+  const done = freshness(today, frameOf("1D"), evening, { open: false, label: "Market Closed" });
+  assert.equal(done.label, "Last session", "the wording stays");
+  assert.match(done.detail, /up to 11 Nov 2026/);
+  assert.doesNotMatch(done.detail, /not in yet/);
+  // a Sunday: the last session is Friday's, and it is there
+  const fri = [{ t: Date.UTC(2026, 10, 13, 3, 45), o: 1, h: 2, l: 1, c: 1.5, v: 1 }];
+  assert.doesNotMatch(freshness(fri, frameOf("1D"), Date.UTC(2026, 10, 15, 6, 30), { open: false, label: "Market Closed" }).detail, /not in yet/);
+  // before the open on a trading day the last session is yesterday's: nothing is missing
+  assert.doesNotMatch(freshness(yday, frameOf("1D"), Date.UTC(2026, 10, 11, 2, 0), { open: false, label: "Market Closed" }).detail, /not in yet/);
+});
+
 /* ---------------------------------------------------------------- volume ---- */
 test("meanVolume and hasVolume: an index has none", () => {
   assert.equal(meanVolume(flat(5, 0)), null);

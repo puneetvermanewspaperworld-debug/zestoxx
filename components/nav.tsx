@@ -16,6 +16,7 @@ import {
   Percent,
   CalendarDays,
   BookOpen,
+  CandlestickChart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -35,6 +36,7 @@ export const NAV: NavItem[] = [
   { id: "markets", label: "Markets", icon: Store, href: "/app/markets" },
   { id: "movers", label: "Movers", icon: Flame, href: "/app/movers" },
   { id: "fno", label: "F&O Analyzer", icon: Calculator, href: "/app/fno" },
+  { id: "technicals", label: "Technicals", icon: CandlestickChart, href: "/app/technicals" },
   { id: "options", label: "Options", icon: SlidersHorizontal, href: "/app/options" },
   { id: "buildup", label: "Buildup", icon: Activity, href: "/app/buildup" },
   { id: "fiidii", label: "FII/DII", icon: Landmark, href: "/app/fiidii" },

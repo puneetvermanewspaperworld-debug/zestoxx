@@ -3,6 +3,7 @@ import { MAX_REQUESTS, VALID_INTERVALS, intervalInfo, isIntervalId, isRangeId, i
 import { fetchChartToday, fetchChartWindow, upstoxToken } from "@/lib/upstox";
 import { equityKey } from "@/lib/upstox-quotes";
 import { clientIp } from "@/lib/guest";
+import { dailyMaxAge, rowDate, sessionBarDue } from "@/lib/chart/sessionBar";
 import { makeLimiter } from "@/lib/rateLimit";
 
 /**
@@ -22,6 +23,25 @@ export const dynamic = "force-dynamic";
 export const CANDLES_PER_MINUTE = 90;
 const limiter = makeLimiter(CANDLES_PER_MINUTE, 60_000);
 const LOCAL = new Set(["unknown", "127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+
+/**
+ * The daily bar of a session that has just ended, asked for once for each symbol and session: the history endpoint carries a day's bar only some while after the
+ * close, so until then the last daily bar would be the day before's. It is the one extra request (the feed's "today" endpoint, one day-sized candle), made when a
+ * daily answer is built after the bar is due and the history does not have it; the answer is kept, whether or not it came, so that nothing asks again.
+ */
+const sessionBars = new Map<string, Promise<unknown[]>>();
+function sessionBarOnce(token: string, key: string, date: string): Promise<unknown[]> {
+  const id = `${key}|${date}`;
+  const had = sessionBars.get(id);
+  if (had) return had;
+  for (const k of sessionBars.keys()) if (!k.endsWith(`|${date}`)) sessionBars.delete(k);
+  const p = fetchChartToday(token, key, "days", 1).then(
+    (rows) => rows.filter((r) => rowDate(r) === date),
+    () => [] as unknown[]
+  );
+  sessionBars.set(id, p);
+  return p;
+}
 
 const unavailable = (reason: string, status = 200) => NextResponse.json({ source: "unavailable", reason }, { status });
 
@@ -71,6 +91,11 @@ export async function GET(request: Request) {
         // the session in progress is a bonus; the history is what was asked for
       }
     }
+    // a daily answer once the session is over: its own bar, if the history does not have it yet
+    if (info.unit === "days" && !info.intraday) {
+      const due = sessionBarDue(now);
+      if (due && !rows.some((r) => rowDate(r) === due)) rows.push(...(await sessionBarOnce(token, key, due)));
+    }
     let bars: BarRow[] = parseUpstoxRows(rows);
     const sessions = rangeInfo(range).sessions;
     if (sessions) {
@@ -78,7 +103,7 @@ export async function GET(request: Request) {
       bars = keep.map((x) => x.b);
     }
     if (bars.length === 0) return unavailable("no candles");
-    return NextResponse.json({ source: "live", symbol, interval, range, bars }, { headers: { "Cache-Control": `public, s-maxage=${info.intraday ? 30 : 600}, stale-while-revalidate=60` } });
+    return NextResponse.json({ source: "live", symbol, interval, range, bars }, { headers: { "Cache-Control": `public, s-maxage=${info.intraday ? 30 : dailyMaxAge(now)}, stale-while-revalidate=60` } });
   } catch (err) {
     console.error(`[/api/candles] ${symbol} ${interval} ${range} failed:`, err);
     return unavailable("feed error", 502);
