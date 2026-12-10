@@ -27,6 +27,13 @@ function fnoSnapshot() {
   return { asOf: now, feedAsOf: now, source: "live", underlying: "NIFTY", expiry: "2026-11-17", expiries: ["2026-11-17", "2026-11-24", "2026-12-29"], spot, vix: 16, vixPrevClose: 15.5, vixPercentile: 50, atmIv: 16, lot: 65, step: 50, pcr: 1, chain: rows, indexPE: null };
 }
 
+/** Alerts of this device, one in each state, put in storage before the page loads (the list of them is a screen too). */
+const ALERT_SEED = JSON.stringify([
+  { id: "w1", symbol: "RELIANCE", createdAt: 1, status: "active", seen: true, spec: { kind: "level", side: "above", level: 1600 } },
+  { id: "p1", symbol: "TCS", createdAt: 2, status: "paused", seen: true, spec: { kind: "sma", pair: "50-200", side: "below", frame: "15m", armedT: null } },
+  { id: "t1", symbol: "RELIANCE", createdAt: 3, status: "triggered", seen: true, spec: { kind: "breakout", dir: "up", frame: "1D", armedT: 1 }, fired: { at: Date.UTC(2026, 10, 11, 8, 30), price: 1040, text: "Your alert fired: on RELIANCE, a bar closed above the prior 20-bar high (₹1,024.00) on the 11 Nov 2026 bar (close ₹1,040.00).", barT: 2 } },
+]);
+
 /** Screens a test or a screenshot run visits, each opened on the data the app's own tests use, so what is seen is the same everywhere. */
 export interface Screen {
   id: string;
@@ -102,6 +109,27 @@ export const SCREENS: Screen[] = [
       });
       await page.getByTestId("tech-search-input").fill("nifty");
       await page.getByTestId("tech-search-results").waitFor();
+    },
+  },
+  {
+    id: "my-alerts",
+    name: "My alerts",
+    open: async (page) => {
+      await page.addInitScript((v) => window.localStorage.setItem("zestoxx:alerts:v1", v), ALERT_SEED);
+      await openApp(page, "/app/my-alerts", account());
+      await page.locator('[data-testid^="my-alert-"][data-status]').first().waitFor();
+    },
+  },
+  {
+    id: "alert-setup",
+    name: "Alert setup sheet",
+    open: async (page) => {
+      await openApp(page, "/app/watchlist", account());
+      await openSheet(page, "RELIANCE");
+      await page.getByTestId("sheet-more-alerts").click();
+      await page.getByTestId("alert-setup").waitFor();
+      await page.getByTestId("alert-opt-move").click();
+      await page.waitForTimeout(300);
     },
   },
 ];

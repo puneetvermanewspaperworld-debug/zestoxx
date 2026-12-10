@@ -101,6 +101,8 @@ interface ZestoxxContextValue {
   setAlerts: React.Dispatch<React.SetStateAction<PriceAlert[]>>;
   toasts: Toast[];
   dismissToast: (id: number) => void;
+  /** Show a short message as a toast (the alerts of this device use it when one fires). */
+  notify: (text: string) => void;
   alertPrefill: string | null;
   formula: string;
   setFormula: React.Dispatch<React.SetStateAction<string>>;
@@ -1518,6 +1520,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     setAlerts,
     toasts,
     dismissToast,
+    notify,
     alertPrefill,
     formula,
     setFormula,

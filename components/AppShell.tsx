@@ -9,6 +9,7 @@ import Toasts from "./Toasts";
 import BottomNav from "./BottomNav";
 import GuestNotice from "./GuestNotice";
 import ActionHost from "./action/ActionHost";
+import AlertsEngine from "./alerts/AlertsEngine";
 
 function ShellChrome({ children }: { children: React.ReactNode }) {
   // The Trade chart page is a screen of its own on a phone (upright or sideways): no sidebar, top bar or tab bar around it, and
@@ -48,6 +49,8 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
         <BottomNav />
       </div>
       <Toasts />
+      {/* watches the price alerts of this device against the prices the app already holds (it asks for nothing) */}
+      <AlertsEngine />
       {/* a phone's action screens (Buy/Sell, GTT, alerts ...): a layer over the page, named by the address */}
       <Suspense fallback={null}>
         <ActionHost />

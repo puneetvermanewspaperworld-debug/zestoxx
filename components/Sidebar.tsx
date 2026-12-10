@@ -6,10 +6,12 @@ import { usePathname } from "next/navigation";
 import { Radio } from "lucide-react";
 import { NAV } from "./nav";
 import { useZestoxx } from "./ZestoxxProvider";
+import { useUnseenAlerts } from "@/lib/alerts/useAlerts";
 
 export default function Sidebar() {
   const pathname = usePathname();
   const { alerts, selected } = useZestoxx();
+  const unseen = useUnseenAlerts();
   const segment = pathname.split("/")[2] || "dashboard";
 
   return (
@@ -40,6 +42,11 @@ export default function Sidebar() {
             >
               <Icon size={15} />
               {n.label}
+              {n.id === "my-alerts" && unseen > 0 && (
+                <span data-testid="nav-my-alerts-badge" aria-label={`${unseen} alert${unseen === 1 ? "" : "s"} fired`} className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">
+                  {unseen}
+                </span>
+              )}
               {n.id === "alerts" && alerts.length > 0 && (
                 <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">
                   {alerts.length}
