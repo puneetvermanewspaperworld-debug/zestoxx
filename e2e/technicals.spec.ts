@@ -188,6 +188,10 @@ test.describe("how Technicals is reached", () => {
   test("Explore has a Technicals tile, and the Watchlist row sheet has a Technicals link beside Option chain", async ({ page }) => {
     await openApp(page, "/app/explore", undefined, (p) => candlesFor(p, () => dailyScenario(OPEN_DAY)));
     await page.getByTestId("explore-technicals").click();
+    // the tile opens the Technicals home (a search box), not one symbol
+    await expect(page).toHaveURL(/\/app\/technicals$/);
+    await expect(page.getByTestId("technicals-home")).toBeVisible();
+    await page.getByTestId("th-quick-NIFTY50").click();
     await expect(page).toHaveURL(/\/app\/technicals\/NIFTY50$/);
     await expect(page.getByTestId("tech-symbol")).toContainText("NIFTY50");
 

@@ -82,6 +82,28 @@ export const SCREENS: Screen[] = [
   },
   { id: "portfolio", name: "Portfolio", open: async (page) => void (await openApp(page, "/app/portfolio", account({ holdings, orderLog }))) },
   { id: "account", name: "Account", open: async (page) => void (await openApp(page, "/app/account", account({ holdings, orderLog }))) },
+  {
+    id: "technicals-home",
+    name: "Technicals home",
+    open: async (page) => {
+      await page.addInitScript(() => window.localStorage.setItem("zestoxx:technicals-recent:v1", JSON.stringify([{ symbol: "RELIANCE", name: "Reliance Industries Ltd" }])));
+      await openApp(page, "/app/technicals", account());
+      await page.getByTestId("th-recent-RELIANCE").waitFor();
+    },
+  },
+  {
+    id: "technicals-search",
+    name: "Technicals search matches",
+    open: async (page) => {
+      await openApp(page, "/app/technicals", account(), async (p) => {
+        await p.route("**/api/watchlist-search**", (r) =>
+          r.fulfill({ json: { results: [{ symbol: "NIFTYBEES", name: "Nippon India ETF Nifty 50 BeES", kind: "etf", fno: false }, { symbol: "IDX NIFTY BANK", name: "Nifty Bank", kind: "index", fno: true }, { symbol: "TCS", name: "Tata Consultancy Services Ltd", kind: "equity", fno: true }], more: false } })
+        );
+      });
+      await page.getByTestId("tech-search-input").fill("nifty");
+      await page.getByTestId("tech-search-results").waitFor();
+    },
+  },
 ];
 
 export async function setMode(page: Page, mode: "light" | "dark" | "device"): Promise<void> {
