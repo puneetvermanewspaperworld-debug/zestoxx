@@ -20,9 +20,11 @@ export interface CandleFeed {
 const TTL_INTRADAY = 60_000;
 const TTL_HISTORY = 600_000;
 const cache = new Map<string, { at: number; rows: BarRow[] }>();
+/** When the rows of an interval and range were last read here (ms), or null: Technicals shows how old the candles are. */
+export const candlesReadAt = (symbol: string, sel: Selection): number | null => cache.get(`${symbol}|${sel.interval}|${sel.range}`)?.at ?? null;
 const inflight = new Map<string, Promise<BarRow[]>>();
 
-async function load(symbol: string, sel: Selection, fresh: boolean): Promise<BarRow[]> {
+export async function load(symbol: string, sel: Selection, fresh: boolean): Promise<BarRow[]> {
   const key = `${symbol}|${sel.interval}|${sel.range}`;
   const hit = cache.get(key);
   const ttl = isIntraday(sel.interval) ? TTL_INTRADAY : TTL_HISTORY;
