@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import MiniChart from "@/components/technicals/MiniChart";
@@ -18,12 +19,19 @@ import { rsiZone } from "@/lib/technicals/reads";
 import type { TBar } from "@/lib/technicals/indicators";
 import type { TEvent } from "@/lib/technicals/events";
 import { groupRuns, runSize, splitByAge, type EventRun } from "@/lib/technicals/group";
+import { DEFAULT_SHOW, type Show } from "@/lib/technicals/chart-data";
 
 /**
  * Technicals for one symbol: counts of indicators, classic pivot levels, average crossovers, RSI, a breakout watch and a dated list of events, all worked
  * out in lib/technicals from the same candles the chart draws. Educational data: nothing here says what to do, and nothing is made up: a number that
  * needs more bars than there are shows '--' and says how many it needs.
  */
+
+// the chart draws on a canvas: it is loaded on this page only, when there are candles to draw
+const PriceChart = dynamic(() => import("@/components/technicals/PriceChart"), {
+  ssr: false,
+  loading: () => <div data-testid="tech-chart-loading" aria-busy="true" className="h-[220px] w-full animate-pulse rounded-lg bg-slate-100" />,
+});
 
 const px = (n: number | null | undefined): string => (n === null || n === undefined || !Number.isFinite(n) ? "--" : n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 }));
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -49,6 +57,35 @@ function Card({ id, title, children, note }: { id: string; title: string; childr
       {note && <p className="mt-0.5 text-[11.5px] leading-snug text-slate-500">{note}</p>}
       <div className="mt-2">{children}</div>
     </section>
+  );
+}
+
+const CHIPS: { id: keyof Show; label: string }[] = [
+  { id: "averages", label: "Averages" },
+  { id: "pivots", label: "Pivots" },
+  { id: "range", label: "20-bar range" },
+];
+
+function ChartCard({ a, frame, symbol }: { a: Analysis; frame: Frame; symbol: string }) {
+  const [show, setShow] = useState<Show>(DEFAULT_SHOW);
+  return (
+    <Card id="tech-chart-card" title="Chart" note={`The latest 60 ${frame.label} candles. Drag sideways to move along them; the page scrolls as usual.`}>
+      <div role="group" aria-label="Lines on the chart" data-testid="chart-chips" className="mb-2 grid grid-cols-3 gap-1.5">
+        {CHIPS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={show[c.id]}
+            data-testid={`chart-chip-${c.id}`}
+            onClick={() => setShow((s) => ({ ...s, [c.id]: !s[c.id] }))}
+            className={"min-h-[44px] rounded-lg border px-2 text-[13px] font-semibold " + (show[c.id] ? "border-accent bg-accent text-white" : "border-slate-200 bg-surface text-slate-700")}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <PriceChart analysis={a} frame={frame} symbol={symbol} show={show} />
+    </Card>
   );
 }
 
@@ -418,6 +455,7 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
             </p>
           ) : (
             <>
+              <ChartCard a={a} frame={frame} symbol={symbol} />
               <Counts a={a} />
               <Pivots a={a} />
               <Averages a={a} />
