@@ -142,6 +142,8 @@ interface ZestoxxContextValue {
   watchQuotes: (owner: string, ids: string[]) => void;
   /** What the feed last said about a symbol the app does not chart on its own; undefined until it has answered. "none" = no recent trades. */
   quoteStateOf: (id: string) => QuoteState | "unavailable" | undefined;
+  /** When the price held for a symbol was read from the feed (ms since the epoch); undefined when it has none. The screens say so when it is older than 10 s. */
+  quoteAtFor: (id: string) => number | undefined;
   /** the guest's notes on symbols */
   notes: Record<string, string>;
   setNote: (symbol: string, text: string) => void;
@@ -179,9 +181,11 @@ interface ZestoxxContextValue {
 
 const ZestoxxContext = createContext<ZestoxxContextValue | null>(null);
 
-/** Symbols the app does not chart on its own: polled every 15 s while the page is visible, and never twice within 5 s. */
-const QUOTE_POLL_MS = 15_000;
-const QUOTE_GAP_MS = 5_000;
+/**
+ * Symbols the app does not chart on its own are polled at the pace of the app's own feed (lib/quote-poll.ts: every 3 s with the market open, once a minute
+ * when it is shut, slower after each failure in a row), only while the page is visible, and never twice within 2 s.
+ */
+const QUOTE_GAP_MS = MIN_GAP_MS;
 
 export function useZestoxx(): ZestoxxContextValue {
   const ctx = useContext(ZestoxxContext);
@@ -232,6 +236,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   // NSE equities and ETFs beyond the twelve the app charts: what the quote feed said about each, and the name the instrument list gave it.
   const [dynState, setDynState] = useState<Record<string, QuoteState | "unavailable">>({});
   const [dynNames, setDynNames] = useState<Record<string, string>>({});
+  // when each held price was read from its feed (the server says so with every price), for the screens to say when it is old
+  const [quoteAt, setQuoteAt] = useState<Record<string, number>>({});
   const hydrated = useRef(false);
   const firedOrders = useRef(new Set<number>());
   const cashRef = useRef(cash);
@@ -487,12 +493,18 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch(`/api/market-data?asset=${asset}`);
         if (!res.ok) return false;
-        const quotes: Record<string, { price: number; prevClose: number }> = await res.json();
+        const quotes: Record<string, { price: number; prevClose: number; at?: number }> = await res.json();
         const ids = Object.keys(quotes).filter((id) => quotes[id]?.price > 0);
         if (ids.length === 0) return false;
         ids.forEach((id) => {
           quotedRef.current.add(id);
           quotedPriceRef.current[id] = quotes[id].price;
+        });
+        const receivedAt = Date.now();
+        setQuoteAt((prev) => {
+          const next = { ...prev };
+          ids.forEach((id) => (next[id] = quotes[id].at ?? receivedAt));
+          return next;
         });
         setLive((prev) => {
           const next = { ...prev };
@@ -786,6 +798,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const quoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quoteLastAt = useRef(0);
   const quoteBusy = useRef(false);
+  /** failures in a row of the quote poll: each doubles the wait, up to a minute */
+  const quoteFailures = useRef(0);
   const alertsRef = useRef(alerts);
   useEffect(() => {
     alertsRef.current = alerts;
@@ -805,6 +819,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
 
   const pollQuotes = useCallback(async () => {
     if (quoteBusy.current || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
+    if (Date.now() - quoteLastAt.current < QUOTE_GAP_MS) return; // not twice within 2 s, however the ask came
     const ids = quoteIds();
     if (ids.length === 0) return;
     quoteBusy.current = true;
@@ -813,6 +828,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch(`/api/quotes?symbols=${ids.map(encodeURIComponent).join(",")}`);
       const data = res.ok ? ((await res.json()) as { source?: string; quotes?: Record<string, DynamicQuote> }) : null;
       if (!data || data.source !== "live" || !data.quotes) {
+        quoteFailures.current += 1;
         // the feed did not answer: keep any price already held, and say "unavailable" only for symbols with none
         setDynState((prev) => {
           const next = { ...prev };
@@ -821,7 +837,9 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
         });
         return;
       }
+      quoteFailures.current = 0;
       const quotes = data.quotes;
+      const receivedAt = Date.now();
       const got = ids.filter((id) => quotes[id]);
       const livePriced = got.filter((id) => quotes[id].state === "live" && (quotes[id].ltp ?? 0) > 0);
       const none = got.filter((id) => quotes[id].state !== "live");
@@ -833,6 +851,12 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       setDynState((prev) => {
         const next = { ...prev };
         got.forEach((id) => (next[id] = quotes[id].state));
+        return next;
+      });
+      setQuoteAt((prev) => {
+        const next = { ...prev };
+        livePriced.forEach((id) => (next[id] = quotes[id].at ?? receivedAt));
+        none.forEach((id) => delete next[id]);
         return next;
       });
       setDynNames((prev) => {
@@ -874,6 +898,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       });
     } catch {
       // keep the last known values; the next poll tries again
+      quoteFailures.current += 1;
     } finally {
       quoteBusy.current = false;
     }
@@ -906,13 +931,33 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     scheduleQuotes();
   }, [openOrderKey, alertKey, heldKey, scheduleQuotes]);
   useEffect(() => {
-    const timer = setInterval(() => void pollQuotes(), QUOTE_POLL_MS);
+    // a timer that is set again after every poll: the wait is the feed's own pace, longer after failures, and nothing is scheduled while the tab is hidden
+    let loop: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    const next = () => {
+      if (loop) clearTimeout(loop);
+      loop = null;
+      if (stopped || document.visibilityState === "hidden") return;
+      loop = setTimeout(async () => {
+        loop = null;
+        await pollQuotes();
+        next();
+      }, pollDelay(equityPollMs(isMarketOpen(new Date())), quoteFailures.current));
+    };
+    next();
     const visible = () => {
-      if (document.visibilityState === "visible") scheduleQuotes();
+      if (document.visibilityState === "visible") {
+        scheduleQuotes(); // back in the foreground: look now, not at the next tick
+        next();
+      } else if (loop) {
+        clearTimeout(loop);
+        loop = null;
+      }
     };
     document.addEventListener("visibilitychange", visible);
     return () => {
-      clearInterval(timer);
+      stopped = true;
+      if (loop) clearTimeout(loop);
       document.removeEventListener("visibilitychange", visible);
       if (quoteTimer.current) clearTimeout(quoteTimer.current);
       quoteTimer.current = null;
@@ -920,6 +965,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   }, [pollQuotes, scheduleQuotes]);
 
   const quoteStateOf = useCallback((id: string) => dynState[id], [dynState]);
+  const quoteAtFor = useCallback((id: string) => quoteAt[id], [quoteAt]);
 
   // The chart's daily candles for a symbol the app does not chart on its own, fetched once when it is selected (the same /api/candles, with its
   // caching and limits). Until they arrive, or when they cannot be had, the chart has nothing to draw and says so: no invented history.
@@ -1496,6 +1542,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     setJournalEntry,
     watchQuotes,
     quoteStateOf,
+    quoteAtFor,
     addToAnyList,
     removeFromAnyList,
     moveInList,

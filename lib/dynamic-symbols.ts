@@ -37,6 +37,8 @@ export interface DynamicQuote {
   prevClose: number;
   /** the instrument's name from the exchange's list, when it is known */
   name?: string;
+  /** when the price was read from Upstox (ms since the epoch); not for "unknown" */
+  at?: number;
 }
 
 /** The symbol's info for the app's screens: the charted one, or a stock with the name the instrument list gave (the symbol itself until it is known). */

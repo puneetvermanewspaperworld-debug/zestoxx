@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { SYMBOL_MAP } from "@/lib/symbols";
 import { isCurrentQuote, mergeSavedQuotes, parseSavedQuotes, quoteStamp, readSavedQuotes, readSavedQuotesRaw, writeSavedQuotes, type SavedQuote } from "@/lib/last-quotes";
+import { quoteAgeLabel, quoteIsOld } from "@/lib/quote-age";
 import { useWatchRows } from "@/lib/useWatchlist";
 import { QUOTE_FEED_INDICES } from "@/lib/watchlists";
 import type { AssetType } from "@/lib/types";
@@ -15,9 +16,9 @@ export interface RowQuote {
   price: number | null;
   /** day change, per cent; null when there is no previous close to compare with */
   changePct: number | null;
-  /** when `price` is this device's last known quote rather than a live one: the time it was true (ms since epoch). null for a live price, and for a quote only seconds old. */
+  /** when `price` is this device's last known quote rather than a live one, or a live one the feed read more than 10 s ago: the time it was true (ms since epoch). null for a price read within the last 10 s. */
   asOf: number | null;
-  /** the label for that time ("as of 15:30" when the feed gave a time, "received 15:30" when only this device's time is known); null when `asOf` is */
+  /** the label for that time ("as of 10:04:12" when the feed read it then, "as of 15:30" when the feed gave a time, "received 15:30" when only this device's time is known); null when `asOf` is */
   stamp: string | null;
 }
 
@@ -36,7 +37,7 @@ const fromMarketFeed = (s: string): boolean => !!SYMBOL_MAP[s] || s in QUOTE_FEE
  * the screen can label it; the live price replaces it the moment one arrives. This hook then also keeps that record up to date.
  */
 export function useRowQuotes(symbols: string[], opts: { lastKnown?: boolean } = {}): Record<string, RowQuote> {
-  const { live, chgFor, hasFeedQuote } = useZestoxx();
+  const { live, chgFor, hasFeedQuote, quoteAtFor } = useZestoxx();
   const lastKnown = !!opts.lastKnown;
   const others = useMemo(() => symbols.filter((s) => !fromMarketFeed(s)), [symbols]);
   const { res } = useWatchRows(others.length ? `symbols=${others.map(encodeURIComponent).join(",")}` : null);
@@ -58,10 +59,13 @@ export function useRowQuotes(symbols: string[], opts: { lastKnown?: boolean } = 
     if (fromMarketFeed(s)) {
       const info = SYMBOL_MAP[s];
       const real = hasFeedQuote(s) && live[s] > 0;
-      base[s] = { name: info?.name ?? QUOTE_FEED_INDICES[s], type: typeOfWatch(s), price: real ? live[s] : null, changePct: real ? chgFor(s) : null, asOf: null, stamp: null };
+      const readAt = real ? quoteAtFor(s) : undefined;
+      const old = quoteIsOld(readAt, now); // a price the feed read more than 10 s ago is shown with the time it was read
+      base[s] = { name: info?.name ?? QUOTE_FEED_INDICES[s], type: typeOfWatch(s), price: real ? live[s] : null, changePct: real ? chgFor(s) : null, asOf: old ? (readAt as number) : null, stamp: old ? quoteAgeLabel(readAt, now) : null };
     } else {
       const r = rows.get(s);
-      base[s] = { name: r?.name ?? s.replace(/^IDX /, ""), type: typeOfWatch(s), price: r?.ltp ?? null, changePct: r?.changePct ?? null, asOf: null, stamp: null };
+      const old = quoteIsOld(r?.at, now);
+      base[s] = { name: r?.name ?? s.replace(/^IDX /, ""), type: typeOfWatch(s), price: r?.ltp ?? null, changePct: r?.changePct ?? null, asOf: old ? (r?.at as number) : null, stamp: old ? quoteAgeLabel(r?.at, now) : null };
     }
   }
 
@@ -75,7 +79,7 @@ export function useRowQuotes(symbols: string[], opts: { lastKnown?: boolean } = 
     const now = Date.now();
     if (sig === sigWritten.current && now - writtenAt.current < 3000) return;
     const fresh: Record<string, SavedQuote> = {};
-    for (const s of symbols) if (base[s].price != null) fresh[s] = { price: base[s].price as number, changePct: base[s].changePct, at: now };
+    for (const s of symbols) if (base[s].price != null && base[s].asOf == null) fresh[s] = { price: base[s].price as number, changePct: base[s].changePct, at: now }; // an old price is not renewed
     if (Object.keys(fresh).length === 0) return;
     sigWritten.current = sig;
     writtenAt.current = now;

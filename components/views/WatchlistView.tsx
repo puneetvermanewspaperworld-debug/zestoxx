@@ -12,6 +12,7 @@ import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmt, fmtINR, fmtOi } from "@/lib/helpers";
 import { SYMBOL_MAP } from "@/lib/symbols";
 import { useExpiryToday, useWatchRows } from "@/lib/useWatchlist";
+import QuoteAge from "@/components/QuoteAge";
 import {
   MAX_LIST_NAME,
   MAX_SYMBOLS_PER_LIST,
@@ -117,7 +118,10 @@ function WatchTable({
                   )}
                   <div className="max-w-[220px] truncate text-[10.5px] text-slate-400">{r?.name ?? name ?? ""}</div>
                 </td>
-                <td className="px-3 py-2.5 text-right font-mono text-slate-900">{r ? fmtINR(r.ltp) : "--"}</td>
+                <td className="px-3 py-2.5 text-right font-mono text-slate-900">
+                  {r ? fmtINR(r.ltp) : "--"}
+                  {r && <QuoteAge at={r.at} className="ml-1.5 font-sans" />}
+                </td>
                 <td className={"hidden px-3 py-2.5 text-right font-mono sm:table-cell " + tone(r?.change ?? null)}>
                   {r ? signed(r.change) : "--"}
                 </td>

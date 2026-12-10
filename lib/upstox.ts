@@ -45,11 +45,6 @@ export const QUOTE_ONLY_KEYS: Record<string, string> = {
   "IDX INDIA VIX": "NSE_INDEX|India VIX",
 };
 
-/** instrument_token (as echoed in responses) -> our symbol id */
-const KEY_TO_SYMBOL: Record<string, string> = Object.fromEntries(
-  Object.entries({ ...UPSTOX_KEYS, ...QUOTE_ONLY_KEYS }).map(([sym, key]) => [key, sym])
-);
-
 export function upstoxToken(): string | null {
   return process.env.UPSTOX_ANALYTICS_TOKEN?.trim() || null;
 }
@@ -69,58 +64,12 @@ export interface Quote {
   price: number;
   /** Previous close — the reference for "Chg %". 0 when Upstox didn't provide one. */
   prevClose: number;
+  /** when the price was read from Upstox (ms since the epoch); the screen says so when it is older than 10 s */
+  at?: number;
 }
 
 /** Seconds left of the pause after Upstox said "too many requests" to the quote call, or 0 (as this instance knows it; see lib/upstox-pause.ts for the shared one). */
 export const quoteBackoffSeconds = (): number => pauseSecondsHere("ltp");
-
-/**
- * Last price + previous close per symbol. Missing symbols simply aren't in the result. On a 429 it stops at once, remembers the Retry-After and does
- * not call Upstox again until it has passed (the pages ask every few seconds; only the first of them gets as far as Upstox).
- */
-/** The most that a price from the quote call may be, whoever asks: a cached answer older than this is not served, the next visitor waits for a new one. */
-export const QUOTES_MAX_AGE_MS = 10_000;
-
-/** `fetchUpstoxQuotes`, with the time its answer was fetched. */
-export function fetchUpstoxQuotesAt(token: string): Promise<Fresh<Record<string, Quote>>> {
-  return freshMemo("upstox:ltp", QUOTES_MAX_AGE_MS, () => loadUpstoxQuotes(token));
-}
-export async function fetchUpstoxQuotes(token: string): Promise<Record<string, Quote>> {
-  return (await fetchUpstoxQuotesAt(token)).value;
-}
-
-async function loadUpstoxQuotes(token: string): Promise<Record<string, Quote>> {
-  const paused = await pauseSeconds("ltp");
-  if (paused > 0) throw new Error(`upstox ltp paused for ${paused}s after a 429`);
-  const keys = [...Object.values(UPSTOX_KEYS), ...Object.values(QUOTE_ONLY_KEYS)].join(",");
-  // no-store: Next's own data cache would hand the first request after a quiet spell an entry of any age; the age limit is QUOTES_MAX_AGE_MS (above)
-  spendUpstoxCall("ltp");
-  const res = await fetch(
-    `${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(keys)}`,
-    { headers: authHeaders(token), cache: "no-store" }
-  );
-  if (res.status === 429) {
-    const retry = Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 60));
-    await pauseFor("ltp", retry);
-    throw new Error(`upstox ltp 429, paused for ${retry}s`);
-  }
-  if (!res.ok) throw new Error(`upstox ltp ${res.status}`);
-  const json = (await res.json()) as { data?: Record<string, LtpEntry> };
-
-  const out: Record<string, Quote> = {};
-  // The `data` object is keyed by "EXCHANGE:TRADINGSYMBOL", which doesn't match our
-  // ids — map back through each entry's `instrument_token` instead.
-  for (const entry of Object.values(json.data ?? {})) {
-    const sym = entry.instrument_token ? KEY_TO_SYMBOL[entry.instrument_token] : undefined;
-    if (sym && typeof entry.last_price === "number" && entry.last_price > 0) {
-      out[sym] = {
-        price: entry.last_price,
-        prevClose: typeof entry.cp === "number" && entry.cp > 0 ? entry.cp : 0,
-      };
-    }
-  }
-  return out;
-}
 
 /** Daily candles per symbol as `[epochMs, open, high, low, close, volume]`, oldest first. */
 export async function fetchUpstoxHistory(
@@ -402,9 +351,9 @@ const BATCH = 500; // Upstox's per-call ceiling for market-quote endpoints
  * Last price, previous close and volume for any number of instrument keys (chunked into
  * parallel calls of 500). Keyed by the instrument_token each entry echoes back, because
  * the response object itself is keyed "EXCHANGE:SYMBOL". Never cached: callers dedupe
- * and rate-limit themselves, and these numbers must be fresh.
+ * and rate-limit themselves, and these numbers must be fresh. `path` names the caller for the call counter (lib/upstox-budget.ts).
  */
-export async function fetchQuotesBatch(token: string, keys: string[]): Promise<Map<string, RawQuote>> {
+export async function fetchQuotesBatch(token: string, keys: string[], path?: string): Promise<Map<string, RawQuote>> {
   const chunks: string[][] = [];
   for (let i = 0; i < keys.length; i += BATCH) chunks.push(keys.slice(i, i + BATCH));
 
@@ -412,7 +361,7 @@ export async function fetchQuotesBatch(token: string, keys: string[]): Promise<M
     chunks.map(async (chunk) => {
       const paused = await pauseSeconds("ltp");
       if (paused > 0) throw new Error(`upstox bulk ltp paused for ${paused}s after a 429`);
-      spendUpstoxCall("ltp");
+      spendUpstoxCall("ltp", Date.now(), path);
       const res = await fetch(
         `${UPSTOX_BASE}/v3/market-quote/ltp?instrument_key=${encodeURIComponent(chunk.join(","))}`,
         { headers: authHeaders(token), cache: "no-store" }

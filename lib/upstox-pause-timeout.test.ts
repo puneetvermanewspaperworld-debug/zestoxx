@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { clearFresh } from "./fresh";
-import { fetchUpstoxQuotes } from "./upstox";
+import { fetchUpstoxQuotes, resetPriceCache } from "./price-cache";
 import { resetBudget } from "./upstox-budget";
 import { DB_RETRY_MS, LOOKUP_EVERY_MS, pauseFor, pauseSeconds, pauseSecondsHere, pauseTiming, resetPauseMemory, setPauseStore, type PauseStore } from "./upstox-pause";
 
@@ -180,6 +180,7 @@ describe("a 429 response does not wait longer than the timeout", () => {
   const realToken = process.env.UPSTOX_ANALYTICS_TOKEN;
   beforeEach(() => {
     clearFresh();
+    resetPriceCache();
     resetBudget();
     process.env.UPSTOX_ANALYTICS_TOKEN = "test-token";
     globalThis.fetch = (async () => new Response("slow down", { status: 429, headers: { "retry-after": "90" } })) as typeof fetch;
