@@ -4,9 +4,10 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { ArrowLeft, RefreshCw, Search, X } from "lucide-react";
 import MiniChart from "@/components/technicals/MiniChart";
 import PivotLine from "@/components/technicals/PivotLine";
+import SymbolSearch from "@/components/technicals/SymbolSearch";
 import { load as loadCandleRows, candlesReadAt } from "@/components/chart/useCandles";
 import { infoFor } from "@/lib/dynamic-symbols";
 import { marketStatus } from "@/lib/market-calendar";
@@ -14,7 +15,9 @@ import type { Selection } from "@/lib/chart/intervals";
 import { analyze, rowsToBars, type Analysis } from "@/lib/technicals/analyze";
 import { DEFAULT_FRAME, FRAMES, frameOf, type Frame, type FrameId } from "@/lib/technicals/frames";
 import { fmtClock, fmtDay } from "@/lib/technicals/freshness";
+import { technicalsPath } from "@/lib/technicals/home";
 import { istDay } from "@/lib/technicals/pivots";
+import { rememberSearch } from "@/lib/technicals/recents";
 import { rsiZone } from "@/lib/technicals/reads";
 import type { TBar } from "@/lib/technicals/indicators";
 import type { TEvent } from "@/lib/technicals/events";
@@ -351,6 +354,7 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
   const [frameId, setFrameId] = useState<FrameId>(DEFAULT_FRAME);
   const frame = frameOf(frameId);
   const [attempt, setAttempt] = useState(0);
+  const [searching, setSearching] = useState(false); // the search for another symbol is open
   const key = `${symbol}|${frame.interval}|${frame.range}`;
   const [state, setState] = useState<Load>({ key: "", status: "loading", bars: [], readAt: null, error: null });
   const [now, setNow] = useState<number>(() => Date.now());
@@ -381,7 +385,12 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
   const market = marketStatus(new Date(now));
   const a = useMemo(() => (current && state.status === "ready" ? analyze(state.bars, frame, now, { open: market.open, label: market.label }) : null), [current, state, frame, now, market.open, market.label]);
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
-  const back = () => (window.history.length > 1 ? router.back() : router.push("/app/explore"));
+  const back = () => (window.history.length > 1 ? router.back() : router.push("/app/technicals"));
+  const switchTo = (to: string, name: string) => {
+    rememberSearch({ symbol: to, name });
+    setSearching(false);
+    if (to !== symbol) router.push(technicalsPath(to));
+  };
 
   return (
     <div data-testid="technicals" className="mx-auto max-w-xl space-y-3 pb-4">
@@ -398,10 +407,24 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
             {info.type === "index" ? " · index" : ""}
           </p>
         </div>
+        <button type="button" onClick={() => setSearching((s) => !s)} aria-label="Search another symbol" aria-expanded={searching} data-testid="tech-search-open" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
+          <Search size={18} aria-hidden />
+        </button>
         <button type="button" onClick={refresh} aria-label="Read the candles again" data-testid="tech-refresh" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
           <RefreshCw size={18} aria-hidden />
         </button>
       </div>
+
+      {searching && (
+        <div data-testid="tech-search-panel" onKeyDown={(e) => e.key === "Escape" && setSearching(false)} className="flex items-start gap-1">
+          <div className="min-w-0 flex-1">
+            <SymbolSearch autoFocus onPick={switchTo} testId="tech-search" />
+          </div>
+          <button type="button" onClick={() => setSearching(false)} aria-label="Close the search" data-testid="tech-search-close" className="flex h-12 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+      )}
 
       <div role="group" aria-label="Time frame" data-testid="tech-frames" className="grid grid-cols-4 gap-1.5">
         {FRAMES.map((f) => (
