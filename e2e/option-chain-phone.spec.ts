@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { simulateChain, chainStats, type OptionChain } from "../lib/options";
+import { daysToExpiryAt, oiLevels } from "../lib/oi-levels";
 import { account, openApp, tick } from "./action-helpers";
 
 /**
@@ -495,17 +496,18 @@ test.describe("the contents", () => {
     await expect(page.getByRole("tablist", { name: "Chain view" })).toHaveCount(0);
   });
 
-  test("support and resistance are in a Levels row that is folded until you open it", async ({ page }) => {
+  test("the highest call and put open interest are in a Levels row that is folded until you open it", async ({ page }) => {
     await open(page, 390, 844);
     await expect(page.getByTestId("chain-levels")).toHaveCount(0);
     await expect(page.getByTestId("chain-levels-toggle")).toHaveAttribute("aria-expanded", "false");
     expect((await rect(page, "chain-levels-toggle")).height, "one line").toBeLessThanOrEqual(44);
     const c = base();
     const s = chainStats(c.rows, c.spot)!;
+    const lv = oiLevels(c.rows, c.spot, s.atmIv, daysToExpiryAt(c.expiry, Date.parse("2026-11-11T13:50:00+05:30")))!;
     await page.getByTestId("chain-levels-toggle").click();
-    await expect(page.getByTestId("chain-levels")).toContainText("Resistance");
-    await expect(page.getByTestId("chain-levels")).toContainText("Support");
-    await expect(page.getByTestId("chain-levels")).toContainText(String(s.topCalls[1].strike));
+    await expect(page.getByTestId("chain-levels")).toContainText("Highest call OI");
+    await expect(page.getByTestId("chain-levels")).toContainText("Highest put OI");
+    await expect(page.getByTestId("chain-level-call-strike")).toHaveText(String(lv.call.top!.strike));
   });
 
   test("a simulated chain says so", async ({ page }) => {
