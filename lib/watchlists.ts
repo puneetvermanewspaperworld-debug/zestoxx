@@ -15,6 +15,8 @@ export interface WatchRow {
   /** null when there is no previous close to compare with */
   changePct: number | null;
   volume: number;
+  /** when the price was read from Upstox (ms since the epoch), on the rows of a symbol list; the screen says so when it is older than 10 s */
+  at?: number;
   /** 52-week extremes, only on the 52-week lists */
   hi52?: number;
   lo52?: number;

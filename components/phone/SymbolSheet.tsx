@@ -10,6 +10,7 @@ import { fmt, fmtFor, fmtSigned } from "@/lib/helpers";
 import { SYMBOL_MAP } from "@/lib/symbols";
 import { NO_RECENT_TRADES, NO_TRADES_NOTE, isChartableId, isTradableId } from "@/lib/dynamic-symbols";
 import { useWatchSymbols } from "@/components/useWatchSymbols";
+import QuoteAge from "@/components/QuoteAge";
 import { useExpiryToday } from "@/lib/useWatchlist";
 import { DEPTH_NOT_AVAILABLE, DEPTH_WHEN_OPEN } from "@/lib/depth-state";
 import { useMarketStatus } from "@/lib/useMarketStatus";
@@ -63,7 +64,7 @@ export const tone = (n: number | null) => (n == null || n === 0 ? "text-slate-50
  */
 export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string; quote: RowQuote; onClose: () => void }) {
   const router = useRouter();
-  const { setSelected, notes, live, quoteStateOf, chgFor, hasFeedQuote } = useZestoxx();
+  const { setSelected, notes, live, quoteStateOf, chgFor, hasFeedQuote, quoteAtFor } = useZestoxx();
   const tradable = isTradableId(symbol);
   const own = !!SYMBOL_MAP[symbol];
   useWatchSymbols([symbol]);
@@ -97,6 +98,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
           <span data-testid="sheet-price" className={"shrink-0 font-mono text-[15px] " + tone(price == null ? null : changePct)}>
             {price == null ? (noTrades ? NO_RECENT_TRADES : "--") : fmtFor(symbol, price, type)}
           </span>
+          {price != null && tradable && <QuoteAge at={quoteAtFor(symbol)} className="shrink-0" />}
           <span data-testid="sheet-change" className={"shrink-0 font-mono text-[13px] " + tone(changePct)}>
             {changePct == null ? "--" : fmtSigned(changePct, 2, "%")}
           </span>

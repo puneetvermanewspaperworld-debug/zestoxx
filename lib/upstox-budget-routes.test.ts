@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { clearFresh, freshMemo, BudgetUsedError } from "./fresh";
 import { GET as marketData } from "../app/api/market-data/route";
-import { fetchUpstoxQuotes } from "./upstox";
+import { fetchUpstoxQuotes, resetPriceCache } from "./price-cache";
 import { resetBudget, spendUpstoxCall, LIMIT_PER_MINUTE } from "./upstox-budget";
 import { pauseSeconds, resetPauseMemory, setPauseStore, type PauseStore } from "./upstox-pause";
 
@@ -25,6 +25,7 @@ const history = () =>
 
 beforeEach(() => {
   clearFresh();
+  resetPriceCache();
   resetBudget();
   resetPauseMemory();
   setPauseStore(null);
@@ -89,12 +90,12 @@ describe("(c) /api/market-data: a short shared cache with a hard maximum age", (
   const get = (asset: string) => marketData(new Request(`http://localhost/api/market-data?asset=${asset}`));
   const maxage = (r: Response): number => Number(/s-maxage=(\d+)/.exec(r.headers.get("cache-control") ?? "")?.[1] ?? 0);
 
-  it("a price is shared by the CDN for about 3 s, not for the 10 s it may live", async () => {
+  it("a price is shared by the CDN for about 3 s, never past the 3 s it may live", async () => {
     const r = await get("equity");
     assert.ok(maxage(r) >= 1 && maxage(r) <= 3, r.headers.get("cache-control") ?? "");
-    now += 8_000; // 2 s of its 10 left: the CDN may keep it for 2 s, not 3
+    now += 2_000; // 1 s of its 3 left: the CDN may keep it for 1 s, not 3
     const again = await get("equity");
-    assert.ok(maxage(again) <= 2, again.headers.get("cache-control") ?? "");
+    assert.ok(maxage(again) <= 1, again.headers.get("cache-control") ?? "");
     assert.ok(!/stale-while-revalidate/.test(again.headers.get("cache-control") ?? ""));
   });
 

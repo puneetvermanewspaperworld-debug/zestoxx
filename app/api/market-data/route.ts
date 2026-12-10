@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { COINGECKO_IDS } from "@/lib/symbols";
-import { upstoxToken, fetchUpstoxQuotesAt, fetchUpstoxHistory, QUOTES_MAX_AGE_MS, type Quote } from "@/lib/upstox";
+import { upstoxToken, fetchUpstoxHistory, type Quote } from "@/lib/upstox";
+import { fixedQuotesAt, priceCacheControl } from "@/lib/price-cache";
 import { BudgetUsedError, cacheControlShort, freshMemo } from "@/lib/fresh";
 
 /** The most that a crypto price may be, whoever asks (an older cached answer is not served; the next visitor waits for a new one). */
@@ -17,8 +18,9 @@ const HISTORY_MAX_AGE_MS = 5 * 60_000;
  *   absent or Upstox errors, these endpoints return `{}` and the client shows no price
  *   ("--") for them: nothing is simulated.
  *
- * The two quote endpoints never serve a price older than their maximum age (10 s equities, 15 s crypto), at the server or at the CDN: the CDN may
- * share an answer for 3 s at most, and never for longer than what is left of that age, with no stale-while-revalidate. The two candle endpoints are
+ * The two quote endpoints never serve a price older than their maximum age (3 s equities, 15 s crypto), at the server or at the CDN: the CDN may
+ * share an answer for 3 s at most, and never for longer than what is left of that age, with no stale-while-revalidate. The equity prices come from the
+ * shared read in lib/price-cache.ts (one call for everything the app is pricing), and each carries `at`, the time it was read. The two candle endpoints are
  * held for 5 minutes at most by the same rule (an entry older than that is not served: the first request after a quiet spell waits for a new read), and
  * shared by the CDN for 3 s. When the Upstox call budget is nearly used (lib/upstox-budget.ts) no price is made up: the answer is empty and the page shows '--'.
  *
@@ -27,7 +29,7 @@ const HISTORY_MAX_AGE_MS = 5 * 60_000;
  *
  * GET /api/market-data?asset=crypto        -> { [symId]: { price, prevClose } }
  * GET /api/market-data?asset=crypto-ohlc   -> { [symId]: [[t,o,h,l,c], ...] }        (30d)
- * GET /api/market-data?asset=equity        -> { [symId]: { price, prevClose } }
+ * GET /api/market-data?asset=equity        -> { [symId]: { price, prevClose, at } }
  * GET /api/market-data?asset=equity-ohlc   -> { [symId]: [[t,o,h,l,c,v], ...] }      (~400d)
  */
 export async function GET(request: Request) {
@@ -89,8 +91,8 @@ export async function GET(request: Request) {
     }
     try {
       if (asset === "equity") {
-        const { value, at } = await fetchUpstoxQuotesAt(token);
-        return NextResponse.json(value, { headers: { "Cache-Control": Object.keys(value).length ? cacheControlShort(at, QUOTES_MAX_AGE_MS) : "no-store" } });
+        const { value, at, maxAgeMs } = await fixedQuotesAt(token);
+        return NextResponse.json(value, { headers: { "Cache-Control": Object.keys(value).length ? priceCacheControl(at, maxAgeMs) : "no-store" } });
       }
       const { value, at } = await freshMemo("upstox:equity-ohlc", HISTORY_MAX_AGE_MS, async () => {
         const got = await fetchUpstoxHistory(token);

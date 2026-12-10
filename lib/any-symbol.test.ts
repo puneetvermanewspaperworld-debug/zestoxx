@@ -6,6 +6,7 @@ import { GET as quotesGET, QUOTES_PER_MINUTE } from "../app/api/quotes/route";
 import { GET as candlesGET } from "../app/api/candles/route";
 import { GET as depthGET } from "../app/api/symbol-depth/route";
 import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isTradableId } from "./dynamic-symbols";
+import { priceTiming, resetPriceCache } from "./price-cache";
 
 /**
  * Any NSE equity or ETF from Upstox's instrument list can be quoted, charted and traded. The instrument list and the feed are replaced by a stand-in
@@ -53,6 +54,8 @@ const feed = (async (input: string | URL | Request) => {
 }) as typeof fetch;
 
 beforeEach(() => {
+  resetPriceCache();
+  priceTiming.minReadGapMs = 0;
   urls = [];
   feedDown = false;
   process.env.UPSTOX_ANALYTICS_TOKEN = "test-token";
@@ -91,7 +94,9 @@ describe("/api/quotes", () => {
     assert.equal(res.status, 200);
     const j = await res.json();
     assert.equal(j.source, "live");
-    assert.deepEqual(j.quotes.RELAXO, { state: "live", ltp: 1234.5, prevClose: 1200, name: "Relaxo Footwears Ltd" });
+    const { at, ...relaxo } = j.quotes.RELAXO;
+    assert.deepEqual(relaxo, { state: "live", ltp: 1234.5, prevClose: 1200, name: "Relaxo Footwears Ltd" });
+    assert.ok(typeof at === "number" && Math.abs(at - Date.now()) < 5_000, "each price says when it was read");
     assert.equal(j.quotes.NIFTYBEES.name, "Nippon Nifty ETF");
     assert.equal(j.quotes.NIFTYBEES.state, "live");
     assert.equal(j.quotes.SLEEPY.state, "none");
@@ -209,7 +214,8 @@ describe("how the provider treats these symbols (the rules, checked in the sourc
   });
   it("quotes are fetched in one request for the symbols that need watching, at most every few seconds, and not while the page is hidden", () => {
     assert.equal((src.match(/fetch\(`\/api\/quotes/g) ?? []).length, 1);
-    assert.match(src, /QUOTE_GAP_MS = 5_000/);
+    assert.match(src, /QUOTE_GAP_MS = MIN_GAP_MS/);
+    assert.match(src, /pollDelay\(equityPollMs\(isMarketOpen\(new Date\(\)\)\), quoteFailures\.current\)/, "the feed's own pace: 3 s with the market open, a minute when it is shut, slower after failures");
     assert.match(src, /document\.visibilityState === "hidden"/);
     assert.match(src, /\.slice\(0, MAX_QUOTE_SYMBOLS\)/);
     assert.match(src, /if \(quoteBusy\.current/);
