@@ -1,10 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import { simulateChain, chainStats, type OptionChain } from "../lib/options";
+import { daysToExpiryAt, oiLevels } from "../lib/oi-levels";
 import { account, openApp } from "./action-helpers";
 
 /**
  * The calmer first screen of the option chain on a phone: Summary and Levels start closed on every visit (an opened one is not kept on the device), the
- * closed Levels line is just Support and Resistance, PCR, Max Pain and ATM IV (and the IV percentile, when there are 20 days to rank it against) are in a
+ * closed Levels line is just the highest put and call OI, PCR, Max Pain and ATM IV (and the IV percentile, when there are 20 days to rank it against) are in a
  * slim bar that stays at the bottom, and the OI view shows the OI and the LTP until the OI change and the price change are added with Columns.
  */
 const EXPIRIES = ["2026-11-12", "2026-11-19", "2026-11-26"];
@@ -55,19 +56,20 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       for (const id of ["chain-summary-toggle", "chain-levels-toggle"]) await expect(page.getByTestId(id)).toHaveAttribute("aria-expanded", "false");
     });
 
-    test("closed Levels is one line, Support and Resistance, and the explanation of the figures is inside the opened view", async ({ page }) => {
+    test("closed Levels is one line, the highest put and call OI, and the explanation of the figures is inside the opened view", async ({ page }) => {
       await open(page, w, h);
-      const s = chainStats(base().rows, base().spot)!;
+      const c = base();
+      const s = chainStats(c.rows, c.spot)!;
+      const lv = oiLevels(c.rows, c.spot, s.atmIv, daysToExpiryAt(c.expiry, Date.parse("2026-11-11T13:50:00+05:30")))!;
       const line = page.getByTestId("chain-levels-line");
-      await expect(line).toHaveText(`Support ${s.topPuts[1].strike} · Resistance ${s.topCalls[1].strike}`);
-      expect((await rect(page, "chain-levels-toggle")).height, "one line").toBeLessThanOrEqual(44);
+      await expect(line).toHaveText(`Highest put OI ${lv.put.top!.strike} · Highest call OI ${lv.call.top!.strike}`);
+      expect((await rect(page, "chain-levels-toggle")).height, "the row stays one row high").toBeLessThanOrEqual(44);
       expect(await line.evaluate((e) => e.getBoundingClientRect().height), "the text is on one line").toBeLessThan(20);
       await expect(page.getByText(/2nd highest/i)).toHaveCount(0);
-      await expect(page.getByText(/\btop \d{5}\b/)).toHaveCount(0);
       await page.getByTestId("chain-levels-toggle").click();
-      await expect(page.getByTestId("chain-levels")).toContainText("2nd highest call OI");
-      await expect(page.getByTestId("chain-levels")).toContainText("2nd highest put OI");
-      await expect(page.getByTestId("chain-levels")).toContainText(`top ${s.topCalls[0].strike}`);
+      await expect(page.getByTestId("chain-levels")).toContainText("Highest call OI");
+      await expect(page.getByTestId("chain-levels")).toContainText("Highest put OI");
+      await expect(page.getByTestId("chain-levels-note")).toContainText("Where the most contracts are open. Not a price floor or ceiling.");
     });
 
     test("PCR, Max Pain and ATM IV are in a slim bar fixed at the bottom of the screen, with the figures worked out from the chain", async ({ page }) => {

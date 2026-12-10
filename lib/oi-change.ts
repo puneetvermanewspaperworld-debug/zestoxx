@@ -26,9 +26,9 @@ export interface OiStrike {
   isAtm: boolean;
   call: OiBar | null;
   put: OiBar | null;
-  /** the strike with the most call open interest among those drawn (the level often read as resistance) */
+  /** the strike with the highest call open interest among those drawn */
   mostCallOi: boolean;
-  /** the strike with the most put open interest among those drawn (the level often read as support) */
+  /** the strike with the highest put open interest among those drawn */
   mostPutOi: boolean;
 }
 
