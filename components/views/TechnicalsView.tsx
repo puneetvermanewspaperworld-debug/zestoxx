@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, RefreshCw, Search, X } from "lucide-react";
+import { ArrowLeft, BellPlus, RefreshCw, Search, X } from "lucide-react";
+import AlertSetup from "@/components/alerts/AlertSetup";
+import { useCandleAlerts } from "@/components/alerts/useCandleAlerts";
 import MiniChart from "@/components/technicals/MiniChart";
 import PivotLine from "@/components/technicals/PivotLine";
 import SymbolSearch from "@/components/technicals/SymbolSearch";
@@ -355,6 +357,7 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
   const frame = frameOf(frameId);
   const [attempt, setAttempt] = useState(0);
   const [searching, setSearching] = useState(false); // the search for another symbol is open
+  const [alerting, setAlerting] = useState(false); // the sheet for an alert on this symbol is open
   const key = `${symbol}|${frame.interval}|${frame.range}`;
   const [state, setState] = useState<Load>({ key: "", status: "loading", bars: [], readAt: null, error: null });
   const [now, setNow] = useState<number>(() => Date.now());
@@ -385,6 +388,8 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
   const market = marketStatus(new Date(now));
   const a = useMemo(() => (current && state.status === "ready" ? analyze(state.bars, frame, now, { open: market.open, label: market.label }) : null), [current, state, frame, now, market.open, market.label]);
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+  // the indicator and breakout alerts of this symbol are checked here, against the closed candles already on this page: nothing more is asked for
+  useCandleAlerts(symbol, frameId, a ? a.closed : null);
   const back = () => (window.history.length > 1 ? router.back() : router.push("/app/technicals"));
   const switchTo = (to: string, name: string) => {
     rememberSearch({ symbol: to, name });
@@ -409,6 +414,9 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
         </div>
         <button type="button" onClick={() => setSearching((s) => !s)} aria-label="Search another symbol" aria-expanded={searching} data-testid="tech-search-open" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
           <Search size={18} aria-hidden />
+        </button>
+        <button type="button" onClick={() => setAlerting(true)} aria-label="Set an alert on this symbol" data-testid="tech-alert-open" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
+          <BellPlus size={18} aria-hidden />
         </button>
         <button type="button" onClick={refresh} aria-label="Read the candles again" data-testid="tech-refresh" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
           <RefreshCw size={18} aria-hidden />
@@ -488,6 +496,8 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
           )}
         </>
       )}
+
+      {alerting && <AlertSetup symbol={symbol} frame={frameId} lastBarT={a && a.closed.length > 0 ? a.closed[a.closed.length - 1].t : null} onClose={() => setAlerting(false)} />}
 
       <p className="px-1 text-[11.5px] leading-snug text-slate-500">
         Worked out in your browser from the candles the chart uses. Not investment advice. <Link href="/data-sources" className="underline">Data sources</Link>

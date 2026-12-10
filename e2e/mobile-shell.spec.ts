@@ -694,11 +694,11 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
 test.describe("explore", () => {
   test.use(phone(390, 844));
 
-  test("a grid of Pulse, F&O Analyzer, MTF, FII/DII, Expiry calendar, Journal, Movers, Options, Technicals and Buildup that open their pages", async ({ page }) => {
+  test("a grid of Pulse, F&O Analyzer, MTF, FII/DII, Expiry calendar, Journal, Movers, Options, Technicals, Buildup and My alerts that open their pages", async ({ page }) => {
     await go(page, "/app/explore");
     await dismissNotice(page);
-    const labels = ["Pulse", "F&O Analyzer", "MTF", "FII/DII", "Expiry calendar", "Journal", "Movers", "Options", "Technicals", "Buildup"];
-    await expect(page.getByTestId("explore-grid").getByRole("link")).toHaveCount(10);
+    const labels = ["Pulse", "F&O Analyzer", "MTF", "FII/DII", "Expiry calendar", "Journal", "Movers", "Options", "Technicals", "Buildup", "My alerts"];
+    await expect(page.getByTestId("explore-grid").getByRole("link")).toHaveCount(11);
     for (const l of labels) await expect(page.getByTestId("explore-grid").getByRole("link", { name: new RegExp("^" + l.replace(/[/&]/g, "\\$&")) })).toBeVisible();
     for (const l of await page.getByTestId("explore-grid").getByRole("link").all()) expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await page.getByTestId("explore-mtf").click();

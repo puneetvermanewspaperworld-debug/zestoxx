@@ -7,6 +7,7 @@ import {
   Landmark,
   Newspaper,
   Bell,
+  BellRing,
   ListOrdered,
   Wallet,
   Activity,
@@ -43,6 +44,7 @@ export const NAV: NavItem[] = [
   { id: "journal", label: "Journal", icon: BookOpen, href: "/app/journal" },
   { id: "news", label: "News", icon: Newspaper, href: "/app/news" },
   { id: "alerts", label: "Alerts", icon: Bell, href: "/app/alerts" },
+  { id: "my-alerts", label: "My alerts", icon: BellRing, href: "/app/my-alerts" },
   { id: "orders", label: "Orders", icon: ListOrdered, href: "/app/orders" },
   { id: "portfolio", label: "Portfolio", icon: Wallet, href: "/app/portfolio" },
 ];
