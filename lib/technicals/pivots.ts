@@ -76,3 +76,17 @@ export function previousPeriod(bars: readonly TBar[]): Period | null {
   }
   return { date: prev.date, high, low, close: prev.bars[prev.bars.length - 1].c };
 }
+
+/** The latest day in the bars, whole: its highest high, lowest low and last close. Null for no bars. */
+export function lastPeriod(bars: readonly TBar[]): Period | null {
+  const days = sessionsOf(bars);
+  const d = days[days.length - 1];
+  if (!d) return null;
+  let high = -Infinity;
+  let low = Infinity;
+  for (const b of d.bars) {
+    if (b.h > high) high = b.h;
+    if (b.l < low) low = b.l;
+  }
+  return { date: d.date, high, low, close: d.bars[d.bars.length - 1].c };
+}
