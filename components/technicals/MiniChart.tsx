@@ -37,7 +37,7 @@ export default function MiniChart({
   const bw = Math.max(1.5, Math.min(slot * 0.62, 9));
   return (
     <svg role="img" aria-label={label} data-testid={testId} width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block max-w-full shrink-0">
-      {mark !== undefined && mark >= 0 && mark < bars.length && <rect data-testid="mini-mark-band" x={mark * slot} y={0} width={slot} height={height} className="fill-blue-500/10" />}
+      {mark !== undefined && mark >= 0 && mark < bars.length && <rect data-testid="mini-mark-band" x={mark * slot} y={0} width={slot} height={height} className="fill-primary-500/10" />}
       {bars.map((b, i) => {
         const cx = i * slot + slot / 2;
         const up = b.c >= b.o;
@@ -52,7 +52,7 @@ export default function MiniChart({
         );
       })}
       {mark !== undefined && mark >= 0 && mark < bars.length && (
-        <path data-testid="mini-mark" d={`M ${mark * slot + slot / 2} ${height - 8} l -4 7 l 8 0 z`} className="fill-blue-600" />
+        <path data-testid="mini-mark" d={`M ${mark * slot + slot / 2} ${height - 8} l -4 7 l 8 0 z`} className="fill-primary-600" />
       )}
     </svg>
   );

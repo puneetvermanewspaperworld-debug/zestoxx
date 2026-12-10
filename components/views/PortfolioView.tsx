@@ -71,8 +71,8 @@ function DesktopPortfolioView() {
                       {maskPnl((pnl >= 0 ? "+" : "") + fmtINR(pnl), hidden)}
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-blue-50">
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary-50">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               );

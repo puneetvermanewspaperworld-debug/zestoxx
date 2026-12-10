@@ -1,5 +1,5 @@
 /**
- * Draws the app's icons from its own mark (the white "Z" in Space Grotesk on the accent's blue, as in the top bar and the landing page).
+ * Draws the app's icons from its own mark (the charcoal "Z" in Space Grotesk on the brand gradient, as in the top bar and the landing page).
  * Run by hand after changing the mark or the accent; the outputs are committed:
  *
  *   npx tsx --tsconfig tsconfig.json scripts/make-pwa-icons.ts
@@ -12,16 +12,17 @@
 import { chromium } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_ACCENT_ID, SWATCHES } from "../lib/theme/accent";
+import { BRAND } from "../lib/theme/tokens";
 
-const ACCENT = SWATCHES.find((s) => s.id === DEFAULT_ACCENT_ID)!.hex;
+/** The logo mark: the brand gradient (Zest orange to golden yellow) with a charcoal Z, which reads 5.8:1 or more on every part of it. */
+const GROUND = `linear-gradient(135deg, ${BRAND.gradient.from}, ${BRAND.gradient.to})`;
 const FONT = fs.readFileSync(path.join("app", "fonts", "SpaceGrotesk-latin-wght.woff2")).toString("base64");
 
 /** `radius` and `glyph` are fractions of the side; a radius of 0 is full bleed. */
 const page = (size: number, radius: number, glyph: number) => `<!doctype html><meta charset="utf-8"><style>
 @font-face{font-family:SG;src:url(data:font/woff2;base64,${FONT}) format("woff2");font-weight:300 700}
 html,body{margin:0;background:transparent}
-div{width:${size}px;height:${size}px;border-radius:${Math.round(size * radius)}px;background:${ACCENT};color:#fff;display:flex;align-items:center;justify-content:center;
+div{width:${size}px;height:${size}px;border-radius:${Math.round(size * radius)}px;background:${GROUND};color:${BRAND.charcoal};display:flex;align-items:center;justify-content:center;
 font:700 ${Math.round(size * glyph)}px/1 SG,sans-serif;letter-spacing:-0.02em}
 span{display:block;transform:translateY(-${(size * glyph * 0.03).toFixed(1)}px)}
 </style><div><span>Z</span></div>`;
@@ -59,6 +60,6 @@ async function main() {
   });
   fs.writeFileSync(path.join("app", "favicon.ico"), Buffer.concat([head, ...ico]));
   await browser.close();
-  console.log("accent", ACCENT);
+  console.log("ground", GROUND);
 }
 void main();

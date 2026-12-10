@@ -61,7 +61,7 @@ function Tabs<T extends string>({
             (small ? "px-2.5 py-1 text-[11.5px] " : "px-3 py-1.5 text-[12.5px] ") +
             "flex items-center gap-1.5 rounded font-medium " +
             (value === o.id
-              ? "bg-accent text-white"
+              ? "bg-primary text-on-primary"
               : o.disabled
                 ? "cursor-not-allowed text-slate-300"
                 : "text-slate-500 hover:text-slate-900")
@@ -125,10 +125,10 @@ function StockTable({ rows, showLot, open }: { rows: StockMover[]; showLot?: boo
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.symbol} className="border-b border-blue-50 hover:bg-slate-50">
+            <tr key={r.symbol} className="border-b border-primary-50 hover:bg-slate-50">
               <td className="px-2 py-2.5 sm:px-3">
                 {isTradableId(r.symbol) ? (
-                  <Link href={`/app/trade/${r.symbol}`} className="font-medium text-blue-600 hover:underline">
+                  <Link href={`/app/trade/${r.symbol}`} className="font-medium text-primary-600 hover:underline">
                     {r.symbol}
                   </Link>
                 ) : (
@@ -169,11 +169,11 @@ function FutureTable({ rows, open }: { rows: FutureMover[]; open: boolean | null
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.symbol + r.expiry} className="border-b border-blue-50 hover:bg-slate-50">
+            <tr key={r.symbol + r.expiry} className="border-b border-primary-50 hover:bg-slate-50">
               <td className="px-2 py-2.5 sm:px-3">
                 <span className="font-medium text-slate-900">{r.symbol}</span>
                 {r.isIndex && (
-                  <span className="ml-1.5 rounded bg-blue-50 px-1 text-[9px] font-semibold uppercase text-blue-600">Index</span>
+                  <span className="ml-1.5 rounded bg-primary-50 px-1 text-[9px] font-semibold uppercase text-primary-600">Index</span>
                 )}
                 <div className="text-[10.5px] text-slate-400">FUT · {fmtIsoDate(r.expiry)}</div>
               </td>
@@ -210,10 +210,10 @@ function OptionTable({ rows, open, onOpen }: { rows: OptionContract[]; open: boo
             <tr
               key={`${r.symbol}${r.expiry}${r.strike}${r.type}`}
               onClick={() => onOpen(r)}
-              className="cursor-pointer border-b border-blue-50 hover:bg-slate-50"
+              className="cursor-pointer border-b border-primary-50 hover:bg-slate-50"
             >
               <td className="px-2 py-2.5 sm:px-3 font-mono text-[12px] font-medium text-slate-900">
-                <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(r); }} aria-label={`Open ${contractLabel(r)}`} className="text-left text-blue-700 hover:underline">
+                <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(r); }} aria-label={`Open ${contractLabel(r)}`} className="text-left text-primary-700 hover:underline">
                   {contractLabel(r)}
                 </button>
               </td>
@@ -336,7 +336,7 @@ export default function MoversView() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
           <div>
             <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
-              <Flame size={16} className="text-blue-600" /> Market Movers
+              <Flame size={16} className="text-primary-600" /> Market Movers
             </h2>
             <p className="text-[12px] text-slate-400">What&apos;s moving most across equities, futures and options.</p>
           </div>

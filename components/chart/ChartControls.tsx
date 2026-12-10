@@ -200,7 +200,7 @@ export function SettingsMenu({ settings, update, prefs }: ChartControlsProps) {
             </p>
             <p className="px-3 pb-2 text-[11px] leading-relaxed text-slate-400">Chart type, interval and range, studies and their settings, price scale, grid, crosshair, theme and starred items. Kept in this browser only.</p>
             <div className="flex flex-wrap gap-2 px-3 pb-2">
-              <button type="button" onClick={prefs.save} data-testid="prefs-save" className="min-h-[44px] rounded-lg bg-accent px-4 text-[13px] font-semibold text-white">
+              <button type="button" onClick={prefs.save} data-testid="prefs-save" className="min-h-[44px] rounded-lg bg-primary px-4 text-[13px] font-semibold text-on-primary">
                 Save preferences
               </button>
               {!confirming ? (
@@ -436,7 +436,7 @@ export function TypeMenu({ symbol, settings, update, bars, sizingRequest, compac
                     setError(null);
                   }}
                   onKeyDown={(e) => e.key === "Enter" && confirmSize()}
-                  className="min-h-[44px] w-32 rounded-md border border-slate-200 bg-surface px-2 font-mono text-[13px] outline-none focus:border-blue-400"
+                  className="min-h-[44px] w-32 rounded-md border border-slate-200 bg-surface px-2 font-mono text-[13px] outline-none focus:border-primary-400"
                 />
               </label>
               {error && (
@@ -445,7 +445,7 @@ export function TypeMenu({ symbol, settings, update, bars, sizingRequest, compac
                 </p>
               )}
               <div className="flex gap-2">
-                <button type="button" onClick={confirmSize} data-testid="renko-size-save" className="min-h-[44px] rounded-lg bg-accent px-4 text-[13px] font-semibold text-white">
+                <button type="button" onClick={confirmSize} data-testid="renko-size-save" className="min-h-[44px] rounded-lg bg-primary px-4 text-[13px] font-semibold text-on-primary">
                   Use this size
                 </button>
                 <button type="button" onClick={() => setSizing(false)} className="min-h-[44px] rounded-lg border border-slate-200 px-4 text-[13px] text-slate-600">
@@ -473,7 +473,7 @@ export function TypeMenu({ symbol, settings, update, bars, sizingRequest, compac
               {settings.type === "renko" && (
                 <button type="button" onClick={openSizing} data-testid="renko-change-size" className={rowClass()}>
                   <span className="flex-1">Brick size: {stored ?? "not set"}</span>
-                  <span className="text-[12px] text-blue-600">Change</span>
+                  <span className="text-[12px] text-primary-600">Change</span>
                 </button>
               )}
               <p className="px-3 pb-2 pt-1 text-[11px] leading-relaxed text-slate-400">Renko and Line Break are experimental: their rules are the usual ones but there is no published example to check them against. The drawing tools are off on them.</p>

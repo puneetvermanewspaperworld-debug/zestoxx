@@ -43,15 +43,15 @@ export default function PivotLine({ levels, price }: { levels: Pivots; price: nu
   if (price !== null) items.push({ key: "price", name: "Price", v: price });
   const ticks = items.map((it) => y(it.v));
   const labelY = spread(ticks, H - 8);
-  const sideOf = (n: string) => (n === "Price" ? "text-blue-700" : n.startsWith("R") ? "text-emerald-700" : n.startsWith("S") ? "text-rose-600" : "text-slate-700");
-  const tickCls = (n: string) => (n === "Price" ? "stroke-blue-600" : n.startsWith("R") ? "stroke-emerald-600" : n.startsWith("S") ? "stroke-rose-500" : "stroke-slate-500");
+  const sideOf = (n: string) => (n === "Price" ? "text-primary-700" : n.startsWith("R") ? "text-emerald-700" : n.startsWith("S") ? "text-rose-600" : "text-slate-700");
+  const tickCls = (n: string) => (n === "Price" ? "stroke-primary-600" : n.startsWith("R") ? "stroke-emerald-600" : n.startsWith("S") ? "stroke-rose-500" : "stroke-slate-500");
   return (
     <svg role="img" aria-label="Pivot levels on a number line" data-testid="pivot-line" viewBox={`0 0 320 ${H}`} width="100%" height={H} className="block max-w-[360px]">
       <line x1={26} x2={26} y1={top} y2={bottom} className="stroke-slate-300" strokeWidth={2} />
       {items.map((it, i) => (
         <g key={it.key} data-testid={it.name === "Price" ? "pivot-price" : `pivot-${it.name}`}>
           {it.name === "Price" ? (
-            <circle cx={26} cy={ticks[i]} r={5} className="fill-blue-600" />
+            <circle cx={26} cy={ticks[i]} r={5} className="fill-primary-600" />
           ) : (
             <line x1={18} x2={34} y1={ticks[i]} y2={ticks[i]} className={tickCls(it.name)} strokeWidth={3} />
           )}

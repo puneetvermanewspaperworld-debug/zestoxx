@@ -75,7 +75,7 @@ export default function GttScreen({ symbol, editId, onClose, onLeave }: { symbol
             {done.saved !== "deleted" && <p className="text-[12px] text-slate-500">It is checked while Zestoxx is open, and on your next visit if it was shut.</p>}
           </div>
         </FormCard>
-        <button type="button" data-testid="result-gtt-list" onClick={() => onLeave("/app/orders?tab=gtt")} className="h-11 w-full rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
+        <button type="button" data-testid="result-gtt-list" onClick={() => onLeave("/app/orders?tab=gtt")} className="h-11 w-full rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-primary-700">
           View GTT orders
         </button>
       </ActionScreen>
@@ -135,7 +135,7 @@ export default function GttScreen({ symbol, editId, onClose, onLeave }: { symbol
       </FormCard>
       <Notice tone="info" testId="gtt-note">
         Simulated, not guaranteed: checked while Zestoxx is open.{" "}
-        <button type="button" data-compact data-testid="gtt-learn" aria-expanded={learn} onClick={() => setLearn((v) => !v)} className="font-medium text-blue-700 underline">
+        <button type="button" data-compact data-testid="gtt-learn" aria-expanded={learn} onClick={() => setLearn((v) => !v)} className="font-medium text-primary-700 underline">
           {learn ? "Show less" : "Learn more"}
         </button>
         {learn && <span data-testid="gtt-learn-text" className="mt-1.5 block">Zestoxx checks the price while the app is open. If it is shut, the next time you open it the candles since you placed this order are checked, and it fills at the first candle that crossed the trigger, marked simulated. Zestoxx checks the price while the app is open. If it is shut, the next time you open it the candles since you placed this order are checked, and it fills at the first candle that crossed the trigger, marked simulated. If you no longer have the cash or shares when it triggers, it is cancelled.</span>}

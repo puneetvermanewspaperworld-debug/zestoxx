@@ -446,7 +446,7 @@ for (const [w, h] of [
       const bg = (id: string) => page.getByTestId(id).evaluate((el) => getComputedStyle(el).backgroundColor);
       // the whole screen is dark, not only the chart: the header, the bars, the drawer
       expect(await page.getByTestId("trade-screen").getAttribute("class")).toContain("zx-dark");
-      expect(await bg("trade-screen")).toBe("rgb(14, 22, 38)");
+      expect(await bg("trade-screen")).toBe("rgb(30, 30, 36)"); // charcoal #1E1E24
       expect(await bg("trade-header")).not.toBe("rgb(255, 255, 255)");
       expect(await bg("drawer-collapsed")).not.toBe("rgb(255, 255, 255)");
       await page.getByTestId("more-button").click();

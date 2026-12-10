@@ -16,6 +16,7 @@ import {
 } from "lightweight-charts";
 import { fmtBarStamp } from "@/lib/chart/readout";
 import { useChartTheme, useTheme } from "@/lib/theme/store";
+import { withAlpha } from "@/lib/theme/color";
 import type { Analysis } from "@/lib/technicals/analyze";
 import { AVERAGE_LENGTHS, VISIBLE_BARS, chartColors, chartModel, chartSummary, drawnNames, numberHidden, tagLayout, type ChartColors, type Show } from "@/lib/technicals/chart-data";
 import type { Frame } from "@/lib/technicals/frames";
@@ -32,10 +33,7 @@ import type { Frame } from "@/lib/technicals/frames";
  * room for a label to say which event was which, and red and green arrows read as up and down calls, which this page does not make. The events list under the
  * chart gives each event its own small chart with the bar marked.
  */
-const rgba = (hex: string, a: number): string => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-};
+const rgba = withAlpha;
 const HEIGHT = 220;
 
 /** A price line and what its tag says on its own. */

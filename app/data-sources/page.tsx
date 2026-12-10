@@ -26,7 +26,7 @@ export default function DataSourcesPage() {
       <h2>CoinGecko</h2>
       <p>
         Prices and history for Bitcoin, Ethereum and Solana come from CoinGecko (
-        <a className="text-accent underline" href="https://www.coingecko.com" rel="noopener noreferrer">
+        <a className="text-primary-600 underline" href="https://www.coingecko.com" rel="noopener noreferrer">
           coingecko.com
         </a>
         ). [CoinGecko&rsquo;s terms and attribution wording to be confirmed before publishing.]
@@ -38,7 +38,7 @@ export default function DataSourcesPage() {
       </p>
       <p data-testid="tv-notice">{ATTRIBUTION_NOTICE}</p>
       <p>
-        <a className="text-accent underline" href={TRADINGVIEW_URL} rel="noopener noreferrer">
+        <a className="text-primary-600 underline" href={TRADINGVIEW_URL} rel="noopener noreferrer">
           Charts by TradingView Lightweight Charts
         </a>
       </p>

@@ -100,7 +100,7 @@ export default function PhoneRail({ api, zoomOn, onZoom, onPick, favs, onToggleF
       >
         <Trash2 size={18} aria-hidden />
         {count > 0 && (
-          <span aria-hidden className="pointer-events-none absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-white">
+          <span aria-hidden className="pointer-events-none absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-on-primary">
             {count}
           </span>
         )}

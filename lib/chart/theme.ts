@@ -2,6 +2,8 @@
  * The chart's light and dark looks, in Zestoxx's own colours. The chart canvas takes these through the library's options; the controls
  * around it take the same palette through the .zx-dark rules in app/globals.css. Pure: no chart library, no DOM.
  */
+import { BRAND, DARK_SLATE, LIGHT_SLATE, PAGE, SURFACE } from "../theme/tokens";
+
 export type ThemeId = "light" | "dark";
 export const THEME_IDS: ThemeId[] = ["light", "dark"];
 export const isThemeId = (v: unknown): v is ThemeId => v === "light" || v === "dark";
@@ -20,9 +22,10 @@ export interface ThemePalette {
   panel: string;
 }
 
+/** From the theme tokens (lib/theme/tokens.ts): the chart sits on a card, so its light background is the card colour, and its dark one is the charcoal page. */
 export const THEMES: Record<ThemeId, ThemePalette> = {
-  light: { background: "#ffffff", text: "#475569", muted: "#64748b", grid: "#eef2f7", border: "#e2e8f0", crosshair: "#758696", crosshairLabel: "#4c525e", panel: "#ffffff" },
-  dark: { background: "#0e1626", text: "#c9d5e6", muted: "#8da0b8", grid: "#1a2538", border: "#26354d", crosshair: "#7d90ab", crosshairLabel: "#33465f", panel: "#152033" },
+  light: { background: SURFACE.light, text: LIGHT_SLATE[600], muted: LIGHT_SLATE[500], grid: LIGHT_SLATE[100], border: LIGHT_SLATE[200], crosshair: BRAND.grey, crosshairLabel: LIGHT_SLATE[700], panel: SURFACE.light },
+  dark: { background: PAGE.dark, text: DARK_SLATE[700], muted: DARK_SLATE[500], grid: SURFACE.dark, border: DARK_SLATE[200], crosshair: DARK_SLATE[400], crosshairLabel: DARK_SLATE[300], panel: SURFACE.dark },
 };
 
 const channel = (v: number) => {

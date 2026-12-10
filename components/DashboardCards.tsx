@@ -22,7 +22,7 @@ function MoverRow({ m }: { m: StockMover }) {
     <div data-testid="mover-row" className="flex flex-wrap items-center justify-between gap-x-2 py-1 text-[12px]">
       <span className="min-w-0 break-all">
         {isTradableId(m.symbol) ? (
-          <Link href={`/app/trade/${m.symbol}`} className="font-medium text-blue-600 hover:underline">
+          <Link href={`/app/trade/${m.symbol}`} className="font-medium text-primary-600 hover:underline">
             {m.symbol}
           </Link>
         ) : (
@@ -53,7 +53,7 @@ export function MarketMoversCard() {
           Market Movers
           {view.kind === "ok" && <DataBadge source="live" />}
         </h3>
-        <Link href="/app/movers" className="shrink-0 text-[11.5px] font-medium text-blue-600 hover:underline">
+        <Link href="/app/movers" className="shrink-0 text-[11.5px] font-medium text-primary-600 hover:underline">
           More →
         </Link>
       </div>
@@ -88,7 +88,7 @@ export function FuturesGainersCard() {
     <div className="rounded-xl border border-slate-200 bg-surface p-4" data-testid="futures-gainers-card">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="font-display text-[13px] font-semibold text-slate-900">Futures gainers</h3>
-        <Link href="/app/movers" className="text-[11.5px] font-medium text-blue-600 hover:underline">
+        <Link href="/app/movers" className="text-[11.5px] font-medium text-primary-600 hover:underline">
           More →
         </Link>
       </div>
@@ -132,7 +132,7 @@ export function FiiDiiSummaryCard() {
     <div className="rounded-xl border border-slate-200 bg-surface p-4" data-testid="fii-dii-card">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="font-display text-[13px] font-semibold text-slate-900">FII / DII</h3>
-        <Link href="/app/fiidii" className="text-[11.5px] font-medium text-blue-600 hover:underline">
+        <Link href="/app/fiidii" className="text-[11.5px] font-medium text-primary-600 hover:underline">
           Details →
         </Link>
       </div>

@@ -69,7 +69,7 @@ export function IntervalBar({ feed, update }: Pick<ChartControlsProps, "feed" | 
               const next = pickInterval(feed.selection, q.id);
               update({ interval: next.interval, range: next.range });
             }}
-            className={"flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-1 font-mono text-[12.5px] font-semibold transition-colors disabled:opacity-40 " + (on ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:text-slate-900")}
+            className={"flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-1 font-mono text-[12.5px] font-semibold transition-colors disabled:opacity-40 " + (on ? "bg-primary-50 text-primary-700" : "text-slate-600 hover:text-slate-900")}
           >
             {q.label}
           </button>
@@ -82,7 +82,7 @@ export function IntervalBar({ feed, update }: Pick<ChartControlsProps, "feed" | 
         aria-label={quick ? "More intervals" : `Interval: ${cur}. More intervals`}
         data-testid="interval-button"
         data-chosen={quick ? "0" : "1"}
-        className={"flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-0.5 rounded-lg px-1 font-mono text-[12.5px] font-semibold " + (quick ? "text-slate-600" : "bg-blue-50 text-blue-700")}
+        className={"flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-0.5 rounded-lg px-1 font-mono text-[12.5px] font-semibold " + (quick ? "text-slate-600" : "bg-primary-50 text-primary-700")}
       >
         {!quick && <span>{cur}</span>}
         <ChevronDown size={15} aria-hidden />
@@ -278,14 +278,14 @@ export function StatusBar({ feed, settings, update, reset, auto = true }: { feed
         className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-[11.5px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40"
       >
         <CalendarRange size={14} aria-hidden /> Date Range
-        {current && <span className="rounded bg-blue-50 px-1 font-mono text-[10.5px] text-blue-700">{current}</span>}
+        {current && <span className="rounded bg-primary-50 px-1 font-mono text-[10.5px] text-primary-700">{current}</span>}
       </button>
       <span className="min-w-0 flex-1" />
       <IstClock />
-      <button type="button" aria-pressed={settings.scale === "log"} aria-label="Logarithmic price scale" data-testid="log-button" onClick={() => update({ scale: settings.scale === "log" ? "normal" : "log" })} className={"flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-1.5 text-[12px] font-semibold " + (settings.scale === "log" ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:text-slate-900")}>
+      <button type="button" aria-pressed={settings.scale === "log"} aria-label="Logarithmic price scale" data-testid="log-button" onClick={() => update({ scale: settings.scale === "log" ? "normal" : "log" })} className={"flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-1.5 text-[12px] font-semibold " + (settings.scale === "log" ? "bg-primary-50 text-primary-700" : "text-slate-500 hover:text-slate-900")}>
         log
       </button>
-      <button type="button" aria-pressed={auto} aria-label={auto ? "Auto: the price scale fits itself. Tap to jump to the latest candle" : "Auto is off: the price scale was set by hand. Tap to fit it and jump to the latest candle"} data-testid="auto-button" data-auto={auto ? "1" : "0"} onClick={reset} className={"relative flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-0.5 rounded-lg px-1.5 text-[12px] font-semibold " + (auto ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:text-slate-900")}>
+      <button type="button" aria-pressed={auto} aria-label={auto ? "Auto: the price scale fits itself. Tap to jump to the latest candle" : "Auto is off: the price scale was set by hand. Tap to fit it and jump to the latest candle"} data-testid="auto-button" data-auto={auto ? "1" : "0"} onClick={reset} className={"relative flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-0.5 rounded-lg px-1.5 text-[12px] font-semibold " + (auto ? "bg-primary-50 text-primary-700" : "text-slate-500 hover:text-slate-900")}>
         <Scan size={13} aria-hidden />
         auto
         {/* off: a dot, so it reads as switched off rather than as a plain label */}

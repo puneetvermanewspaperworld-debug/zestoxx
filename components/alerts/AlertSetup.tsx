@@ -29,7 +29,7 @@ function Seg<T extends string>({ label, value, options, onChange, testId }: { la
             aria-checked={value === v}
             data-testid={`${testId}-${v}`}
             onClick={() => onChange(v)}
-            className={"min-h-[44px] flex-1 rounded-lg border px-2 text-[13px] font-semibold " + (value === v ? "border-accent bg-accent text-white" : "border-slate-200 bg-surface text-slate-700")}
+            className={"min-h-[44px] flex-1 rounded-lg border px-2 text-[13px] font-semibold " + (value === v ? "border-primary bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-700")}
           >
             {text}
           </button>
@@ -135,7 +135,7 @@ export default function AlertSetup({ symbol, onClose, frame = DEFAULT_FRAME, las
                 aria-checked={option === o}
                 data-testid={`alert-opt-${o}`}
                 onClick={() => (setOption(o), setError(null), o === "rsi" && setRsiText(side === "below" ? "30" : "70"))}
-                className={"min-h-[44px] rounded-lg border px-1.5 text-[12.5px] font-semibold leading-tight " + (option === o ? "border-accent bg-accent text-white" : "border-slate-200 bg-surface text-slate-700")}
+                className={"min-h-[44px] rounded-lg border px-1.5 text-[12.5px] font-semibold leading-tight " + (option === o ? "border-primary bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-700")}
               >
                 {KIND_LABEL[o]}
               </button>
@@ -214,7 +214,7 @@ export default function AlertSetup({ symbol, onClose, frame = DEFAULT_FRAME, las
         </div>
 
         <div className="border-t border-slate-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={create} data-testid="alert-create" className="min-h-[44px] w-full rounded-lg bg-accent text-[14px] font-semibold text-white">
+          <button type="button" onClick={create} data-testid="alert-create" className="min-h-[44px] w-full rounded-lg bg-primary text-[14px] font-semibold text-on-primary">
             Create alert
           </button>
         </div>

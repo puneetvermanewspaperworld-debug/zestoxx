@@ -141,7 +141,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
             ? "bg-emerald-50 text-emerald-500"
             : pulseState.result.label === "Bearish"
               ? "bg-rose-50 text-rose-500"
-              : "bg-blue-50 text-slate-500")
+              : "bg-primary-50 text-slate-500")
       }
     >
       <Zap size={10} />{" "}
@@ -318,21 +318,21 @@ export default function TradeView({ symbol }: { symbol?: string }) {
               {sym.type !== "crypto" && (
                 <Link
                   href="/app/options"
-                  className="flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50/60 px-2 py-1.5 text-[11px] font-semibold text-blue-600 hover:bg-blue-50"
+                  className="flex items-center gap-1 rounded-md border border-primary-200 bg-primary-50/60 px-2 py-1.5 text-[11px] font-semibold text-primary-600 hover:bg-primary-50"
                 >
                   <SlidersHorizontal size={12} /> Option Chain
                 </Link>
               )}
               <button
                 onClick={() => onAddAlert(selected)}
-                className="flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1.5 text-[11px] font-medium text-slate-500 hover:text-blue-600"
+                className="flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1.5 text-[11px] font-medium text-slate-500 hover:text-primary-600"
               >
                 <Bell size={12} /> Alert
               </button>
             </div>
           </div>
 
-          <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-blue-50 pb-2.5">
+          <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-primary-50 pb-2.5">
             <div className="ml-auto flex w-full basis-full items-center gap-1.5 sm:w-[340px] sm:flex-none sm:basis-auto">
               <FunctionSquare size={13} className="shrink-0 text-slate-400" />
               <input

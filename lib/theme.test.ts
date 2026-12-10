@@ -42,11 +42,11 @@ describe("theme colours: every combination of mode and accent keeps text readabl
       const bad = lightPairs(c.tokens.light).filter((p) => contrast(p.fg, p.bg) < AA).map((p) => `${p.name} ${contrast(p.fg, p.bg).toFixed(2)}`);
       assert.deepEqual(bad, []);
     });
-    it(`${a.label}: dark mode (the lighter link colours on cards, the page and the tints) reaches ${AA}:1, and white on the button too`, () => {
+    it(`${a.label}: dark mode (the lighter link colours on cards, the page and the tints) reaches ${AA}:1, and so does the button's label (charcoal on Zest orange, white on the others)`, () => {
       const bad = darkAccentPairs(c.tokens.dark).filter((p) => contrast(p.fg, p.bg) < AA).map((p) => `${p.name} ${contrast(p.fg, p.bg).toFixed(2)}`);
       assert.deepEqual(bad, []);
-      assert.ok(contrast("#ffffff", c.tokens.solid) >= AA, `white on the solid ${c.tokens.solid}`);
-      assert.ok(contrast("#ffffff", c.tokens.solidHover) >= AA, "white on the hover colour");
+      assert.ok(contrast(c.tokens.on, c.tokens.solid) >= AA, `${c.tokens.on} on the solid ${c.tokens.solid}`);
+      assert.ok(contrast(c.tokens.on, c.tokens.solidHover) >= AA, `${c.tokens.on} on the hover colour`);
     });
     it(`${a.label}: each ramp gets steadily lighter (light) or darker (dark) step by step`, () => {
       const lum = (r: Ramp) => STEPS.map((s) => hexToOklch(r[s]).l);
@@ -105,7 +105,7 @@ describe("theme colours: greys, up, down and notes in every mode and look", () =
     );
     assert.deepEqual(fails(pairs), []);
   });
-  it("colour-blind friendly, light: blue up and orange down are readable on cards, the page and their tints", () => {
+  it("colour-blind friendly, light: blue up and wine down are readable on cards, the page and their tints", () => {
     const pairs = [CB_UP_LIGHT, CB_DOWN_LIGHT].flatMap((r, i) => textOn(["up", "down"][i], r, [500, 600, 700, 800], [...bgs("light"), ["its 50 tint", r[50]], ["its 100 tint", r[100]]]));
     assert.deepEqual(fails(pairs), []);
   });
@@ -135,10 +135,10 @@ describe("theme choices", () => {
     return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
   };
 
-  it("nothing stored means light, the default blue, normal up and down colours, and the chart following the app", () => {
+  it("nothing stored means light, the default Zest orange, normal up and down colours, and the chart following the app", () => {
     assert.deepEqual(parsePrefs(null), DEFAULT_PREFS);
     assert.deepEqual(parsePrefs("{ broken"), DEFAULT_PREFS);
-    assert.deepEqual(DEFAULT_PREFS, { mode: "light", accent: { id: "blue" }, colourBlind: false, chart: "match" });
+    assert.deepEqual(DEFAULT_PREFS, { mode: "light", accent: { id: "zest" }, colourBlind: false, chart: "match" });
   });
   it("a device that already saved its appearance keeps it: Light, Dark and Device stay as chosen, and a saved \"not chosen\" chart stays that", () => {
     for (const mode of ["light", "dark", "device"] as const) assert.equal(parsePrefs(serialize({ ...DEFAULT_PREFS, mode })).mode, mode);
@@ -154,7 +154,7 @@ describe("theme choices", () => {
     const p: ThemePrefs = { mode: "dark", accent: { id: "teal" }, colourBlind: true, chart: "match" };
     assert.deepEqual(parsePrefs(serialize(p)), p);
     assert.deepEqual(parsePrefs({ mode: "purple", accent: { id: "nope" }, colourBlind: "yes", chart: "x" }), DEFAULT_PREFS);
-    assert.deepEqual(parsePrefs({ mode: "device", accent: { hex: "#ffd400" } }).accent, { id: "blue" }, "a stored colour that fails the check is not used");
+    assert.deepEqual(parsePrefs({ mode: "device", accent: { hex: "#ffd400" } }).accent, { id: "zest" }, "a stored colour that fails the check is not used");
     const custom = checkAccent("#1d4ed8");
     assert.ok(custom.ok);
     if (custom.ok) assert.deepEqual(parsePrefs({ accent: { hex: custom.hex } }).accent, { hex: custom.hex });

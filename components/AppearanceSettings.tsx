@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { DEFAULT_ACCENT_HEX } from "@/lib/theme/tokens";
+import { readableOn } from "@/lib/theme/color";
 import { MIN_TEXT_CONTRAST, SWATCHES, type AccentCheck } from "@/lib/theme/accent";
 import { accentHex, type ChartPref, type ModePref } from "@/lib/theme/prefs";
 import { useTheme } from "@/lib/theme/store";
@@ -26,12 +28,12 @@ const CHART_CHOICES: { id: Exclude<ChartPref, null>; label: string }[] = [
 
 const radio = (on: boolean) =>
   "flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-[13px] font-medium " +
-  (on ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-200 bg-surface text-slate-700 hover:border-blue-300");
+  (on ? "border-primary-600 bg-primary-50 text-primary-700" : "border-slate-200 bg-surface text-slate-700 hover:border-primary-300");
 
 export default function AppearanceSettings() {
   const { prefs, setMode, setAccentId, setAccentHex, setColourBlind, setChart, reset } = useTheme();
   const current = accentHex(prefs);
-  const [draft, setDraft] = useState("#3b6cf6");
+  const [draft, setDraft] = useState<string>(DEFAULT_ACCENT_HEX);
   const [result, setResult] = useState<AccentCheck | null>(null);
   const isCustom = "hex" in prefs.accent;
 
@@ -69,7 +71,7 @@ export default function AppearanceSettings() {
               onClick={() => (setResult(null), setAccentId(s.id))}
               className={"flex h-11 w-11 items-center justify-center rounded-full border-2 " + (on ? "border-slate-900" : "border-transparent")}
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ background: s.hex }}>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full" style={{ background: s.hex, color: readableOn(s.hex) }}>
                 {on && <Check size={15} aria-hidden />}
               </span>
             </button>
@@ -80,7 +82,7 @@ export default function AppearanceSettings() {
             type="color"
             aria-label="Pick a colour of your own"
             data-testid="accent-picker"
-            value={/^#[0-9a-fA-F]{6}$/.test(draft) ? draft : "#3b6cf6"}
+            value={/^#[0-9a-fA-F]{6}$/.test(draft) ? draft : DEFAULT_ACCENT_HEX}
             onChange={(e) => setDraft(e.target.value)}
             className="h-11 w-11 cursor-pointer rounded border border-slate-200 bg-transparent p-0"
           />
@@ -96,9 +98,9 @@ export default function AppearanceSettings() {
           data-testid="accent-hex"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          className="min-h-[44px] w-28 rounded-lg border border-slate-200 bg-surface px-3 font-mono text-[16px] text-slate-900 focus:border-blue-400 focus:outline-none"
+          className="min-h-[44px] w-28 rounded-lg border border-slate-200 bg-surface px-3 font-mono text-[16px] text-slate-900 focus:border-primary-400 focus:outline-none"
         />
-        <button type="button" onClick={useDraft} data-testid="accent-use" className="min-h-[44px] rounded-lg bg-accent px-4 text-[13px] font-semibold text-white hover:bg-accent-hover">
+        <button type="button" onClick={useDraft} data-testid="accent-use" className="min-h-[44px] rounded-lg bg-primary px-4 text-[13px] font-semibold text-on-primary hover:bg-primary-hover">
           Use this colour
         </button>
       </div>
@@ -117,9 +119,9 @@ export default function AppearanceSettings() {
       <button type="button" role="switch" aria-checked={prefs.colourBlind} onClick={() => setColourBlind(!prefs.colourBlind)} data-testid="cb-switch" className="mt-3 flex min-h-[44px] w-full items-center justify-between rounded-lg border border-slate-200 px-3 text-left text-[14px] font-medium text-slate-800">
         <span>
           Colour-blind friendly
-          <span className="block text-[12px] font-normal leading-snug text-slate-500">Up is blue and down is orange, everywhere, including the option chain and the chart.</span>
+          <span className="block text-[12px] font-normal leading-snug text-slate-500">Up is blue and down is wine, everywhere, including the option chain and the chart.</span>
         </span>
-        <span className={"ml-3 shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold " + (prefs.colourBlind ? "bg-accent text-white" : "bg-slate-100 text-slate-600")}>{prefs.colourBlind ? "On" : "Off"}</span>
+        <span className={"ml-3 shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold " + (prefs.colourBlind ? "bg-primary text-on-primary" : "bg-slate-100 text-slate-600")}>{prefs.colourBlind ? "On" : "Off"}</span>
       </button>
 
       <h3 className="mt-4 text-[12px] font-semibold text-slate-900" id="appearance-chart">Chart</h3>
@@ -138,7 +140,7 @@ export default function AppearanceSettings() {
         <span className="flex items-center gap-3 text-[13px]" aria-label="Preview" data-testid="appearance-preview">
           <span className="font-mono font-semibold text-emerald-600">▲ +1.2%</span>
           <span className="font-mono font-semibold text-rose-600">▼ −0.8%</span>
-          <span className="font-medium text-blue-600">Link</span>
+          <span className="font-medium text-primary-600">Link</span>
         </span>
         <button type="button" onClick={() => (setResult(null), reset())} data-testid="appearance-reset" className="min-h-[44px] rounded-lg border border-slate-200 px-3 text-[13px] font-medium text-slate-700">
           Reset appearance

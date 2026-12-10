@@ -32,4 +32,4 @@ export const TOOL_HINT: Record<ToolId, string> = {
 /** a 44 px button, the size of a finger */
 export const tap44 = (on = false, danger = false) =>
   "pointer-events-auto flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-lg px-1.5 text-[11.5px] font-medium transition-colors disabled:opacity-35 " +
-  (on ? "bg-accent text-white" : danger ? "text-slate-500 hover:text-rose-500" : "text-slate-600 hover:bg-slate-100");
+  (on ? "bg-primary text-on-primary" : danger ? "text-slate-500 hover:text-rose-500" : "text-slate-600 hover:bg-slate-100");

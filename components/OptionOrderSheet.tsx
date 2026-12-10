@@ -129,7 +129,7 @@ function ChainTab({
 
   const cell = (selected: boolean, itm: boolean) =>
     "w-full rounded px-2 py-1 font-mono text-[12px] " +
-    (selected ? "bg-accent text-white" : itm ? "bg-slate-50 hover:bg-blue-50" : "hover:bg-blue-50");
+    (selected ? "bg-primary text-on-primary" : itm ? "bg-slate-50 hover:bg-primary-50" : "hover:bg-primary-50");
 
   return (
     <table className="w-full text-[12px]">
@@ -142,7 +142,7 @@ function ChainTab({
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.strike} className={r.strike === atm ? "bg-blue-50/60" : ""}>
+          <tr key={r.strike} className={r.strike === atm ? "bg-primary-50/60" : ""}>
             <td className="px-1 py-0.5 text-right">
               <button
                 type="button"
@@ -358,7 +358,7 @@ export default function OptionOrderSheet({
                 className={
                   "min-h-[44px] border-b-2 px-3 py-2 text-[12px] font-medium " +
                   (tab === t.id
-                    ? "border-blue-600 text-blue-600"
+                    ? "border-primary-600 text-primary-600"
                     : "border-transparent text-slate-500 hover:text-slate-900")
                 }
               >
@@ -490,7 +490,7 @@ export default function OptionOrderSheet({
                 min={1}
                 value={lots}
                 onChange={(e) => setLots(Math.max(1, parseInt(e.target.value) || 1))}
-                className="mt-0.5 w-full rounded-md border border-slate-200 bg-surface px-2 py-1.5 font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400"
+                className="mt-0.5 w-full rounded-md border border-slate-200 bg-surface px-2 py-1.5 font-mono text-[13px] text-slate-900 outline-none focus:border-primary-400"
               />
             </div>
             <div className="flex-1 text-[11.5px] text-slate-500">

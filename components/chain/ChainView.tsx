@@ -131,7 +131,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
           ).map(([id, label]) => (
             <button key={id} type="button" role="radio" data-compact aria-checked={tab === id} data-testid={`chain-view-${id}`} onClick={() => save({ ...prefs, tab: id })} className={"relative flex h-10 items-center text-[14px] " + (tab === id ? "font-bold text-slate-900" : "font-medium text-chain-quiet")}>
               {label}
-              {tab === id && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent" />}
+              {tab === id && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary" />}
             </button>
           ))}
         </div>
@@ -142,18 +142,18 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
                 Columns
               </button>
               {changeShown && <button type="button" data-compact data-testid="chain-change" aria-label={prefs.mode === "abs" ? "Changes are shown as amounts: show percentages" : "Changes are shown as percentages: show amounts"} onClick={() => save({ ...prefs, mode: prefs.mode === "abs" ? "pct" : "abs" })} className={tool}>
-                Chg <span className="ml-1 font-bold text-blue-700">{prefs.mode === "abs" ? "₹" : "%"}</span>
+                Chg <span className="ml-1 font-bold text-primary-700">{prefs.mode === "abs" ? "₹" : "%"}</span>
               </button>}
             </>
           )}
-          <button type="button" data-compact data-testid="chain-spot-jump" aria-label="Jump to the live spot" onClick={() => table.current?.jumpToSpot()} className={tool + "text-blue-700"}>
+          <button type="button" data-compact data-testid="chain-spot-jump" aria-label="Jump to the live spot" onClick={() => table.current?.jumpToSpot()} className={tool + "text-primary-700"}>
             Spot
           </button>
         </div>
         {picking && (
           <div role="group" aria-label="Columns to show" data-testid="chain-column-menu" className="absolute right-3 top-full mt-1 w-56 rounded-xl border border-slate-200 bg-surface p-1.5 shadow-lg">
             {TAB_COLS[tab].filter((c) => have.has(c)).map((c) => (
-              <button key={c} type="button" aria-pressed={cols.includes(c)} data-testid={`chain-col-${c}`} onClick={() => toggleCol(c)} className={"flex w-full items-center justify-between rounded-lg px-3 text-left text-[13px] " + (cols.includes(c) ? "font-semibold text-blue-700" : "text-slate-700")}>
+              <button key={c} type="button" aria-pressed={cols.includes(c)} data-testid={`chain-col-${c}`} onClick={() => toggleCol(c)} className={"flex w-full items-center justify-between rounded-lg px-3 text-left text-[13px] " + (cols.includes(c) ? "font-semibold text-primary-700" : "text-slate-700")}>
                 {COL_META[c].label}
                 <span aria-hidden>{cols.includes(c) ? "✓" : ""}</span>
               </button>
@@ -196,7 +196,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
             {/* the thin bar: calls' share of the open interest against puts' (the same totals as the PCR) */}
             {split && (
               <span role="img" aria-label={splitText} title={splitText} data-testid="chain-oi-split" className="absolute inset-x-0 bottom-0 flex h-[3px] overflow-hidden rounded-full bg-slate-200">
-                <i className="block h-full bg-accent/60" style={{ width: `${(split.put * 100).toFixed(1)}%` }} />
+                <i className="block h-full bg-primary/60" style={{ width: `${(split.put * 100).toFixed(1)}%` }} />
               </span>
             )}
           </button>
@@ -322,7 +322,7 @@ function TopStrikes({ tops, note, onGo }: { tops: { call: TopPerCategory; put: T
     return (
       <button key={type} type="button" data-compact disabled={!e} data-testid={`top-${type}-${meta.code}`} onClick={() => e && onGo(e.strike)} aria-label={e ? `${meta.label}, ${type === "CE" ? "call" : "put"} strike ${e.strike}: OI change ${fmtOiChange(e.oiChange)}, price ${signed(e.priceChangePct, 1)} per cent. Show it in the table` : `${meta.label}, ${type === "CE" ? "call" : "put"}: none`} title={e ? `OI change ${fmtOiChange(e.oiChange)}, price ${signed(e.priceChangePct, 1)}%` : undefined} className="flex h-11 w-full items-center justify-end border-b border-slate-100 pr-2 text-right disabled:opacity-100">
         {e ? (
-          <span data-testid={`top-${type}-${meta.code}-strike`} className="text-[14px] font-bold text-blue-700">
+          <span data-testid={`top-${type}-${meta.code}-strike`} className="text-[14px] font-bold text-primary-700">
             {e.strike}
           </span>
         ) : (

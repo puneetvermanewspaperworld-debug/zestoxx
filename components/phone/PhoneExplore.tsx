@@ -33,7 +33,7 @@ function UnseenBadge() {
   const n = useUnseenAlerts();
   if (n === 0) return null;
   return (
-    <span data-testid="explore-my-alerts-badge" aria-label={`${n} alert${n === 1 ? "" : "s"} fired`} className="absolute right-2 top-2 min-w-[20px] rounded-full bg-accent px-1.5 text-center text-[11px] font-bold leading-[20px] text-white">
+    <span data-testid="explore-my-alerts-badge" aria-label={`${n} alert${n === 1 ? "" : "s"} fired`} className="absolute right-2 top-2 min-w-[20px] rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-[20px] text-on-primary">
       {n}
     </span>
   );
@@ -81,7 +81,7 @@ export default function PhoneExplore() {
           return (
             <li key={t.id}>
               <Link href={t.href} data-testid={`explore-${t.id}`} className="relative flex min-h-[88px] flex-col justify-between rounded-xl border border-slate-200 bg-surface p-3">
-                <Icon size={20} className="text-blue-600" aria-hidden />
+                <Icon size={20} className="text-primary-600" aria-hidden />
                 {t.id === "my-alerts" && <UnseenBadge />}
                 <span>
                   <span className="block text-[14px] font-semibold text-slate-900">{t.label}</span>

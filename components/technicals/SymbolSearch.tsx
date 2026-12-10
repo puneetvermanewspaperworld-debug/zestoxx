@@ -59,7 +59,7 @@ export default function SymbolSearch({
 
   return (
     <div data-testid={testId} role="search">
-      <div className="flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-surface px-3 focus-within:border-accent">
+      <div className="flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-surface px-3 focus-within:border-primary">
         <Search size={17} className="shrink-0 text-slate-500" aria-hidden />
         <input
           ref={input}
@@ -126,14 +126,14 @@ export default function SymbolSearch({
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5">
                       {r.kind !== "equity" && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">{r.kind === "etf" ? "ETF" : "Index"}</span>}
-                      {r.fno && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">F&amp;O</span>}
+                      {r.fno && <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-on-accent">F&amp;O</span>}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
             {current.more && !expanded && (
-              <button type="button" data-testid={`${testId}-more`} onClick={() => setExpanded(true)} className="mt-1 flex min-h-[44px] w-full items-center justify-center text-[13px] font-semibold text-blue-600">
+              <button type="button" data-testid={`${testId}-more`} onClick={() => setExpanded(true)} className="mt-1 flex min-h-[44px] w-full items-center justify-center text-[13px] font-semibold text-primary-600">
                 Show more
               </button>
             )}

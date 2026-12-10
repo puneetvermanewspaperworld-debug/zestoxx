@@ -1,71 +1,104 @@
 import { checkAccent, darkRampFor, DEFAULT_ACCENT_ID, swatchById } from "./accent";
-import { STEPS, type Ramp } from "./color";
-import { CB_DOWN_DARK, CB_DOWN_LIGHT, CB_UP_DARK, CB_UP_LIGHT, CHAIN, DARK_AMBER, DARK_EMERALD, DARK_ROSE, DARK_SLATE, FILL, LIGHT_FILL, CHART_LINE, HEAT, LIGHT_RAMPS, OTHER_HUES, PHONE, SURFACE, TAILWIND_BLUE, type Look } from "./tokens";
+import { STEPS, oklchToHexFromString, type Ramp } from "./color";
+import {
+  BRAND, CB_DOWN_DARK, CB_DOWN_LIGHT, CB_UP_DARK, CB_UP_LIGHT, CHAIN, CHART_LINE, DARK_AMBER, DARK_EMERALD, DARK_ROSE, DARK_SLATE, FILL, HEAT, LIGHT_AMBER, LIGHT_FILL, LIGHT_RAMPS, LIGHT_SLATE, OTHER_HUES,
+  PHONE, SURFACE, THEME, ZEST_DARK, ZEST_LIGHT, type Look, type Mode, type SemanticTokens,
+} from "./tokens";
 
 /**
  * app/theme.css, written from lib/theme/tokens.ts and accent.ts (npm run theme:css). Nothing in the CSS is typed by hand: a test fails if the
  * checked-in file differs from what this returns.
  *
- * How it works: the components use Tailwind's colour classes (bg-slate-50, text-blue-600, text-emerald-500 ...), and every one of those reads a
- * custom property (--color-slate-50 ...). The dark mode, the colour-blind look and the accent only change what those properties hold, so every
- * screen follows without its classes changing. Light mode is Tailwind's own palette, left as it is.
+ * How it works: the components use Tailwind's colour classes (bg-slate-50, text-primary-600, text-emerald-500, bg-primary ...), and every one of those
+ * reads a custom property (--color-slate-50 ...). The dark mode, the colour-blind look and the accent only change what those properties hold, so every
+ * screen follows without its classes changing. The semantic tokens (primary, secondary, gain, loss ...) are custom properties of their own, so a class
+ * such as bg-secondary or text-gain exists for each.
  */
 
+const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
+/** primary -> --color-primary, onPrimary -> --color-on-primary, textPrimary -> --color-text-primary */
+const semName = (k: keyof SemanticTokens): string => {
+  const m = String(k).match(/^on([A-Z].*)$/);
+  return m ? `on-${kebab(m[1]).replace(/^-/, "")}` : kebab(String(k));
+};
+
+/** The semantic tokens of one mode as custom properties (the primary ones read the accent: the default Zest orange, or the one the person chose). */
+const semanticVars = (mode: Mode): string[] => {
+  const t = THEME[mode];
+  const out: string[] = [];
+  for (const k of Object.keys(t) as (keyof SemanticTokens)[]) {
+    const name = semName(k);
+    if (k === "primary") out.push(`  --color-primary: var(--accent-solid, ${t.primary});`);
+    else if (k === "primaryHover") out.push(`  --color-primary-hover: var(--accent-solid-hover, ${t.primaryHover});`);
+    else if (k === "primaryPressed") out.push(`  --color-primary-pressed: var(--accent-solid-hover, ${t.primaryPressed});`);
+    else if (k === "onPrimary") out.push(`  --color-on-primary: var(--accent-on, ${t.onPrimary});`);
+    else if (k === "primaryText") out.push(`  --color-primary-text: var(--accent-l-600, ${t.primaryText});`);
+    else if (k === "primaryTint") out.push(`  --color-primary-tint: var(--accent-l-100, ${t.primaryTint});`);
+    else out.push(`  --color-${name}: ${t[k]};`);
+  }
+  return out;
+};
 
 const fillVars = (up: string, down: string): string[] => [500, 600, 700].flatMap((s) => [`  --color-up-${s}: ${up};`, `  --color-down-${s}: ${down};`]);
 const phoneVars = (k: Look): string[] => {
   const p = PHONE[k];
   return [`  --phone-quiet: ${p.quiet};`, `  --phone-up: ${p.up};`, `  --phone-down: ${p.down};`, `  --phone-warn: ${p.warn};`, `  --phone-up-fill: ${p.upFill};`, `  --phone-down-fill: ${p.downFill};`];
 };
-
 const heatVars = (k: Look): string[] => {
   const h = HEAT[k];
   return [`  --cell-up: ${h.cellUp};`, `  --cell-down: ${h.cellDown};`, `  --heat-up: ${h.heatUp};`, `  --heat-down: ${h.heatDown};`];
 };
-
+const chainVars = (k: Look, withItm = true): string[] => [
+  ...(withItm ? [`  --chain-itm: ${CHAIN[k].itm};`] : []),
+  `  --color-chain-up: ${CHAIN[k].up};`,
+  `  --color-chain-down: ${CHAIN[k].down};`,
+  `  --color-chain-quiet: ${CHAIN[k].quiet};`,
+];
 const rampVars = (name: string, r: Ramp): string[] => STEPS.map((s) => `  --color-${name}-${s}: ${r[s]};`);
+/** The accent ramp: the person's own accent when one was chosen (the page sets --accent-l-* and --accent-d-*), else Zest orange. */
+const primaryVars = (kind: "l" | "d", r: Ramp): string[] => STEPS.map((s) => `  --color-primary-${s}: var(--accent-${kind}-${s}, ${r[s]});`);
+const lightRamps = (): Record<string, Ramp> => Object.fromEntries(Object.entries(LIGHT_RAMPS).map(([n, r]) => [n, Object.fromEntries(STEPS.map((s) => [s, r[s].startsWith("oklch") ? oklchToHexFromString(r[s]) : r[s]])) as Ramp]));
 
 export function buildThemeCss(): string {
-  const blue = swatchById(DEFAULT_ACCENT_ID)!;
-  const def = checkAccent(blue.hex);
+  const zest = swatchById(DEFAULT_ACCENT_ID)!;
+  const def = checkAccent(zest.hex);
   if (!def.ok) throw new Error("the default accent must pass its own check");
   const L: string[] = [];
   L.push("/* GENERATED by `npm run theme:css` from lib/theme/tokens.ts and lib/theme/accent.ts. Do not edit: change the tokens and run it again. */");
   L.push("");
-  L.push("/* the card colour (it was bg-white), and the accent's filled colour (buttons) with its hover */");
+  L.push("/* light (the default): the brand's tokens, the warm neutrals, the golden ramp and the accent ramp (Zest orange unless an accent was chosen) */");
   L.push("@theme static {");
   L.push(`  --color-surface: ${SURFACE.light};`);
-  L.push("  --color-ink: #0f172a; /* dark text for a fill that is light in every mode (a badge on a pale swatch) */");
-  L.push(`  --color-accent: var(--accent-solid, ${TAILWIND_BLUE[600]});`);
-  L.push(`  --color-accent-hover: var(--accent-solid-hover, ${TAILWIND_BLUE[700]});`);
-  L.push(`  --chain-itm: ${CHAIN.light.itm};`, `  --color-chain-up: ${CHAIN.light.up};`, `  --color-chain-down: ${CHAIN.light.down};`, `  --color-chain-quiet: ${CHAIN.light.quiet};`);
+  L.push(`  --color-ink: ${BRAND.charcoal}; /* dark text for a fill that is light in every mode (a badge on a pale swatch) */`);
+  L.push(`  --color-paper: ${BRAND.warmWhite}; /* warm white in every mode (a label on a dark fill that does not change) */`);
+  L.push(...semanticVars("light"));
+  L.push(...chainVars("light"));
   for (const s of [500, 600, 700] as const) L.push(`  --color-up-${s}: ${LIGHT_FILL.up[s]};`, `  --color-down-${s}: ${LIGHT_FILL.down[s]};`);
+  L.push(...rampVars("slate", LIGHT_SLATE), ...rampVars("amber", LIGHT_AMBER), ...primaryVars("l", ZEST_LIGHT));
   L.push("}");
   L.push("");
-  L.push("/* light: the accent ramp is Tailwind's blue unless an accent was chosen (the page then sets --accent-l-*) */");
   L.push(":root {");
-  for (const s of STEPS) L.push(`  --color-blue-${s}: var(--accent-l-${s}, ${TAILWIND_BLUE[s]});`);
   L.push(...phoneVars("light"), ...heatVars("light"));
   L.push(`  --chart-line: ${CHART_LINE.light};`);
+  L.push(`  --brand-gradient: linear-gradient(135deg, ${BRAND.gradient.from}, ${BRAND.gradient.to}); /* logo, hero sections and the splash screen only */`);
   L.push("}");
   L.push("");
-  L.push("/* light, colour-blind friendly: up is blue and down is orange */");
+  L.push("/* light, colour-blind friendly: up is blue and down is wine */");
   L.push(":root[data-cb] {");
   L.push(...rampVars("emerald", CB_UP_LIGHT), ...rampVars("rose", CB_DOWN_LIGHT));
-  L.push(`  --color-chain-up: ${CHAIN.cbLight.up};`, `  --color-chain-down: ${CHAIN.cbLight.down};`);
-  L.push(...fillVars(FILL.cbLight.up, FILL.cbLight.down), ...phoneVars("cbLight"), ...heatVars("cbLight"));
+  L.push(...chainVars("cbLight", false), ...fillVars(FILL.cbLight.up, FILL.cbLight.down), ...phoneVars("cbLight"), ...heatVars("cbLight"));
+  L.push(`  --color-gain: ${FILL.cbLight.up};`, `  --color-loss: ${FILL.cbLight.down};`);
   L.push("}");
   L.push("");
-  L.push("/* dark: the page, the cards, the greys, the three signal colours and the accent. `.zx-dark` is the chart's \"always dark\" and gets the same colours inside it. */");
+  L.push("/* dark: the page, the cards, the greys, the signal colours and the accent. `.zx-dark` is the chart's \"always dark\" and gets the same colours inside it. */");
   L.push(':root[data-theme="dark"],');
   L.push(".zx-dark {");
   L.push("  color-scheme: dark;");
   L.push(`  --color-surface: ${SURFACE.dark};`);
-  L.push(...rampVars("slate", DARK_SLATE), ...rampVars("emerald", DARK_EMERALD), ...rampVars("rose", DARK_ROSE), ...rampVars("amber", DARK_AMBER));
-  for (const s of STEPS) L.push(`  --color-blue-${s}: var(--accent-d-${s}, ${def.tokens.dark[s]});`);
+  L.push(...semanticVars("dark"));
+  L.push(...rampVars("slate", DARK_SLATE), ...rampVars("emerald", DARK_EMERALD), ...rampVars("rose", DARK_ROSE), ...rampVars("amber", DARK_AMBER), ...primaryVars("d", ZEST_DARK));
   for (const [name, { h, c }] of Object.entries(OTHER_HUES)) L.push(...rampVars(name, darkRampFor(h, c)));
-  L.push(`  --color-chain-up: ${CHAIN.dark.up};`, `  --color-chain-down: ${CHAIN.dark.down};`, `  --color-chain-quiet: ${CHAIN.dark.quiet};`, `  --chain-itm: ${CHAIN.dark.itm};`);
-  L.push(...fillVars(FILL.dark.up, FILL.dark.down), ...phoneVars("dark"), ...heatVars("dark"));
+  L.push(...chainVars("dark"), ...fillVars(FILL.dark.up, FILL.dark.down), ...phoneVars("dark"), ...heatVars("dark"));
   L.push(`  --chart-line: ${CHART_LINE.dark};`);
   L.push("}");
   L.push("");
@@ -73,8 +106,8 @@ export function buildThemeCss(): string {
   L.push(':root[data-theme="dark"][data-cb],');
   L.push(":root[data-cb] .zx-dark {");
   L.push(...rampVars("emerald", CB_UP_DARK), ...rampVars("rose", CB_DOWN_DARK));
-  L.push(`  --color-chain-up: ${CHAIN.cbDark.up};`, `  --color-chain-down: ${CHAIN.cbDark.down};`);
-  L.push(...fillVars(FILL.cbDark.up, FILL.cbDark.down), ...phoneVars("cbDark"), ...heatVars("cbDark"));
+  L.push(...chainVars("cbDark", false), ...fillVars(FILL.cbDark.up, FILL.cbDark.down), ...phoneVars("cbDark"), ...heatVars("cbDark"));
+  L.push(`  --color-gain: ${CB_UP_DARK[500]};`, `  --color-loss: ${CB_DOWN_DARK[500]};`);
   L.push("}");
   L.push("");
   L.push("/* light, inside a dark page: the chart's \"always light\" puts the light colours back for everything inside it */");
@@ -82,9 +115,10 @@ export function buildThemeCss(): string {
   L.push("  color-scheme: light;");
   L.push("  color: var(--color-slate-900);");
   L.push(`  --color-surface: ${SURFACE.light};`);
-  for (const [name, r] of Object.entries(LIGHT_RAMPS)) L.push(...rampVars(name, r));
-  for (const s of STEPS) L.push(`  --color-blue-${s}: var(--accent-l-${s}, ${TAILWIND_BLUE[s]});`);
-  L.push(`  --chain-itm: ${CHAIN.light.itm};`, `  --color-chain-up: ${CHAIN.light.up};`, `  --color-chain-down: ${CHAIN.light.down};`, `  --color-chain-quiet: ${CHAIN.light.quiet};`);
+  L.push(...semanticVars("light"));
+  for (const [name, r] of Object.entries(lightRamps())) L.push(...rampVars(name, r));
+  L.push(...primaryVars("l", ZEST_LIGHT));
+  L.push(...chainVars("light"));
   for (const s of [500, 600, 700] as const) L.push(`  --color-up-${s}: ${LIGHT_FILL.up[s]};`, `  --color-down-${s}: ${LIGHT_FILL.down[s]};`);
   L.push(...phoneVars("light"), ...heatVars("light"));
   L.push(`  --chart-line: ${CHART_LINE.light};`);
@@ -92,8 +126,8 @@ export function buildThemeCss(): string {
   L.push("");
   L.push(":root[data-cb] .zx-light {");
   L.push(...rampVars("emerald", CB_UP_LIGHT), ...rampVars("rose", CB_DOWN_LIGHT));
-  L.push(`  --color-chain-up: ${CHAIN.cbLight.up};`, `  --color-chain-down: ${CHAIN.cbLight.down};`);
-  L.push(...fillVars(FILL.cbLight.up, FILL.cbLight.down), ...phoneVars("cbLight"), ...heatVars("cbLight"));
+  L.push(...chainVars("cbLight", false), ...fillVars(FILL.cbLight.up, FILL.cbLight.down), ...phoneVars("cbLight"), ...heatVars("cbLight"));
+  L.push(`  --color-gain: ${FILL.cbLight.up};`, `  --color-loss: ${FILL.cbLight.down};`);
   L.push("}");
   L.push("");
   return L.join("\n");

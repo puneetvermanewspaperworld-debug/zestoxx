@@ -27,7 +27,8 @@ import { ORDINAL_BASE, displayBars, drawingsAllowed, type ChartType, type Displa
 import { fmtBarStamp } from "@/lib/chart/readout";
 import type { ScaleMode } from "@/lib/chart/settings";
 import { THEMES, type ThemeId } from "@/lib/chart/theme";
-import { DIRECTION } from "@/lib/theme/tokens";
+import { CHART_LINE, CHART_LINES, DIRECTION } from "@/lib/theme/tokens";
+import { withAlpha } from "@/lib/theme/color";
 import { PATTERNS, patternMarks } from "@/lib/chart/patterns";
 import { REQUIRES_VOLUME, computeStudies, outputColor, type Num, type StudyInstance, type StudyOutput, type StudyResult } from "@/lib/chart/studies";
 import { ATTRIBUTION_LINK_TEXT, ATTRIBUTION_NOTICE, TRADINGVIEW_URL } from "@/lib/chart/notice";
@@ -50,7 +51,7 @@ export interface TradeChartProps {
   invert: boolean;
   /** the chart's light or dark look */
   theme: ThemeId;
-  /** the colour-blind look: up is blue and down is orange (from Account → Appearance) */
+  /** the colour-blind look: up is blue and down is wine (from Account → Appearance) */
   colourBlind?: boolean;
   /** grid lines */
   grid: boolean;
@@ -86,20 +87,20 @@ export interface TradeChartProps {
   onReset?: (reset: (() => void) | null) => void;
 }
 
-/** Candle colours: up and down are set from the colour-blind setting (blue and orange) at each render; the two study lines keep theirs. */
-const COLORS = { up: DIRECTION.normal.light.up, down: DIRECTION.normal.light.down, custom: "#22D3EE", compare: "#F0A84E" };
-/** Sets this module's up and down for the render in progress; idempotent for a given direction. */
-function setDirection(d: { up: string; down: string }): void {
+/** Candle colours: up and down are set from the colour-blind setting (blue and wine) at each render; the price line is the mode's chart line; the two study lines keep theirs. */
+const COLORS = { up: DIRECTION.normal.light.up, down: DIRECTION.normal.light.down, line: CHART_LINE.light, custom: CHART_LINES.custom as string, compare: CHART_LINES.compare as string };
+/** Sets this module's up, down and line colours for the render in progress; idempotent for a given direction and mode. */
+function setDirection(d: { up: string; down: string }, mode: "light" | "dark"): void {
   COLORS.up = d.up;
   COLORS.down = d.down;
+  COLORS.line = CHART_LINE[mode];
 }
-/** A #rrggbb colour as rgba(), for the fills under a line. */
-const rgba = (hex: string, a: number) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+const rgba = withAlpha;
 
 type LineName = "custom" | "compare";
 const LINE_STYLE: Record<LineName, { color: string; lineWidth: 1 | 2; lineStyle?: LineStyle }> = {
-  custom: { color: COLORS.custom, lineWidth: 2 },
-  compare: { color: COLORS.compare, lineWidth: 1, lineStyle: LineStyle.Dotted },
+  custom: { color: CHART_LINES.custom, lineWidth: 2 },
+  compare: { color: CHART_LINES.compare, lineWidth: 1, lineStyle: LineStyle.Dotted },
 };
 
 /** the chart types whose main series takes open, high, low and close */
@@ -120,13 +121,13 @@ function createMain(chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> {
   switch (type) {
     case "hollow":
       // hollow when the bar closed up (close at or above open), filled when it closed down
-      return chart.addSeries(CandlestickSeries, { upColor: "rgba(255,255,255,0)", downColor: COLORS.down, borderUpColor: COLORS.up, borderDownColor: COLORS.down, wickUpColor: COLORS.up, wickDownColor: COLORS.down, borderVisible: true, ...lineOpts });
+      return chart.addSeries(CandlestickSeries, { upColor: withAlpha(THEMES.light.background, 0), downColor: COLORS.down, borderUpColor: COLORS.up, borderDownColor: COLORS.down, wickUpColor: COLORS.up, wickDownColor: COLORS.down, borderVisible: true, ...lineOpts });
     case "bar":
       return chart.addSeries(BarSeries, { upColor: COLORS.up, downColor: COLORS.down, ...lineOpts });
     case "line":
-      return chart.addSeries(LineSeries, { color: "#2563eb", lineWidth: 2, ...lineOpts });
+      return chart.addSeries(LineSeries, { color: COLORS.line, lineWidth: 2, ...lineOpts });
     case "area":
-      return chart.addSeries(AreaSeries, { lineColor: "#2563eb", topColor: "rgba(37,99,235,0.28)", bottomColor: "rgba(37,99,235,0.02)", lineWidth: 2, ...lineOpts });
+      return chart.addSeries(AreaSeries, { lineColor: COLORS.line, topColor: rgba(COLORS.line, 0.28), bottomColor: rgba(COLORS.line, 0.02), lineWidth: 2, ...lineOpts });
     case "baseline":
       return chart.addSeries(BaselineSeries, {
         baseValue: { type: "price", price: 0 },
@@ -161,7 +162,7 @@ const toLine = (pts: LinePoint[]): LineData<UTCTimestamp>[] => pts.map((p) => ({
 export default function TradeChart(p: TradeChartProps) {
   // up and down for this render (the series are made again when they change: see ensureMain)
   const direction = DIRECTION[p.colourBlind ? "cb" : "normal"][p.theme];
-  setDirection(direction);
+  setDirection(direction, p.theme);
   const box = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   /** the main series: candles, bars, a line... whichever the chart type draws */
@@ -203,7 +204,7 @@ export default function TradeChart(p: TradeChartProps) {
 
   /** The main series for the chart type, made again when the type changes (a series cannot change its kind). */
   const ensureMain = (chart: IChartApi, type: ChartType): ISeriesApi<SeriesType> => {
-    const made = `${type}|${COLORS.up}`;
+    const made = `${type}|${COLORS.up}|${COLORS.line}`;
     if (candleRef.current && mainType.current === made) return candleRef.current;
     if (candleRef.current) {
       try {
@@ -240,12 +241,12 @@ export default function TradeChart(p: TradeChartProps) {
     if (!el) return;
     const chart = createChart(el, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#64748b", fontSize: 11, attributionLogo: false },
-      grid: { vertLines: { color: "#eef2f7" }, horzLines: { color: "#eef2f7" } },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: THEMES.light.muted, fontSize: 11, attributionLogo: false },
+      grid: { vertLines: { color: THEMES.light.grid }, horzLines: { color: THEMES.light.grid } },
       // on a phone the axis is at least 44 px wide, so there is a finger's width to drag, even when its labels are narrower
-      rightPriceScale: { borderColor: "#e2e8f0", scaleMargins: { top: 0.08, bottom: 0.08 }, ...(phoneLayout ? { minimumWidth: 44 } : {}) },
+      rightPriceScale: { borderColor: THEMES.light.border, scaleMargins: { top: 0.08, bottom: 0.08 }, ...(phoneLayout ? { minimumWidth: 44 } : {}) },
       timeScale: {
-        borderColor: "#e2e8f0",
+        borderColor: THEMES.light.border,
         rightOffset: 4,
         timeVisible: false,
         secondsVisible: false,
@@ -460,7 +461,7 @@ export default function TradeChart(p: TradeChartProps) {
               ? chart.addSeries(HistogramSeries, { ...common, color, ...(isVolume ? { priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false } : {}), ...rangeOpt }, paneIndex)
               : chart.addSeries(LineSeries, { ...common, color, lineWidth: o.width ?? 1, lineStyle: o.dashed ? LineStyle.Dashed : LineStyle.Solid, crosshairMarkerVisible: false, ...rangeOpt }, paneIndex);
           if (isVolume) s.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-          if (oi === 0) for (const level of r.def.levels ?? []) s.createPriceLine({ price: level, color: "#cbd5e1", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
+          if (oi === 0) for (const level of r.def.levels ?? []) s.createPriceLine({ price: level, color: CHART_LINES.level, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
           studySeries.current.set(k, s);
         } else {
           s.applyOptions({ color, ...(o.kind === "line" ? { lineWidth: o.width ?? 1 } : {}) } as never);

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { RELIANCE_BARS, at, barTime, centre, drag, layerBox, openTrade, place, placeAt, stored, waitStored } from "./chart-helpers";
 import { gotoHydrated } from "./hydrate";
+import { DRAWING_COLORS } from "../lib/theme/tokens";
 
 /**
  * Chart drawing tools on desktop (mouse): every tool, select / drag / resize, style, lock / clone / delete, undo and redo, the bulk
@@ -133,10 +134,10 @@ test("colour, width and style change and are saved; one undo each", async ({ pag
   await openTrade(page);
   await place(page, "trend", [[0.3, 0.6], [0.6, 0.4]]);
   await waitStored(page, 1);
-  await page.getByTestId("colour-f43f5e").click();
+  await page.getByTestId(`colour-${DRAWING_COLORS[2].slice(1)}`).click();
   await page.getByTestId("width-4").click();
   await page.getByTestId("dash-dotted").click();
-  await expect.poll(async () => (await stored(page))[0]).toMatchObject({ color: "#f43f5e", width: 4, dash: "dotted" });
+  await expect.poll(async () => (await stored(page))[0]).toMatchObject({ color: DRAWING_COLORS[2], width: 4, dash: "dotted" });
   await page.getByTestId("undo").click();
   await expect.poll(async () => (await stored(page))[0].dash).toBe("solid");
   expect((await stored(page))[0].width).toBe(4);

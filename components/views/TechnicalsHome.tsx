@@ -64,7 +64,7 @@ export default function TechnicalsHome() {
                   onClick={() => {
                     saveRecents([]);
                   }}
-                  className="-mr-2 flex min-h-[44px] min-w-[44px] items-center justify-center px-3 text-[13px] font-semibold text-blue-600"
+                  className="-mr-2 flex min-h-[44px] min-w-[44px] items-center justify-center px-3 text-[13px] font-semibold text-primary-600"
                 >
                   Clear
                 </button>

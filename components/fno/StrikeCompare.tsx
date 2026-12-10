@@ -26,7 +26,7 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={"rounded-md px-2.5 py-1 text-[12px] font-medium " + (value === o.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")}
+          className={"rounded-md px-2.5 py-1 text-[12px] font-medium " + (value === o.id ? "bg-primary text-on-primary" : "text-slate-500 hover:text-slate-900")}
         >
           {o.text}
         </button>
@@ -145,7 +145,7 @@ export default function StrikeCompare({
             min={0}
             value={state.risk}
             onChange={(e) => { const v = parseFloat(e.target.value); if (isFinite(v) && v >= 0) onChange({ ...state, risk: v }); }}
-            className="w-28 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400"
+            className="w-28 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[13px] text-slate-900 outline-none focus:border-primary-400"
           />
         </label>
       </div>
@@ -248,7 +248,7 @@ export default function StrikeCompare({
               key={c.K}
               type="button"
               onClick={() => onLoad(c.K, Math.max(1, c.lots))}
-              className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 px-3 py-1 text-[12px] text-slate-600 hover:border-blue-300 hover:text-blue-600"
+              className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 px-3 py-1 text-[12px] text-slate-600 hover:border-primary-300 hover:text-primary-600"
             >
               {columnLabel(c)} {nf(c.K)}
             </button>

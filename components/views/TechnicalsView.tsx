@@ -84,7 +84,7 @@ function ChartCard({ a, frame, symbol }: { a: Analysis; frame: Frame; symbol: st
             aria-pressed={show[c.id]}
             data-testid={`chart-chip-${c.id}`}
             onClick={() => setShow((s) => ({ ...s, [c.id]: !s[c.id] }))}
-            className={"min-h-[44px] rounded-lg border px-2 text-[13px] font-semibold " + (show[c.id] ? "border-accent bg-accent text-white" : "border-slate-200 bg-surface text-slate-700")}
+            className={"min-h-[44px] rounded-lg border px-2 text-[13px] font-semibold " + (show[c.id] ? "border-primary bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-700")}
           >
             {c.label}
           </button>
@@ -446,7 +446,7 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
             aria-pressed={f.id === frameId}
             data-testid={`tf-${f.id}`}
             onClick={() => setFrameId(f.id)}
-            className={"min-h-[44px] rounded-lg border px-2 text-[13px] font-semibold " + (f.id === frameId ? "border-accent bg-accent text-white" : "border-slate-200 bg-surface text-slate-700")}
+            className={"min-h-[44px] rounded-lg border px-2 text-[13px] font-semibold " + (f.id === frameId ? "border-primary bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-700")}
           >
             {f.label}
           </button>

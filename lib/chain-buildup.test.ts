@@ -106,11 +106,11 @@ test("a tag's colour is the price's direction and its weight is the open interes
   assert.equal(buildupMarkClass("short-buildup"), "text-chain-down font-bold");
   assert.equal(buildupMarkClass("short-covering"), "text-chain-up font-normal");
   assert.equal(buildupMarkClass("long-unwinding"), "text-chain-down font-normal");
-  // the two colours are the tokens, and the tokens are the ones asked for: green #047857, red #be123c, grey #64748b (all theme colours are in app/theme.css)
+  // the two colours are the tokens, and the tokens are the ones asked for: green #047857, red #be123c, grey #62626d (all theme colours are in app/theme.css)
   const css = fs.readFileSync("app/theme.css", "utf8");
   assert.match(css, /--color-chain-up:\s*#047857/);
   assert.match(css, /--color-chain-down:\s*#be123c/);
-  assert.match(css, /--color-chain-quiet:\s*#64748b/);
+  assert.match(css, /--color-chain-quiet:\s*#62626d/i);
 });
 
 test("the Buildup view shows a leg's changes whenever it has traded and has last session's figures; a tag only when neither change is zero", () => {

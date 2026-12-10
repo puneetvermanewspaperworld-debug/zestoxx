@@ -17,7 +17,7 @@ export default function Sidebar() {
   return (
     <div className="hidden w-[168px] shrink-0 flex-col border-r border-slate-200 bg-surface md:flex">
       <Link href="/" className="flex items-center gap-2 px-4 py-4">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-accent font-display text-[13px] font-bold text-white">
+        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-gradient font-display text-[13px] font-bold text-ink">
           Z
         </div>
         <span className="font-display text-[15px] font-semibold tracking-tight">ZESTOXX</span>
@@ -36,19 +36,19 @@ export default function Sidebar() {
               className={
                 "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-[12.5px] font-medium " +
                 (active
-                  ? "bg-blue-50 text-blue-600"
+                  ? "bg-primary-50 text-primary-600"
                   : "text-slate-500 hover:bg-slate-50 hover:text-slate-900")
               }
             >
               <Icon size={15} />
               {n.label}
               {n.id === "my-alerts" && unseen > 0 && (
-                <span data-testid="nav-my-alerts-badge" aria-label={`${unseen} alert${unseen === 1 ? "" : "s"} fired`} className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">
+                <span data-testid="nav-my-alerts-badge" aria-label={`${unseen} alert${unseen === 1 ? "" : "s"} fired`} className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-bold text-on-primary">
                   {unseen}
                 </span>
               )}
               {n.id === "alerts" && alerts.length > 0 && (
-                <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-bold text-white">
+                <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-bold text-on-primary">
                   {alerts.length}
                 </span>
               )}
@@ -61,7 +61,7 @@ export default function Sidebar() {
       </div>
       <Link
         href="/"
-        className="border-t border-slate-200 px-4 py-2.5 text-left text-[11px] font-medium text-slate-400 hover:text-blue-600"
+        className="border-t border-slate-200 px-4 py-2.5 text-left text-[11px] font-medium text-slate-400 hover:text-primary-600"
       >
         ← Back to homepage
       </Link>

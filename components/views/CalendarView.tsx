@@ -87,7 +87,7 @@ function UnderlyingCard({ row, today }: { row: Row; today: string }) {
           )}
           {rows.length > 1 + THEN && (
             <details className="mt-1">
-              <summary className="flex min-h-[44px] cursor-pointer items-center text-[13px] font-medium text-blue-700">All {rows.length} expiries</summary>
+              <summary className="flex min-h-[44px] cursor-pointer items-center text-[13px] font-medium text-primary-700">All {rows.length} expiries</summary>
               <ul className="flex flex-wrap gap-1.5 pb-1">
                 {rows.slice(1 + THEN).map((e) => (
                   <li key={e.date} className="rounded-md border border-slate-200 px-2 py-1 font-mono text-[12px] text-slate-600">
@@ -115,7 +115,7 @@ function EntryRow({ e, today }: { e: CalendarEntry; today: string }) {
           {e.date === today && " · today"}
         </div>
       </div>
-      <span className={"shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold " + (e.kind === "special" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600")}>{e.kind === "special" ? "Special" : "Holiday"}</span>
+      <span className={"shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold " + (e.kind === "special" ? "bg-primary-50 text-primary-700" : "bg-slate-100 text-slate-600")}>{e.kind === "special" ? "Special" : "Holiday"}</span>
     </li>
   );
 }
@@ -150,9 +150,9 @@ export default function CalendarView() {
 
   return (
     <div className="space-y-3" data-testid="calendar-view">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-4">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-primary-50 to-surface p-4">
         <h1 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
-          <CalendarDays size={16} className="text-blue-600" aria-hidden /> Expiry and holiday calendar
+          <CalendarDays size={16} className="text-primary-600" aria-hidden /> Expiry and holiday calendar
         </h1>
         <p className="mt-1 text-[12px] text-slate-500">
           Each underlying&apos;s next option expiries as the exchange lists them, with the exchange holidays and special sessions. An expiry on a
@@ -210,7 +210,7 @@ export default function CalendarView() {
           )}
           {split.past.length > 0 && (
             <details data-testid="cal-past" className="mt-1">
-              <summary className="flex min-h-[44px] cursor-pointer items-center text-[13px] font-medium text-blue-700">Earlier this year ({split.past.length})</summary>
+              <summary className="flex min-h-[44px] cursor-pointer items-center text-[13px] font-medium text-primary-700">Earlier this year ({split.past.length})</summary>
               <ul>
                 {split.past.map((e) => (
                   <EntryRow key={e.date} e={e} today={today!} />

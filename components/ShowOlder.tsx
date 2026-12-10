@@ -10,7 +10,7 @@ export default function ShowOlder({ hidden, noun = "orders", onClick }: { hidden
       type="button"
       data-testid="show-older"
       onClick={onClick}
-      className="flex min-h-[44px] w-full items-center justify-center rounded-lg border border-slate-200 bg-surface px-3 text-[13px] font-medium text-blue-700"
+      className="flex min-h-[44px] w-full items-center justify-center rounded-lg border border-slate-200 bg-surface px-3 text-[13px] font-medium text-primary-700"
     >
       Show older {noun} ({hidden} more)
     </button>

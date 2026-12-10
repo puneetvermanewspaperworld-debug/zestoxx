@@ -9,7 +9,7 @@ import type { LevelAlertView } from "./useLevelAlerts";
 
 const btn = (on = false, danger = false) =>
   "flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-md border px-2 text-[11.5px] font-medium transition-colors disabled:opacity-40 " +
-  (on ? "border-blue-300 bg-blue-50 text-blue-700" : danger ? "border-slate-200 text-slate-500 hover:text-rose-500" : "border-slate-200 text-slate-600 hover:text-slate-900");
+  (on ? "border-primary-300 bg-primary-50 text-primary-700" : danger ? "border-slate-200 text-slate-500 hover:text-rose-500" : "border-slate-200 text-slate-600 hover:text-slate-900");
 
 export default function ChartToolbox({ api }: { api: DrawingsApi }) {
   // Keys: Delete removes the selected drawing; Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes. Ignored while typing in a field.
@@ -35,7 +35,7 @@ export default function ChartToolbox({ api }: { api: DrawingsApi }) {
   }, [api]);
 
   return (
-    <div className="mb-2 space-y-2 border-b border-blue-50 pb-2.5" data-testid="chart-toolbox">
+    <div className="mb-2 space-y-2 border-b border-primary-50 pb-2.5" data-testid="chart-toolbox">
       <div role="toolbar" aria-label="Drawing actions" className="flex flex-wrap items-center gap-1">
         <button type="button" aria-label={api.hidden ? "Show all drawings" : "Hide all drawings"} aria-pressed={api.hidden} onClick={api.toggleHidden} data-testid="hide-all" className={btn(api.hidden)}>
           {api.hidden ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />} <span className="hidden sm:inline">{api.hidden ? "Show all" : "Hide all"}</span>
@@ -120,7 +120,7 @@ function Properties({ d, api, cloneBy, levelAlert }: { d: Drawing; api: Drawings
             onChange={(e) => setPrice(e.target.value)}
             onBlur={commitPrice}
             onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), undefined)}
-            className="w-28 min-h-[44px] rounded-md border border-slate-200 bg-surface px-2 font-mono text-[12px] outline-none focus:border-blue-400"
+            className="w-28 min-h-[44px] rounded-md border border-slate-200 bg-surface px-2 font-mono text-[12px] outline-none focus:border-primary-400"
           />
         </label>
       )}
@@ -146,7 +146,7 @@ function Properties({ d, api, cloneBy, levelAlert }: { d: Drawing; api: Drawings
       {d.kind === "text" && (
         <label className="flex items-center gap-1 text-[11.5px] text-slate-600">
           Text
-          <input data-testid="note-text" value={text} maxLength={120} disabled={d.locked} onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), undefined)} className="w-40 min-h-[44px] rounded-md border border-slate-200 bg-surface px-2 text-[12px] outline-none focus:border-blue-400" />
+          <input data-testid="note-text" value={text} maxLength={120} disabled={d.locked} onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), undefined)} className="w-40 min-h-[44px] rounded-md border border-slate-200 bg-surface px-2 text-[12px] outline-none focus:border-primary-400" />
         </label>
       )}
       {d.kind === "rect" && (

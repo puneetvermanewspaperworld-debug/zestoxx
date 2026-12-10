@@ -11,9 +11,9 @@ export default function Toasts() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="pointer-events-auto flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-[12.5px] text-slate-900 shadow-lg animate-[fadeIn_0.2s_ease-out]"
+          className="pointer-events-auto flex items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3.5 py-2.5 text-[12.5px] text-slate-900 shadow-lg animate-[fadeIn_0.2s_ease-out]"
         >
-          <BellRing size={14} className="text-blue-600" />
+          <BellRing size={14} className="text-primary-600" />
           {t.text}
           <button
             onClick={() => dismissToast(t.id)}

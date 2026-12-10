@@ -44,7 +44,7 @@ export default function PhoneAccount() {
         <p className="text-[12px] leading-relaxed text-slate-500">Hides your portfolio value as **** and your profit and loss as ***, wherever they appear. Remembered on this device.</p>
         <button type="button" role="switch" aria-checked={hidden} onClick={toggle} data-testid="privacy-switch" className="mt-3 flex min-h-[44px] w-full items-center justify-between rounded-lg border border-slate-200 px-3 text-[14px] font-medium text-slate-800">
           <span>Hide values</span>
-          <span className={"rounded-full px-2.5 py-0.5 text-[12px] font-semibold " + (hidden ? "bg-accent text-white" : "bg-slate-100 text-slate-600")}>{hidden ? "On" : "Off"}</span>
+          <span className={"rounded-full px-2.5 py-0.5 text-[12px] font-semibold " + (hidden ? "bg-primary text-on-primary" : "bg-slate-100 text-slate-600")}>{hidden ? "On" : "Off"}</span>
         </button>
       </section>
       <AppearanceSettings />

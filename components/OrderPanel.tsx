@@ -113,7 +113,7 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
             }}
             className={
               "flex-1 rounded px-2 py-1 text-[11.5px] font-medium phone:min-h-[44px] " +
-              (orderType === ot ? "bg-accent text-white" : "text-slate-500")
+              (orderType === ot ? "bg-primary text-on-primary" : "text-slate-500")
             }
           >
             {ot === "gtd" ? "GTD" : ot === "limit" ? "Limit" : "Market"}
@@ -131,7 +131,7 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
             value={qtyText}
             onChange={(e) => setQtyText(e.target.value)}
             onBlur={() => qty < 1 && setQtyText("1")}
-            className="mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 phone:min-h-[44px] text-[13px] text-slate-900 outline-none focus:border-blue-400"
+            className="mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 phone:min-h-[44px] text-[13px] text-slate-900 outline-none focus:border-primary-400"
           />
         </div>
         <div>
@@ -143,7 +143,7 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
               type="number"
               value={limitPrice}
               onChange={(e) => setLimitPrice(e.target.value)}
-              className="mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 phone:min-h-[44px] font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400"
+              className="mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 phone:min-h-[44px] font-mono text-[13px] text-slate-900 outline-none focus:border-primary-400"
             />
           ) : (
             <div className="mt-0.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[13px] text-slate-900 phone:flex phone:min-h-[44px] phone:items-center">
@@ -164,7 +164,7 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
             min={isClient ? gtdBounds(istClock().date).min : undefined}
             max={isClient ? gtdBounds(istClock().date).max : undefined}
             onChange={(e) => setExpiry(e.target.value)}
-            className="mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 phone:min-h-[44px] font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400"
+            className="mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 phone:min-h-[44px] font-mono text-[13px] text-slate-900 outline-none focus:border-primary-400"
           />
         </div>
       )}

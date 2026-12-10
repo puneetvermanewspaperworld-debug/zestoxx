@@ -56,7 +56,7 @@ function Tabs<T extends string>({
           className={
             "shrink-0 border-b-2 whitespace-nowrap font-medium " +
             (size === "md" ? "px-4 py-2.5 text-[13px] " : "px-3 py-2 text-[12px] ") +
-            (value === t.id ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-900")
+            (value === t.id ? "border-primary-600 text-primary-600" : "border-transparent text-slate-500 hover:text-slate-900")
           }
         >
           {t.label}
@@ -88,7 +88,7 @@ const SideCell = ({ side }: { side: "buy" | "sell" }) => (
 
 function TypeChip({ type }: { type: OrderType }) {
   const tone =
-    type === "GTD" ? "bg-amber-50 text-amber-700" : type === "SIP" ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-600";
+    type === "GTD" ? "bg-amber-50 text-amber-700" : type === "SIP" ? "bg-primary-50 text-primary-700" : "bg-slate-100 text-slate-600";
   return <span className={"rounded px-1.5 py-0.5 text-[10.5px] font-semibold " + tone}>{ORDER_TYPE_LABEL[type]}</span>;
 }
 
@@ -118,7 +118,7 @@ function OpenOrdersTable({ orders, onCancel }: { orders: OpenOrder[]; onCancel: 
         </thead>
         <tbody>
           {orders.map((o) => (
-            <tr key={o.id} className="border-b border-blue-50">
+            <tr key={o.id} className="border-b border-primary-50">
               <td className="px-3 py-2.5 font-medium text-slate-900">{displayName(o.symbol)}</td>
               <SideCell side={o.side} />
               <td className="px-3 py-2.5">
@@ -163,7 +163,7 @@ function ClosedOrdersTable({ log }: { log: OrderLogEntry[] }) {
             const type: OrderType = o.orderType ?? (o.mode === "limit" ? "LIMIT" : "MARKET");
             const status: OrderStatus = o.status ?? "filled";
             return (
-              <tr key={o.id} className="border-b border-blue-50">
+              <tr key={o.id} className="border-b border-primary-50">
                 <td className="px-3 py-2.5 font-medium text-slate-900">{displayName(o.symbol)}</td>
                 <SideCell side={o.side} />
                 <td className="px-3 py-2.5">
@@ -199,7 +199,7 @@ function SipForm({ onDone }: { onDone: () => void }) {
   const { min, max } = gtdBounds(istClock().date);
 
   const field =
-    "mt-0.5 w-full rounded-md border border-slate-200 bg-surface px-2 py-1.5 text-[13px] text-slate-900 outline-none focus:border-blue-400 phone:min-h-[44px]";
+    "mt-0.5 w-full rounded-md border border-slate-200 bg-surface px-2 py-1.5 text-[13px] text-slate-900 outline-none focus:border-primary-400 phone:min-h-[44px]";
 
   const submit = () => {
     const err = createSip({ symbol, amount: Number(amount), frequency, startDate });
@@ -271,7 +271,7 @@ function SipForm({ onDone }: { onDone: () => void }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={submit} className="phone:min-h-[44px] phone:min-w-[44px] rounded-md bg-accent px-3.5 py-1.5 text-[12.5px] font-semibold text-white">
+        <button type="button" onClick={submit} className="phone:min-h-[44px] phone:min-w-[44px] rounded-md bg-primary px-3.5 py-1.5 text-[12.5px] font-semibold text-on-primary">
           Start SIP
         </button>
         <button type="button" onClick={onDone} className="phone:min-h-[44px] phone:min-w-[44px] text-[12.5px] text-slate-500">
@@ -304,7 +304,7 @@ export function SipTab() {
             type="button"
             data-testid="sip-new"
             onClick={startNew}
-            className="rounded-md border border-blue-200 px-3 py-1.5 text-[12px] font-medium text-blue-600 hover:bg-blue-50 phone:min-h-[44px]"
+            className="rounded-md border border-primary-200 px-3 py-1.5 text-[12px] font-medium text-primary-600 hover:bg-primary-50 phone:min-h-[44px]"
           >
             + New SIP
           </button>
@@ -338,7 +338,7 @@ export function SipTab() {
             </thead>
             <tbody>
               {sips.map((p) => (
-                <tr key={p.id} className="border-b border-blue-50">
+                <tr key={p.id} className="border-b border-primary-50">
                   <td className="px-3 py-2.5 font-medium text-slate-900">{p.symbol}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-slate-900">{fmtINR(p.amount)}</td>
                   <td className="px-3 py-2.5 capitalize text-slate-500">{p.frequency}</td>
@@ -351,7 +351,7 @@ export function SipTab() {
                     <button
                       type="button"
                       onClick={() => setSipStatus(p.id, p.status === "active" ? "paused" : "active")}
-                      className="mr-3 text-[11.5px] text-blue-600 hover:underline"
+                      className="mr-3 text-[11.5px] text-primary-600 hover:underline"
                     >
                       {p.status === "active" ? "Pause" : "Resume"}
                     </button>
@@ -431,7 +431,7 @@ function PositionsTab() {
               const pct = h.avgPrice > 0 ? ((mark(id, h.avgPrice) - h.avgPrice) / h.avgPrice) * 100 : 0;
               const tone = p >= 0 ? "text-emerald-500" : "text-rose-500";
               return (
-                <tr key={id} className="border-b border-blue-50">
+                <tr key={id} className="border-b border-primary-50">
                   <td className="px-3 py-2.5 font-medium text-slate-900">{displayName(id)}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-slate-500">{h.qty}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-slate-500">{fmt(h.avgPrice, typeOf(id))}</td>

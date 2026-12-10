@@ -43,7 +43,7 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 // On a phone (max-md) a section is not a card: no box, no fill, a thin rule above it. A wide screen keeps its cards.
 const card = "rounded-xl border border-slate-200 bg-surface p-3 md:p-4 max-md:rounded-none max-md:border-0 max-md:border-t max-md:bg-transparent max-md:px-0 max-md:py-3";
 const inputCls =
-  "mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[13px] text-slate-900 outline-none focus:border-blue-400";
+  "mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[13px] text-slate-900 outline-none focus:border-primary-400";
 /** A field in the Market section: a label with its hint on the left and the control on the right, one thin rule under each (phone); stacked (wide). */
 const row = "max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:border-b max-md:border-slate-100 max-md:py-1";
 const rowLabel = "text-[11px] text-slate-500 max-md:col-start-1 max-md:row-start-1";
@@ -92,7 +92,7 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={"flex-1 rounded-md px-2.5 py-1 text-[12px] font-medium " + (value === o.id ? (o.tone ?? "bg-accent") + " text-white" : "text-slate-500 hover:text-slate-900")}
+          className={"flex-1 rounded-md px-2.5 py-1 text-[12px] font-medium " + (value === o.id ? (o.tone ? o.tone + " text-white" : "bg-primary text-on-primary") : "text-slate-500 hover:text-slate-900")}
         >
           {o.text}
         </button>
@@ -105,9 +105,9 @@ const BADGE: Record<FnoSource | "manual" | "loading" | "unavailable", { text: st
   loading: { text: "Loading prices...", cls: "bg-slate-100 text-slate-600", dot: "bg-slate-400" },
   unavailable: { text: "Prices unavailable", cls: "bg-slate-100 text-slate-600", dot: "bg-slate-400" },
   live: { text: "Live feed", cls: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
-  delayed: { text: "Delayed feed", cls: "bg-sky-50 text-sky-700", dot: "bg-sky-500" },
+  delayed: { text: "Delayed feed", cls: "bg-slate-100 text-slate-700", dot: "bg-slate-500" },
   simulated: { text: "Simulated feed", cls: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
-  manual: { text: "Manual", cls: "bg-violet-50 text-violet-700", dot: "bg-violet-500" },
+  manual: { text: "Manual", cls: "bg-primary-50 text-primary-700", dot: "bg-primary-500" },
 };
 
 function Stat({ k, v, s, cls = "" }: { k: string; v: string; s?: string; cls?: string }) {
@@ -297,7 +297,7 @@ export default function FnoView() {
               {badge.text}
             </span>
             {manual && (
-              <button type="button" onClick={useLive} className="rounded-md border border-slate-200 px-2.5 py-1 text-[11.5px] font-medium text-blue-600 hover:bg-blue-50">
+              <button type="button" onClick={useLive} className="rounded-md border border-slate-200 px-2.5 py-1 text-[11.5px] font-medium text-primary-600 hover:bg-primary-50">
                 Use live values
               </button>
             )}
@@ -325,7 +325,7 @@ export default function FnoView() {
                 type="button"
                 data-testid="update-live"
                 onClick={updateLive}
-                className="min-h-[44px] rounded-md bg-accent px-3 text-[12.5px] font-semibold text-white hover:bg-accent-hover md:min-h-0 md:py-1"
+                className="min-h-[44px] rounded-md bg-primary px-3 text-[12.5px] font-semibold text-on-primary hover:bg-primary-hover md:min-h-0 md:py-1"
               >
                 Update to live prices
               </button>
@@ -339,7 +339,7 @@ export default function FnoView() {
           </div>
         )}
         {live && (
-          <button type="button" data-fold="About these prices" aria-expanded={aboutOpen} onClick={() => setAboutOpen((v) => !v)} className="mt-1 hidden min-h-[32px] items-center gap-1 text-[12px] font-medium text-blue-700 max-md:flex">
+          <button type="button" data-fold="About these prices" aria-expanded={aboutOpen} onClick={() => setAboutOpen((v) => !v)} className="mt-1 hidden min-h-[32px] items-center gap-1 text-[12px] font-medium text-primary-700 max-md:flex">
             About these prices
             <span aria-hidden className={"inline-block transition-transform " + (aboutOpen ? "rotate-180" : "")}>⌄</span>
           </button>
@@ -390,7 +390,7 @@ export default function FnoView() {
               <Num id="fno-iv" label={info.kind === "index" ? "VIX" : "Volatility (ATM IV)"} value={market.iv} onChange={(v) => setOv({ iv: v })} min={0} hint={ov.iv != null ? "typed by you" : info.kind === "index" ? "India VIX" : "at-the-money implied volatility"} />
               {/* the exit style, then (phone) the costs and assumptions behind a tap; a wide screen shows every field in one grid, in the order below */}
               <div className="hidden max-md:order-2 max-md:block">
-                <button type="button" data-fold="Costs and assumptions" aria-expanded={costsOpen} onClick={() => setCostsOpen((v) => !v)} className="flex min-h-[32px] w-full items-center justify-between py-1 text-left text-[12px] font-medium text-blue-700">
+                <button type="button" data-fold="Costs and assumptions" aria-expanded={costsOpen} onClick={() => setCostsOpen((v) => !v)} className="flex min-h-[32px] w-full items-center justify-between py-1 text-left text-[12px] font-medium text-primary-700">
                   Lot size, strike gap, charges, rates
                   <span aria-hidden className={"inline-block transition-transform " + (costsOpen ? "rotate-180" : "")}>⌄</span>
                 </button>
@@ -446,7 +446,7 @@ export default function FnoView() {
                   type="button"
                   aria-pressed={preset === p.id}
                   onClick={() => { setPreset(p.id); setLegsFor(""); setCmpSide(null); dispatch({ type: "tradeEdit", feed }); setExitSpotRaw(null); }}
-                  className={"shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] " + (preset === p.id ? "border-blue-600 bg-accent text-white" : "border-slate-200 text-slate-600 hover:border-blue-300")}
+                  className={"shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] " + (preset === p.id ? "border-primary-600 bg-primary text-on-primary" : "border-slate-200 text-slate-600 hover:border-primary-300")}
                 >
                   {p.label}
                 </button>
@@ -501,7 +501,7 @@ export default function FnoView() {
                           ? `Priced from ${pl.priceSource === "chain" ? (pl.quoteBasis === "mid" ? "the middle of the live bid and ask" : "the live chain") : pl.priceSource === "typed" ? "your price" : "the model"} · volatility ${((pl.iv ?? 0) * 100).toFixed(1)}%${pl.ivNote === "implied" ? " (this strike’s own)" : ""} · model value ${nf(pl.model, 2)}${pl.lowConfidence ? ` · low confidence: ${pl.lowConfidence}` : ""}`
                           : "Futures price follows the index"}
                         {pl.priceSource === "typed" && (
-                          <button type="button" onClick={() => upd({ price: null })} className="ml-2 text-blue-600 hover:underline">
+                          <button type="button" onClick={() => upd({ price: null })} className="ml-2 text-primary-600 hover:underline">
                             Use {usingChain ? "chain" : "model"} price
                           </button>
                         )}
@@ -513,7 +513,7 @@ export default function FnoView() {
               <button
                 type="button"
                 onClick={() => editLegs((ls) => [...ls, { id: nextId(ls), side: "B", type: "CE", strike: atmStrike(market.spot, market.step), lots: 1, price: null }])}
-                className="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-[12px] font-medium text-slate-500 hover:border-blue-300 hover:text-blue-600 max-md:mt-1 max-md:border-0 max-md:px-0 max-md:text-blue-700"
+                className="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-[12px] font-medium text-slate-500 hover:border-primary-300 hover:text-primary-600 max-md:mt-1 max-md:border-0 max-md:px-0 max-md:text-primary-700"
               >
                 + Add a leg
               </button>
@@ -626,23 +626,23 @@ function Analysis({
           <div className="mt-3 grid gap-3 max-md:mt-1 max-md:gap-1 sm:grid-cols-3">
             <div className={slider}>
               <label htmlFor="fno-exs" className={sliderLabel}>{name} at exit</label>
-              <input id="fno-exs" type="range" min={lo} max={hi} step={Math.max(0.05, m.step / 10)} value={clamp(exitSpot, lo, hi)} onChange={(e) => setExitSpotRaw(parseFloat(e.target.value))} className={"w-full accent-blue-600" + sliderInput} />
+              <input id="fno-exs" type="range" min={lo} max={hi} step={Math.max(0.05, m.step / 10)} value={clamp(exitSpot, lo, hi)} onChange={(e) => setExitSpotRaw(parseFloat(e.target.value))} className={"w-full accent-primary-600" + sliderInput} />
               <div className={"font-mono text-[11.5px] text-slate-600" + sliderValue}>{nf(exitSpot, 2)} ({pct((exitSpot / m.spot - 1) * 100)})</div>
             </div>
             <div className={slider}>
               <label htmlFor="fno-days" className={sliderLabel}>Days held</label>
-              <input id="fno-days" type="range" min={0} max={m.dte} step={m.dte <= 5 ? 0.25 : 1} disabled={m.exitStyle === "expire"} value={d} onChange={(e) => setDays(parseFloat(e.target.value))} className={"w-full accent-blue-600" + sliderInput} />
+              <input id="fno-days" type="range" min={0} max={m.dte} step={m.dte <= 5 ? 0.25 : 1} disabled={m.exitStyle === "expire"} value={d} onChange={(e) => setDays(parseFloat(e.target.value))} className={"w-full accent-primary-600" + sliderInput} />
               <div className={"font-mono text-[11.5px] text-slate-600" + sliderValue}>
                 {m.exitStyle === "expire" ? "Held to expiry" : d >= m.dte - 1e-9 ? "At expiry" : `${nf(d, d % 1 ? 2 : 0)} of ${nf(m.dte, m.dte % 1 ? 1 : 0)} days`}
               </div>
             </div>
             <div className={slider}>
               <label htmlFor="fno-div" className={sliderLabel}>Volatility change</label>
-              <input id="fno-div" type="range" min={-10} max={10} step={0.5} value={dIV} onChange={(e) => setDIV(parseFloat(e.target.value))} className={"w-full accent-blue-600" + sliderInput} />
+              <input id="fno-div" type="range" min={-10} max={10} step={0.5} value={dIV} onChange={(e) => setDIV(parseFloat(e.target.value))} className={"w-full accent-primary-600" + sliderInput} />
               <div className={"font-mono text-[11.5px] text-slate-600" + sliderValue}>{(m.iv + dIV).toFixed(1)} ({dIV >= 0 ? "+" : "−"}{Math.abs(dIV).toFixed(1)})</div>
             </div>
           </div>
-          <button type="button" onClick={resetExit} className="mt-2 text-[11.5px] font-medium text-blue-600 hover:underline">Reset exit</button>
+          <button type="button" onClick={resetExit} className="mt-2 text-[11.5px] font-medium text-primary-600 hover:underline">Reset exit</button>
         </section>
 
         <section aria-label="What you keep" className={card + " min-w-0"}>
@@ -652,7 +652,7 @@ function Analysis({
               <b>Exit scenario:</b> {name} at {nf(exitSpot, 2)} ({pct((exitSpot / m.spot - 1) * 100)}), {m.exitStyle === "expire" ? "held to expiry" : d >= m.dte - 1e-9 ? "squared off at expiry" : `squared off after ${nf(d, d % 1 ? 2 : 0)} day${d === 1 ? "" : "s"}`}
               {dIV ? `, volatility ${dIV > 0 ? "up " : "down "}${Math.abs(dIV)} ${pointWord(dIV)}` : ", volatility unchanged"}.
             </span>
-            <button type="button" onClick={resetExit} className="min-h-[44px] text-[12px] font-medium text-blue-600 hover:underline md:min-h-0">Reset exit</button>
+            <button type="button" onClick={resetExit} className="min-h-[44px] text-[12px] font-medium text-primary-600 hover:underline md:min-h-0">Reset exit</button>
           </p>
           <table className="mt-2 w-full">
             <tbody>
@@ -777,7 +777,7 @@ function Context({
   const spread = ey - bond;
   const vs = pe > 0 && peAvg > 0 ? (pe / peAvg - 1) * 100 : 0;
   const lbl = vs > 10 ? "richer than its long-run average" : vs < -10 ? "cheaper than its long-run average" : "close to its long-run average";
-  const field = "mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[13px] outline-none focus:border-blue-400";
+  const field = "mt-0.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[13px] outline-none focus:border-primary-400";
   const setNum = (k: "pe" | "peAvg" | "bond") => (e: React.ChangeEvent<HTMLInputElement>) => { const v = parseFloat(e.target.value); if (isFinite(v)) setCtx({ ...ctx, [k]: v }); };
   const badge = (v: { source: string; label: string }) => (
     <span data-testid="pe-source" className={"mt-0.5 block text-[12px] " + (v.source === "nse" ? "text-emerald-700" : "text-amber-700")}>{v.label}</span>
@@ -820,7 +820,7 @@ function Context({
           {val.peAvg.source !== "typed" && !(val.pe.source === "manual" && val.peAvg.source === "manual" && whyManual(indexPE)) && val.peAvg.detail}
         </p>
         {typedOverNse && (
-          <button type="button" onClick={() => setCtx({ bond: ctx.bond })} className="mt-1 min-h-[44px] text-[12px] font-medium text-blue-600 hover:underline md:min-h-0">
+          <button type="button" onClick={() => setCtx({ bond: ctx.bond })} className="mt-1 min-h-[44px] text-[12px] font-medium text-primary-600 hover:underline md:min-h-0">
             Use NSE’s figures again
           </button>
         )}

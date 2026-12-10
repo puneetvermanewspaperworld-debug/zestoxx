@@ -127,7 +127,7 @@ export default function ContractSheet({ chain, strike, type, onClose }: { chain:
                 <span data-testid="contract-range-high">High {money(range.high)}</span>
               </div>
               <div className="relative mt-2 h-1.5 rounded-full bg-slate-100">
-                {ltp > 0 && range.high > range.low && <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" style={{ left: `${Math.min(100, Math.max(0, ((ltp - range.low) / (range.high - range.low)) * 100))}%` }} />}
+                {ltp > 0 && range.high > range.low && <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" style={{ left: `${Math.min(100, Math.max(0, ((ltp - range.low) / (range.high - range.low)) * 100))}%` }} />}
               </div>
               {range.open > 0 && <p className="mt-2 font-mono text-[11.5px] text-slate-500">Open {money(range.open)}</p>}
             </>
