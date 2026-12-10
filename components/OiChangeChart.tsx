@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import DataBadge from "@/components/DataBadge";
 import { BADGE_BG, BADGE_TEXT, tintRgb } from "@/components/buildup-style";
 import { fmtOiChange } from "@/lib/helpers";
+import { LEVELS_NOTE, distanceText } from "@/lib/oi-levels";
 import { fmtAxisOi, niceScale, oiChangeChart, stateTotal, type OiBar, type OiStrike } from "@/lib/oi-change";
 import { BUILDUP_META, BUILDUP_ORDER, type ChainRow } from "@/lib/options";
 
@@ -63,7 +64,7 @@ const PAD = { left: 48, right: 6, top: 46, plot: 196, bottom: 48 };
  * Open-interest change per strike, from the rows it is given (the page hands it the rows of the chosen time window, so the chart, the overview under
  * it and the table below the page always come from the same numbers). Strikes run along the bottom; each has a call bar (left) and a put bar
  * (right), up where open interest was added and down where it was shed, coloured by the contract's buildup state. The spot is a vertical line, the
- * at-the-money strike is highlighted on the axis, and the strikes with the most call and put open interest are labelled R and S. Touch or drag across
+ * at-the-money strike is highlighted on the axis, and the strikes with the most call and put open interest are labelled C and P. Touch or drag across
  * the chart (or use the arrow keys) and the line under it says what the bar is. Educational data: it describes how positions changed.
  */
 export default function OiChangeChart({
@@ -151,25 +152,25 @@ export default function OiChangeChart({
     setSel(order[next]);
   };
 
-  // The R and S labels sit on top of their strikes' dashed guides. When the two strikes are next to each other (or the same) the labels would overlap, so
+  // The C and P labels (highest call and put open interest) sit on top of their strikes' dashed guides. When the two strikes are next to each other (or the same) the labels would overlap, so
   // they are spread to either side of the middle between them; each guide stays on its own strike.
-  const rI = strikes.findIndex((s) => s.mostCallOi);
-  const sI = strikes.findIndex((s) => s.mostPutOi);
+  const cI = strikes.findIndex((s) => s.mostCallOi);
+  const pI = strikes.findIndex((s) => s.mostPutOi);
   const PILL = 18;
   const clampX = (x: number) => Math.min(PAD.left + plotW - PILL, Math.max(PAD.left, x));
   const pillXs = (() => {
-    const out: { R?: number; S?: number } = {};
-    if (rI >= 0) out.R = clampX(cx(rI) - PILL / 2);
-    if (sI >= 0) out.S = clampX(cx(sI) - PILL / 2);
-    if (out.R != null && out.S != null && Math.abs(out.R - out.S) < PILL + 1.5) {
-      const mid = (cx(rI) + cx(sI)) / 2;
-      const [left, right] = out.S <= out.R ? (["S", "R"] as const) : (["R", "S"] as const);
+    const out: { C?: number; P?: number } = {};
+    if (cI >= 0) out.C = clampX(cx(cI) - PILL / 2);
+    if (pI >= 0) out.P = clampX(cx(pI) - PILL / 2);
+    if (out.C != null && out.P != null && Math.abs(out.C - out.P) < PILL + 1.5) {
+      const mid = (cx(cI) + cx(pI)) / 2;
+      const [left, right] = out.P <= out.C ? (["P", "C"] as const) : (["C", "P"] as const);
       out[left] = clampX(mid - PILL - 0.75);
       out[right] = clampX(mid + 0.75);
     }
     return out;
   })();
-  const pill = (i: number, text: "R" | "S") => {
+  const pill = (i: number, text: "C" | "P") => {
     const x = pillXs[text] ?? clampX(cx(i) - PILL / 2);
     return (
       <g key={text}>
@@ -291,9 +292,9 @@ export default function OiChangeChart({
                 {/* zero */}
                 <line data-testid="oi-zero" x1={PAD.left} x2={PAD.left + plotW} y1={y0} y2={y0} stroke="var(--color-slate-500)" strokeWidth={1.25} />
 
-                {/* resistance and support: the strikes with the most call and put open interest */}
-                {strikes.map((s, i) => (s.mostCallOi ? <g key={`r${s.strike}`} data-testid="oi-tag-R">{pill(i, "R")}</g> : null))}
-                {strikes.map((s, i) => (s.mostPutOi ? <g key={`s${s.strike}`} data-testid="oi-tag-S">{pill(i, "S")}</g> : null))}
+                {/* the strikes with the highest call and put open interest among those drawn */}
+                {strikes.map((s, i) => (s.mostCallOi ? <g key={`c${s.strike}`} data-testid="oi-tag-call">{pill(i, "C")}</g> : null))}
+                {strikes.map((s, i) => (s.mostPutOi ? <g key={`p${s.strike}`} data-testid="oi-tag-put">{pill(i, "P")}</g> : null))}
 
                 {/* the spot */}
                 {spotX != null && (
@@ -351,9 +352,9 @@ export default function OiChangeChart({
           </li>
         </ul>
         <p className="text-[11px] leading-snug text-slate-400">
-          Left bar of a strike is its call, right bar its put. A bar goes up where open interest was added and down where it was shed over the window. R and S
-          label the strikes with the most call and put open interest among these strikes at {endText}, the levels often read as resistance and support (the cards
-          above are for the whole chain, now). The spot line is the spot now. A contract that has hardly traded, or whose price or open interest did not move,
+          Left bar of a strike is its call, right bar its put. A bar goes up where open interest was added and down where it was shed over the window. C and P
+          label the strikes with the highest call and put open interest among these strikes at {endText}. {LEVELS_NOTE} (The Highest call OI and Highest put OI cards
+          read the whole chain, now, within the usual range of the spot.) The spot line is the spot now. A contract that has hardly traded, or whose price or open interest did not move,
           has no state.
         </p>
       </div>
@@ -364,8 +365,8 @@ export default function OiChangeChart({
           <Fig testid="oi-net-put" label="Net put OI change" value={ov.netPutOiChange == null ? "--" : fmtOiChange(ov.netPutOiChange)} sub={ov.putStrikes ? `${ov.putStrikes} strikes` : undefined} />
           <Fig testid="oi-spot-fig" label="Spot" value={spotText(ov.spot)} sub="now" />
           <Fig testid="oi-atm-fig" label="ATM strike" value={String(ov.atmStrike)} />
-          <Fig testid="oi-resistance" label="Resistance" value={ov.mostCallOi ? String(ov.mostCallOi.strike) : "--"} sub={ov.mostCallOi ? `most call OI · ${fmtOiChange(ov.mostCallOi.oi).replace(/^\+/, "")}` : undefined} />
-          <Fig testid="oi-support" label="Support" value={ov.mostPutOi ? String(ov.mostPutOi.strike) : "--"} sub={ov.mostPutOi ? `most put OI · ${fmtOiChange(ov.mostPutOi.oi).replace(/^\+/, "")}` : undefined} />
+          <Fig testid="oi-highest-call" label="Highest call OI" value={ov.mostCallOi ? String(ov.mostCallOi.strike) : "--"} sub={ov.mostCallOi ? `OI ${fmtOiChange(ov.mostCallOi.oi).replace(/^\+/, "")} · ${distanceText(((ov.mostCallOi.strike - ov.spot) / ov.spot) * 100)}` : undefined} />
+          <Fig testid="oi-highest-put" label="Highest put OI" value={ov.mostPutOi ? String(ov.mostPutOi.strike) : "--"} sub={ov.mostPutOi ? `OI ${fmtOiChange(ov.mostPutOi.oi).replace(/^\+/, "")} · ${distanceText(((ov.mostPutOi.strike - ov.spot) / ov.spot) * 100)}` : undefined} />
         </div>
 
         <div data-testid="oi-states" className="overflow-hidden rounded-lg border border-slate-200 bg-surface">

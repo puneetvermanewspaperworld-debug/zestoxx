@@ -8,6 +8,8 @@ import { BUILDUP_META, chainStats, type OptionChain } from "@/lib/options";
 import { TOP_ORDER, anyBuildup, buildupMarkClass, buildupNote, topPerCategory, type TopPerCategory } from "@/lib/chain-buildup";
 import { COL_META, DEFAULT_COLS, TAB_COLS, availableCols, hasGreeks, oiShare, shownCols, signed, windowRows, type ChainTab, type ChangeMode, type ColId } from "@/lib/chain-view";
 import { fmtOi, fmtOiChange } from "@/lib/helpers";
+import { chainSourceTag } from "@/lib/chain-source";
+import { LEVELS_NOTE, NO_LEVEL_REASON, daysToExpiryAt, distanceText, levelsLine as levelsLineText, oiLevels, windowText, type OiLevelRead, type OiSide } from "@/lib/oi-levels";
 import { useIvPercentile, type IvPercentile } from "@/lib/useIvRank";
 import { unavailableNote } from "@/lib/closed-notes";
 import PhoneChainTable, { type ChainTableHandle } from "./PhoneChainTable";
@@ -81,23 +83,16 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
 
   // one small tag says where the numbers come from, and the longer reason is its title
   const atmLegs = chain && stats ? chain.rows.find((r) => r.strike === stats.atmStrike) : null;
-  const tag: { text: string; why: string; tone: "live" | "quiet" | "warn" } | null = !chain
-    ? null
-    : chain.source === "simulated"
-      ? { text: "Simulated", why: "Simulated chain: the live option feed is not available, so every figure here is generated.", tone: "warn" }
-      : open === false
-        ? { text: "Market closed", why: "Market closed. Prices, open interest and volume are from the last session.", tone: "quiet" }
-        : open === true && atmLegs && atmLegs.call.volume === 0 && atmLegs.put.volume === 0
-          ? { text: "Prices may be old", why: "No trades yet at the at-the-money strike, so these prices may be old.", tone: "warn" }
-          : open === true
-            ? { text: "Live", why: "Live option prices from the exchange feed.", tone: "live" }
-            : null;
+  const tag = chain ? chainSourceTag(chain.source, open, atmLegs) : null;
+  // the strikes with the most open interest, each side of the spot, within the usual range (lib/oi-levels.ts); read at the moment the chain was opened
+  const [readAt] = useState(() => Date.now());
+  const levels = useMemo(() => (chain && stats ? oiLevels(chain.rows, chain.spot, stats.atmIv, daysToExpiryAt(chain.expiry, readAt)) : null), [chain, stats, readAt]);
 
   const split = chain ? oiShare(chain.rows) : null;
   const splitText = split ? `Open interest: calls ${Math.round(split.call * 100)}%, puts ${Math.round(split.put * 100)}%` : "";
   // the closed Summary line: who holds the open interest, and the VIX (PCR, Max Pain and ATM IV are in the bar at the bottom)
   const oneLine = stats && chain ? `${split ? `OI calls ${Math.round(split.call * 100)}% · puts ${Math.round(split.put * 100)}% · ` : ""}VIX ${chain.vix != null ? chain.vix.toFixed(2) : "--"}` : "";
-  const levelsLine = stats ? `Support ${stats.topPuts[1]?.strike ?? "--"} · Resistance ${stats.topCalls[1]?.strike ?? "--"}` : "";
+  const levelsLine = levels ? levelsLineText(levels) : "";
   // the IV percentile, from the stored history: only when it is really there (20 days or more), never for a simulated chain
   const ivPct = useIvPercentile(chain?.underlying ?? null, !!chain && chain.source !== "simulated");
   // a change in the chart's amounts or per cent matters only while a column of changes is showing
@@ -105,8 +100,16 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
   const fold = "relative flex h-9 items-center gap-3 text-left";
   const chev = (open: boolean) => (open ? <ChevronUp size={16} aria-hidden className="shrink-0 text-chain-quiet" /> : <ChevronDown size={16} aria-hidden className="shrink-0 text-chain-quiet" />);
   // the small tag for where the numbers come from: in the line above the table, between "Calls" and "Puts" (sideways, with no such line, it is at the end of Levels)
+  const tagClass = (t: NonNullable<typeof tag>) => "flex shrink-0 items-center gap-1.5 text-[11px] font-normal leading-[16px] " + (t.tone === "live" ? "text-chain-up" : t.tone === "warn" ? "text-amber-700" : "text-chain-quiet");
   const tagEl = tag && (
-    <span data-testid="chain-tag" title={tag.why} aria-label={tag.why} className={"flex shrink-0 items-center gap-1.5 text-[11px] font-normal leading-[16px] " + (tag.tone === "live" ? "text-chain-up" : tag.tone === "warn" ? "text-amber-700" : "text-chain-quiet")}>
+    <span data-testid="chain-tag" title={tag.why} aria-label={tag.why} className={tagClass(tag)}>
+      <i aria-hidden className="block h-1.5 w-1.5 rounded-full bg-current" />
+      {tag.text}
+    </span>
+  );
+  // the same tag in the Levels row itself (upright: sideways it already follows the row): the levels are read from this chain, so they carry its source
+  const levelsTag = tag && (
+    <span data-testid="chain-levels-tag" title={tag.why} aria-label={tag.why} className={tagClass(tag)}>
       <i aria-hidden className="block h-1.5 w-1.5 rounded-full bg-current" />
       {tag.text}
     </span>
@@ -206,17 +209,23 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
           <div className={"flex items-center " + (landscape ? "order-2 w-1/2 border-l border-slate-200 pl-3" : "order-3 w-full")}>
             <button type="button" data-compact aria-expanded={levelsOpen} data-testid="chain-levels-toggle" onClick={() => setLevelsOpen((v) => !v)} className={fold + " min-w-0 flex-1"}>
               <span className="shrink-0 text-[13px] font-bold text-slate-900">Levels</span>
-              <span data-testid="chain-levels-line" className="min-w-0 flex-1 text-[11px] leading-tight text-chain-quiet">
-                {levelsLine}
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+                <span data-testid="chain-levels-line" className="text-[11px] leading-tight text-chain-quiet">
+                  {levelsLine}
+                </span>
+                {!landscape && levelsTag}
               </span>
               {chev(levelsOpen)}
             </button>
             {landscape && tagEl && <span className="ml-3 shrink-0">{tagEl}</span>}
           </div>
-          {levelsOpen && (
-            <div data-testid="chain-levels" className="order-4 grid w-full grid-cols-2 gap-6 pb-2 pt-1">
-              <Level title="Resistance" sub="2nd highest call OI" level={stats.topCalls[1]} top={stats.topCalls[0]} />
-              <Level title="Support" sub="2nd highest put OI" level={stats.topPuts[1]} top={stats.topPuts[0]} />
+          {levelsOpen && levels && (
+            <div data-testid="chain-levels" className="order-4 grid w-full grid-cols-2 gap-x-6 gap-y-1 pb-2 pt-1">
+              <Level kind="call" title="Highest call OI" side={levels.call} />
+              <Level kind="put" title="Highest put OI" side={levels.put} />
+              <p data-testid="chain-levels-note" className="col-span-2 text-[11px] leading-[16px] text-chain-quiet">
+                {LEVELS_NOTE} {windowText(levels.window)}
+              </p>
             </div>
           )}
         </div>
@@ -230,12 +239,19 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
   );
 }
 
-function Level({ title, sub, level, top }: { title: string; sub: string; level?: { strike: number; oi: number }; top?: { strike: number; oi: number } }) {
+/** One side of the Levels: the highest open interest in the usual range with its distance from the spot, the next one smaller, or "--" and why there is none. */
+function Level({ kind, title, side }: { kind: "call" | "put"; title: string; side: OiSide }) {
+  const read = (l: OiLevelRead) => `OI ${fmtOi(l.oi)} · ${distanceText(l.pct)}`;
   return (
-    <div>
+    <div data-testid={`chain-level-${kind}`}>
       <div className="text-[11px] text-chain-quiet">{title}</div>
-      <div className="text-[14px] font-medium text-slate-900">{level ? level.strike : "--"}</div>
-      <div className="text-[11px] text-chain-quiet">{level && top ? `${sub}: ${fmtOi(level.oi)} · top ${top.strike}` : sub}</div>
+      <div data-testid={`chain-level-${kind}-strike`} className="text-[14px] font-medium text-slate-900">{side.top ? side.top.strike : "--"}</div>
+      <div className="text-[11px] leading-[16px] text-chain-quiet">{side.top ? read(side.top) : NO_LEVEL_REASON}</div>
+      {side.second && (
+        <div data-testid={`chain-level-${kind}-second`} className="text-[11px] leading-[16px] text-chain-quiet">
+          Next {side.second.strike} · {read(side.second)}
+        </div>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import SymbolSearch from "@/components/technicals/SymbolSearch";
 import { load as loadCandleRows, candlesReadAt } from "@/components/chart/useCandles";
 import { infoFor } from "@/lib/dynamic-symbols";
 import { marketStatus } from "@/lib/market-calendar";
+import { readBeforeFinal } from "@/lib/chart/sessionBar";
 import type { Selection } from "@/lib/chart/intervals";
 import { analyze, rowsToBars, type Analysis } from "@/lib/technicals/analyze";
 import { DEFAULT_FRAME, FRAMES, frameOf, type Frame, type FrameId } from "@/lib/technicals/frames";
@@ -362,10 +363,13 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
   const [state, setState] = useState<Load>({ key: "", status: "loading", bars: [], readAt: null, error: null });
   const [now, setNow] = useState<number>(() => Date.now());
 
+  // the daily candles, once more when the session's own bar is due and they were read before it: one request, after which readAt is later than that moment
+  const lateRead = frame.barSeconds === null && state.key === key && state.status === "ready" && state.readAt !== null && readBeforeFinal(state.readAt, now);
+
   useEffect(() => {
     let cancelled = false;
     const sel = { interval: frame.interval, range: frame.range } as Selection;
-    loadCandleRows(symbol, sel, attempt > 0).then(
+    loadCandleRows(symbol, sel, attempt > 0 || lateRead).then(
       (rows) => {
         if (!cancelled) setState({ key, status: "ready", bars: rowsToBars(rows), readAt: candlesReadAt(symbol, sel) ?? Date.now(), error: null });
       },
@@ -376,7 +380,7 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
     return () => {
       cancelled = true;
     };
-  }, [symbol, frame.interval, frame.range, key, attempt]);
+  }, [symbol, frame.interval, frame.range, key, attempt, lateRead]);
 
   // the labels (live, delayed, last session) are worked out again every 15 s from the clock; no request is made
   useEffect(() => {

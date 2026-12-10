@@ -37,7 +37,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
   test.describe(`${w}x${h}`, () => {
     test.use(phone(w, h));
 
-    test("the chart sits above the time window: 25 strikes along the bottom, zero line, spot between 24,800 and 24,850, ATM on the axis, R and S labelled", async ({ page }) => {
+    test("the chart sits above the time window: 25 strikes along the bottom, zero line, spot between 24,800 and 24,850, ATM on the axis, C and P labelled", async ({ page }) => {
       await open(page);
       const chart = await box(page, '[data-testid="oi-chart"]');
       const win = (await page.getByRole("region", { name: "Time window" }).boundingBox())!;
@@ -56,15 +56,15 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       expect((s.x - ax) / col.width, "a fifth of a strike to the right of the ATM strike").toBeGreaterThan(0.1);
       expect((s.x - ax) / col.width).toBeLessThan(0.3);
       await expect(page.getByTestId("oi-spot")).toContainText("Spot 24,810");
-      // R and S, on the strikes with the most call and put open interest among those drawn
+      // C and P, on the strikes with the highest call and put open interest among those drawn
       const exp = expected(chainFor().rows);
-      await expect(page.getByTestId("oi-tag-R")).toHaveCount(1);
-      await expect(page.getByTestId("oi-tag-S")).toHaveCount(1);
-      await expect(page.getByTestId("oi-resistance")).toContainText(String(exp.overview.mostCallOi!.strike));
-      await expect(page.getByTestId("oi-support")).toContainText(String(exp.overview.mostPutOi!.strike));
-      const rx = await box(page, '[data-testid="oi-tag-R"] rect');
-      const sx = await box(page, '[data-testid="oi-tag-S"] rect');
-      expect(rx.x + rx.width <= sx.x + 0.5 || sx.x + sx.width <= rx.x + 0.5, "the R and S labels do not overlap").toBe(true);
+      await expect(page.getByTestId("oi-tag-call")).toHaveCount(1);
+      await expect(page.getByTestId("oi-tag-put")).toHaveCount(1);
+      await expect(page.getByTestId("oi-highest-call")).toContainText(String(exp.overview.mostCallOi!.strike));
+      await expect(page.getByTestId("oi-highest-put")).toContainText(String(exp.overview.mostPutOi!.strike));
+      const rx = await box(page, '[data-testid="oi-tag-call"] rect');
+      const sx = await box(page, '[data-testid="oi-tag-put"] rect');
+      expect(rx.x + rx.width <= sx.x + 0.5 || sx.x + sx.width <= rx.x + 0.5, "the C and P labels do not overlap").toBe(true);
       const rLabel = page.locator(`[data-testid="oi-axis-${exp.overview.mostCallOi!.strike}"] text`); // (on the narrowest phone a label that would touch the ATM's is left out)
       if (await rLabel.count()) {
         const rAxis = (await rLabel.boundingBox())!;
@@ -162,8 +162,8 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         await expect(page.getByTestId(`oi-state-${k}-calls`)).toHaveText(String(ex.overview.calls[k]));
         await expect(page.getByTestId(`oi-state-${k}-puts`)).toHaveText(String(ex.overview.puts[k]));
       }
-      await expect(page.getByTestId("oi-resistance")).toContainText(String(ex.overview.mostCallOi!.strike));
-      await expect(page.getByTestId("oi-support")).toContainText(String(ex.overview.mostPutOi!.strike));
+      await expect(page.getByTestId("oi-highest-call")).toContainText(String(ex.overview.mostCallOi!.strike));
+      await expect(page.getByTestId("oi-highest-put")).toContainText(String(ex.overview.mostPutOi!.strike));
       // bars: every bar is the window's
       for (const s of ex.strikes) {
         const b = s.call;

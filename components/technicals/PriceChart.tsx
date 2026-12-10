@@ -17,7 +17,7 @@ import {
 import { fmtBarStamp } from "@/lib/chart/readout";
 import { useChartTheme, useTheme } from "@/lib/theme/store";
 import type { Analysis } from "@/lib/technicals/analyze";
-import { AVERAGE_LENGTHS, VISIBLE_BARS, chartColors, chartModel, chartSummary, drawnNames, type ChartColors, type Show } from "@/lib/technicals/chart-data";
+import { AVERAGE_LENGTHS, VISIBLE_BARS, chartColors, chartModel, chartSummary, drawnNames, numberHidden, tagLayout, type ChartColors, type Show } from "@/lib/technicals/chart-data";
 import type { Frame } from "@/lib/technicals/frames";
 
 /**
@@ -38,6 +38,19 @@ const rgba = (hex: string, a: number): string => {
 };
 const HEIGHT = 220;
 
+/** A price line and what its tag says on its own. */
+interface Level {
+  line: IPriceLine;
+  id: string;
+  price: number;
+  title: string;
+}
+
+/**
+ * Closely spaced levels crowd the price axis. The pivot R1 and the 20-bar high can be a rupee apart, and a tag is about 16 px tall: two tags then sit on each
+ * other, and the chart's own axis numbers show through beside and behind them. So: a tag within a few pixels of the one above it is folded into that one
+ * ("R1 · 20-bar high"; the lines are all still drawn), and a plain axis number within a few pixels of a tag is left out. A tag's own number is always written.
+ */
 export default function PriceChart({ analysis, frame, symbol, show }: { analysis: Analysis; frame: Frame; symbol: string; show: Show }) {
   const { prefs, mode } = useTheme();
   const chartMode = useChartTheme(mode);
@@ -49,9 +62,43 @@ export default function PriceChart({ analysis, frame, symbol, show }: { analysis
   const chartRef = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const lines = useRef<Map<number, ISeriesApi<"Line">>>(new Map());
-  const priceLines = useRef<IPriceLine[]>([]);
+  const priceLines = useRef<Level[]>([]);
+  /** where the tags that are showing sit on the axis (pixels from the top), so a plain axis number under one can be left out */
+  const shownYs = useRef<number[]>([]);
+  const shownKey = useRef("");
   const viewKey = useRef<string>("");
   const intraday = frame.barSeconds !== null;
+  const relayoutRef = useRef<() => void>(() => {});
+
+  // (these use only refs, so the copies the effects below hold from the first render stay right)
+  const axisFormat = () => ({
+    type: "custom" as const,
+    minMove: 0.01,
+    formatter: (p: number): string => {
+      const text = p.toFixed(2);
+      // a tag's own number is always written; any other number under or against a tag is left out
+      if (priceLines.current.some((l) => l.price === p)) return text;
+      const y = candles.current?.priceToCoordinate(p) ?? null;
+      return numberHidden(y, shownYs.current) ? "" : text;
+    },
+  });
+  const layTags = () => {
+    const series = candles.current;
+    if (!series) return;
+    const items = priceLines.current;
+    const ys = items.map((l) => series.priceToCoordinate(l.price));
+    const out = tagLayout(items.map((l, i) => ({ id: l.id, title: l.title, y: ys[i] })));
+    items.forEach((l, i) => l.line.applyOptions({ title: out[i].title, axisLabelVisible: out[i].show }));
+    // (what is written on the axis, for a test to read: the chart is a canvas)
+    box.current?.setAttribute("data-tags", out.filter((o) => o.show).map((o) => o.title).join(","));
+    shownYs.current = items.flatMap((_, i) => (out[i].show && ys[i] !== null ? [ys[i] as number] : []));
+    const key = out.map((o, i) => `${o.show ? o.title : "-"}@${Math.round(ys[i] ?? -1)}`).join("|");
+    if (key !== shownKey.current) {
+      shownKey.current = key;
+      // the axis numbers are written again, now that the tags have moved
+      series.applyOptions({ priceFormat: axisFormat() });
+    }
+  };
 
   // what has to be redrawn: the page re-works its numbers every 15 s with the same candles, and a redraw would throw away where the reader had panned to
   const last = model.candles[model.candles.length - 1];
@@ -79,12 +126,27 @@ export default function PriceChart({ analysis, frame, symbol, show }: { analysis
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: false, axisDoubleClickReset: false },
     });
     chartRef.current = chart;
-    candles.current = chart.addSeries(CandlestickSeries, { borderVisible: false, priceLineVisible: false, lastValueVisible: false });
+    candles.current = chart.addSeries(CandlestickSeries, { borderVisible: false, priceLineVisible: false, lastValueVisible: false, priceFormat: axisFormat() });
     for (const len of AVERAGE_LENGTHS) {
       lines.current.set(len, chart.addSeries(LineSeries, { lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }));
     }
     const lineMap = lines.current;
+    // the tags are laid out again whenever the price scale may have moved: the first paint, a resize, a pan or a zoom
+    let frame = 0;
+    const again = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => layTags());
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(again);
+    const watcher = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(again);
+    watcher?.observe(el);
+    relayoutRef.current = again;
     return () => {
+      cancelAnimationFrame(frame);
+      watcher?.disconnect();
+      relayoutRef.current = () => {};
+      shownYs.current = [];
+      shownKey.current = "";
       chart.remove();
       chartRef.current = null;
       candles.current = null;
@@ -92,7 +154,7 @@ export default function PriceChart({ analysis, frame, symbol, show }: { analysis
       lineMap.clear();
       viewKey.current = "";
     };
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intraday]);
 
   // the colours: when the look changes
@@ -139,28 +201,34 @@ export default function PriceChart({ analysis, frame, symbol, show }: { analysis
     const series = candles.current;
     if (!series) return;
     for (const len of AVERAGE_LENGTHS) lines.current.get(len)?.applyOptions({ visible: show.averages });
-    for (const l of priceLines.current) series.removePriceLine(l);
+    for (const l of priceLines.current) series.removePriceLine(l.line);
     priceLines.current = [];
     const c: ChartColors = colors;
-    if (show.range && model.range) {
-      for (const [price, title] of [[model.range.high, "20-bar high"], [model.range.low, "20-bar low"]] as const) {
-        priceLines.current.push(series.createPriceLine({ price, color: c.range, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title }));
-      }
-    }
+    // (the pivots first: when levels are folded together a tag is named for the first of them)
     if (show.pivots) {
       for (const p of model.pivots) {
-        priceLines.current.push(
-          series.createPriceLine({
+        priceLines.current.push({
+          id: p.name,
+          price: p.value,
+          title: p.name,
+          line: series.createPriceLine({
             price: p.value,
             color: p.name.startsWith("R") ? c.up : p.name.startsWith("S") ? c.down : c.pivot,
             lineWidth: 1,
             lineStyle: p.name === "P" ? LineStyle.Solid : LineStyle.Dotted,
             axisLabelVisible: true,
             title: p.name,
-          })
-        );
+          }),
+        });
       }
     }
+    if (show.range && model.range) {
+      for (const [price, title] of [[model.range.high, "20-bar high"], [model.range.low, "20-bar low"]] as const) {
+        priceLines.current.push({ id: title, price, title, line: series.createPriceLine({ price, color: c.range, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title }) });
+      }
+    }
+    shownKey.current = "";
+    relayoutRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show.averages, show.pivots, show.range, sig, colors, intraday]);
 

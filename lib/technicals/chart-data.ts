@@ -67,6 +67,51 @@ export function chartModel(a: Analysis): ChartModel {
   };
 }
 
+/** The least gap, in pixels, between two tags on the price axis: a tag is about 16 px tall, so a closer pair would sit on each other. */
+export const TAG_GAP_PX = 20;
+/** The least gap between a plain axis number and a tag before the number is left out. */
+export const NUMBER_GAP_PX = 14;
+
+export interface TagInput {
+  id: string;
+  title: string;
+  /** where the line is on the chart, in pixels from the top; null when the chart cannot say (the line is out of view) */
+  y: number | null;
+}
+export interface TagOutput {
+  id: string;
+  /** the words on the tag: when lines are merged, the first one's tag carries every name */
+  title: string;
+  /** false for a tag that is folded into a neighbour's */
+  show: boolean;
+}
+
+/**
+ * Which price tags to show when several levels sit close together on the axis. A line within TAG_GAP_PX of the one above it is kept (it is still drawn) but its
+ * tag is folded into that line's: "R1 · 20-bar high". The tags come in order of importance, so the first of a group keeps its place on the axis; a group of
+ * more than three names shows two and a count. A line the chart cannot place keeps its own tag.
+ */
+export function tagLayout(tags: readonly TagInput[], gap: number = TAG_GAP_PX): TagOutput[] {
+  const out = new Map<string, TagOutput>();
+  const placed = tags.map((t, order) => ({ t, order })).filter((x) => x.t.y !== null).sort((a, b) => (a.t.y as number) - (b.t.y as number) || a.order - b.order);
+  const groups: { t: TagInput; order: number }[][] = [];
+  for (const x of placed) {
+    const g = groups[groups.length - 1];
+    if (g && (x.t.y as number) - (g[g.length - 1].t.y as number) < gap) g.push(x);
+    else groups.push([x]);
+  }
+  for (const g of groups) {
+    const byImportance = [...g].sort((a, b) => a.order - b.order);
+    const names = byImportance.map((x) => x.t.title);
+    const title = names.length <= 3 ? names.join(" · ") : `${names.slice(0, 2).join(" · ")} +${names.length - 2}`;
+    byImportance.forEach((x, i) => out.set(x.t.id, { id: x.t.id, title: i === 0 ? title : x.t.title, show: i === 0 }));
+  }
+  return tags.map((t) => out.get(t.id) ?? { id: t.id, title: t.title, show: true });
+}
+
+/** Whether a plain axis number at `y` would sit under or against a tag at one of `tagYs`. */
+export const numberHidden = (y: number | null, tagYs: readonly number[], gap: number = NUMBER_GAP_PX): boolean => y !== null && tagYs.some((t) => Math.abs(t - y) < gap);
+
 export interface Show {
   averages: boolean;
   pivots: boolean;
