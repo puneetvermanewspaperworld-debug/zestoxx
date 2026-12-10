@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -152,10 +152,16 @@ describe("/api/candles for a symbol the app does not chart on its own", () => {
     assert.ok(feedUrls.every((u) => u.includes(encodeURIComponent("NSE_EQ|INE131B01039"))), "the candle requests name Relaxo's key");
   });
   it("has the same caching as for the twelve", async () => {
-    const own = await candles("symbol=RELIANCE&interval=1D&range=1Y");
-    const other = await candles("symbol=RELAXO&interval=1D&range=1Y");
-    assert.equal(other.headers.get("cache-control"), own.headers.get("cache-control"));
-    assert.match(other.headers.get("cache-control") ?? "", /s-maxage=600/);
+    // (a clock in the middle of the morning: near the close a daily answer is kept for less, see lib/session-bar.test.ts)
+    mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-11-11T11:00:00+05:30") });
+    try {
+      const own = await candles("symbol=RELIANCE&interval=1D&range=1Y");
+      const other = await candles("symbol=RELAXO&interval=1D&range=1Y");
+      assert.equal(other.headers.get("cache-control"), own.headers.get("cache-control"));
+      assert.match(other.headers.get("cache-control") ?? "", /s-maxage=600/);
+    } finally {
+      mock.timers.reset();
+    }
   });
   it("refuses a symbol that is not on the list, crypto, an index id that is not on the list and a malformed one, and never asks the feed for candles", async () => {
     for (const s of ["NOSUCH", "BTC", "IDX%20NO%20SUCH%20INDEX", "IDX%20BAD;ID", "bad%20symbol"]) {
