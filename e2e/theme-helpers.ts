@@ -106,6 +106,18 @@ export const SCREENS: Screen[] = [
   },
 ];
 
+// the Levels row of the option chain, opened: the highest call and put open interest, the note, and the tag that says where the numbers come from
+SCREENS.push({
+  id: "option-levels",
+  name: "Option chain, Levels opened",
+  open: async (page) => {
+    await SCREENS.find((s) => s.id === "option-chain")!.open(page);
+    await page.getByTestId("chain-levels-toggle").click();
+    await page.getByTestId("chain-levels").waitFor();
+    await page.waitForTimeout(300);
+  },
+});
+
 export async function setMode(page: Page, mode: "light" | "dark" | "device"): Promise<void> {
   await page.getByTestId(`mode-${mode}`).click();
   await expect(page.getByTestId(`mode-${mode}`)).toHaveAttribute("aria-checked", "true");
