@@ -120,7 +120,8 @@ change), `npm run db:studio` (Prisma Studio), `npm run db:reset` (drop + reapply
 ## Deploying to Vercel
 
 The repo is Vercel-ready: `vercel.json` sets the build command to
-`prisma generate && prisma migrate deploy && next build`, so each **production** deploy
+`prisma generate && prisma migrate deploy && next build` (after a first step that checks the database, see
+"A separate database for previews" below), so each **production** deploy
 regenerates the client and applies any pending migrations to your database. `prisma migrate
 deploy` is skipped unless `VERCEL_ENV=production`, so a preview build can never change the
 production database (and previews don't need `DIRECT_URL`).
@@ -145,6 +146,28 @@ production database (and previews don't need `DIRECT_URL`).
 
 No application code is Postgres-specific — `lib/db.ts`, `lib/portfolio.ts` and the
 routes are provider-agnostic.
+
+### A separate database for previews
+
+Preview deployments should use their own empty database, not production's. Vercel lets you give the same variable a
+different value per environment, so add `DATABASE_URL` and `DIRECT_URL` again for **Preview only**, with the preview
+database's strings (never edit the Production ones). Previews never run `prisma migrate deploy`: when a branch adds a
+migration, apply it to the preview database yourself before looking at that branch's preview.
+
+Two optional variables turn the mistake of pointing a deployment at the wrong database into a refusal (`lib/db-guard.ts`):
+
+| Variable | Set for | Value |
+|---|---|---|
+| `PRODUCTION_DB_HOST` | **Preview** only | the host name(s) of the production database, separated by commas (a pooled host and a direct host, say) |
+| `PREVIEW_DB_HOST` | **Production** only | the host name(s) of the preview database |
+
+They are host names, not secrets. With them set, a deployment that is not production whose `DATABASE_URL` or
+`DIRECT_URL` is on a `PRODUCTION_DB_HOST` host fails its build (`scripts/check-db-guard.ts`, the first step of the
+build command) and, if it ever got past that, refuses at the first database use. The same goes for a production
+deployment on a `PREVIEW_DB_HOST` host. The message names the variable and the host and never prints a user name,
+a password or a whole URL. A preview build with `PRODUCTION_DB_HOST` unset prints a one-line notice and carries on.
+Unset (as in a local `.env`) the guard does nothing. It relies on Vercel's `VERCEL_ENV`, so keep "Automatically expose
+System Environment Variables" on.
 
 ## Live market data
 
