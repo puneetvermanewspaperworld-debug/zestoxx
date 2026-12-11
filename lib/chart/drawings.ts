@@ -35,7 +35,8 @@ export type Brush = Base & { kind: "brush"; points: Anchor[] };
 export type TextNote = Base & { kind: "text"; at: Anchor; text: string };
 export type Drawing = HLine | Trend | Ray | Rect | Channel | Fib | Brush | TextNote;
 
-export const COLORS = ["#2563eb", "#10b981", "#f43f5e", "#f59e0b", "#8b5cf6", "#06b6d4", "#475569", "#111827"] as const;
+import { DRAWING_COLORS } from "../theme/tokens";
+export const COLORS = DRAWING_COLORS;
 export const WIDTHS: Width[] = [1, 2, 3, 4];
 export const DASHES: Dash[] = ["solid", "dashed", "dotted"];
 

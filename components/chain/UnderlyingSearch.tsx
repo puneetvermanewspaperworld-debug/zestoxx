@@ -86,7 +86,7 @@ export default function UnderlyingSearch({ selected, quoteOf, typeOf, onPick }: 
   }
   return (
     <div className="relative min-w-0 flex-1" data-testid="chain-search">
-      <div className="flex h-11 items-center gap-2 rounded-lg border border-blue-500 bg-surface px-2.5">
+      <div className="flex h-11 items-center gap-2 rounded-lg border border-primary-500 bg-surface px-2.5">
         <Search size={15} className="shrink-0 text-slate-400" aria-hidden />
         <input ref={input} autoFocus data-testid="chain-search-input" aria-label="Search stocks and indices that have options" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && close()} placeholder="Search stocks, indices…" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-w-0 flex-1 bg-transparent text-[16px] text-slate-900 outline-none placeholder:text-slate-400" />
         <button type="button" aria-label="Close search" data-compact data-testid="chain-search-close" onClick={close} className="flex h-8 w-8 shrink-0 items-center justify-center text-slate-500">

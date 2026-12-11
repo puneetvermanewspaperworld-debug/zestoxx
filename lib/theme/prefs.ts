@@ -63,12 +63,12 @@ export const samePrefs = (a: ThemePrefs, b: ThemePrefs): boolean => JSON.stringi
 export const accentHex = (p: ThemePrefs): string => ("id" in p.accent ? swatchById(p.accent.id)?.hex ?? SWATCHES[0].hex : p.accent.hex);
 export const isDefaultAccent = (p: ThemePrefs): boolean => "id" in p.accent && p.accent.id === DEFAULT_ACCENT_ID;
 
-/** The custom properties an accent sets on the page (none for the default blue, which is what the style sheet already has). */
+/** The custom properties an accent sets on the page (none for the default Zest orange, which is what the style sheet already has). */
 export function accentVars(p: ThemePrefs): Record<string, string> {
   if (isDefaultAccent(p)) return {};
   const c = checkAccent(accentHex(p));
   if (!c.ok) return {};
-  const out: Record<string, string> = { "--accent-solid": c.tokens.solid, "--accent-solid-hover": c.tokens.solidHover };
+  const out: Record<string, string> = { "--accent-solid": c.tokens.solid, "--accent-solid-hover": c.tokens.solidHover, "--accent-on": c.tokens.on };
   for (const s of STEPS) {
     out[`--accent-l-${s}`] = c.tokens.light[s];
     out[`--accent-d-${s}`] = c.tokens.dark[s];

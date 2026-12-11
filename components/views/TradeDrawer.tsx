@@ -100,7 +100,7 @@ export default function TradeDrawer({ symbol, buttons, tabs, counts, open, onOpe
           aria-modal={open ? true : undefined}
           data-testid="drawer"
           data-open={open ? "1" : "0"}
-          className={"absolute inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-surface shadow-[0_-8px_24px_rgba(15,23,42,0.18)] " + (dragH === null ? "transition-[height] duration-150" : "")}
+          className={"absolute inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-surface shadow-[0_-8px_24px_color-mix(in_srgb,var(--color-ink)_18%,transparent)] " + (dragH === null ? "transition-[height] duration-150" : "")}
           style={{ height: height ?? undefined }}
         >
           <div data-testid="drawer-header" {...headerDrag} className="shrink-0 touch-none">
@@ -110,7 +110,7 @@ export default function TradeDrawer({ symbol, buttons, tabs, counts, open, onOpe
           <div className="flex items-center border-b border-slate-100 px-1">
             <div role="tablist" aria-label="Trade drawer" className="flex min-w-0 flex-1 items-center">
               {TABS.map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} data-testid={`drawer-tab-${id}`} onClick={() => onTab(id)} className={"flex min-h-[44px] min-w-0 flex-1 items-center justify-center whitespace-nowrap border-b-2 px-1 text-[12px] font-semibold " + (tab === id ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500")}>
+                <button key={id} type="button" role="tab" aria-selected={tab === id} data-testid={`drawer-tab-${id}`} onClick={() => onTab(id)} className={"flex min-h-[44px] min-w-0 flex-1 items-center justify-center whitespace-nowrap border-b-2 px-1 text-[12px] font-semibold " + (tab === id ? "border-primary-600 text-primary-700" : "border-transparent text-slate-500")}>
                   {label}
                 </button>
               ))}

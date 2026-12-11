@@ -100,11 +100,11 @@ export default function TradePhone(p: TradePhoneProps) {
   /** the Option Chain page of this symbol, and the way back to the chart */
   const chainToggle = hasChain ? (
     view === "chart" ? (
-      <button type="button" aria-label="Option Chain" title="Option Chain" data-testid="tab-chain" onClick={() => setView("chain")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-blue-700">
+      <button type="button" aria-label="Option Chain" title="Option Chain" data-testid="tab-chain" onClick={() => setView("chain")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-primary-700">
         <SlidersHorizontal size={19} aria-hidden />
       </button>
     ) : (
-      <button type="button" aria-label="Chart" title="Chart" data-testid="tab-chart" onClick={() => setView("chart")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-blue-700">
+      <button type="button" aria-label="Chart" title="Chart" data-testid="tab-chart" onClick={() => setView("chart")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-primary-700">
         <CandlestickChart size={19} aria-hidden />
       </button>
     )

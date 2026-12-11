@@ -74,7 +74,7 @@ function DesktopOptionsView() {
                   onClick={() => setSelected(s.id)}
                   className={
                     "rounded px-2.5 py-1 text-[11.5px] font-medium " +
-                    (selected === s.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
+                    (selected === s.id ? "bg-primary text-on-primary" : "text-slate-500 hover:text-slate-900")
                   }
                 >
                   {s.id}

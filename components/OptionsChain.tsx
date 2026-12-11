@@ -24,7 +24,7 @@ function LtpButton({
       type="button"
       onClick={onPick}
       aria-label={label}
-      className="rounded px-1.5 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-blue-50"
+      className="rounded px-1.5 py-0.5 underline decoration-dotted underline-offset-2 hover:bg-primary-50"
     >
       {children}
     </button>
@@ -140,7 +140,7 @@ export default function OptionsChain({
               onClick={() => setView(id)}
               className={
                 "rounded-md px-2.5 py-1 text-[11.5px] font-medium " +
-                (view === id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
+                (view === id ? "bg-primary text-on-primary" : "text-slate-500 hover:text-slate-900")
               }
             >
               {text}
@@ -167,7 +167,7 @@ export default function OptionsChain({
                   CE {c.head}
                 </th>
               ))}
-              <th className="px-2 py-1.5 text-center font-semibold text-blue-600">Strike</th>
+              <th className="px-2 py-1.5 text-center font-semibold text-primary-600">Strike</th>
               {putCols.map((c) => (
                 <th key={"p" + c.id} title={c.hint} className="px-2 py-1.5 text-left font-medium">
                   PE {c.head}
@@ -181,7 +181,7 @@ export default function OptionsChain({
               const ceItm = r.strike < chain.spot && !isAtm;
               const peItm = r.strike > chain.spot && !isAtm;
               return (
-                <tr key={r.strike} className={isAtm ? "bg-blue-50" : "hover:bg-slate-50"}>
+                <tr key={r.strike} className={isAtm ? "bg-primary-50" : "hover:bg-slate-50"}>
                   {callCols.map((c) => (
                     <td
                       key={"c" + c.id}

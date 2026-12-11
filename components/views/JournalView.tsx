@@ -53,7 +53,7 @@ function Chip({ children, on, onClick, label, testId }: { children: React.ReactN
       aria-pressed={on === undefined ? undefined : on}
       aria-label={label}
       data-testid={testId}
-      className={"flex min-h-[44px] items-center rounded-full border px-3 text-[13px] font-medium " + (on ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-700")}
+      className={"flex min-h-[44px] items-center rounded-full border px-3 text-[13px] font-medium " + (on ? "border-primary-600 bg-primary-50 text-primary-700" : "border-slate-200 text-slate-700")}
     >
       {children}
     </button>
@@ -139,7 +139,7 @@ function TradeRow({ t, hidden, brokerage, suggestions }: { t: Trade; hidden: boo
               setJust(false);
             }}
             placeholder="Why you took it, what you saw, what you would change"
-            className="w-full rounded-md border border-slate-200 bg-slate-50 p-2 text-[14px] text-slate-900 focus:border-blue-400 focus:outline-none"
+            className="w-full rounded-md border border-slate-200 bg-slate-50 p-2 text-[14px] text-slate-900 focus:border-primary-400 focus:outline-none"
           />
           <div className="text-[12px] font-medium text-slate-600">Tags (up to {JOURNAL_MAX_TAGS})</div>
           <div className="flex flex-wrap gap-1.5" data-testid="j-tag-list">
@@ -162,7 +162,7 @@ function TradeRow({ t, hidden, brokerage, suggestions }: { t: Trade; hidden: boo
                 }
               }}
               placeholder="breakout, earnings, ..."
-              className="min-h-[44px] min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 text-[14px] text-slate-900 focus:border-blue-400 focus:outline-none"
+              className="min-h-[44px] min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 text-[14px] text-slate-900 focus:border-primary-400 focus:outline-none"
             />
             <button type="button" data-testid="j-tag-add" onClick={() => addTag(draft)} className="min-h-[44px] rounded-md border border-slate-200 px-3 text-[13px] font-medium text-slate-700">
               Add tag
@@ -178,7 +178,7 @@ function TradeRow({ t, hidden, brokerage, suggestions }: { t: Trade; hidden: boo
             </div>
           )}
           <div className="flex items-center gap-3">
-            <button type="button" data-testid="j-save" onClick={save} className="min-h-[44px] rounded-md bg-accent px-4 text-[14px] font-semibold text-white">
+            <button type="button" data-testid="j-save" onClick={save} className="min-h-[44px] rounded-md bg-primary px-4 text-[14px] font-semibold text-on-primary">
               Save
             </button>
             {just && (
@@ -223,9 +223,9 @@ export default function JournalView() {
 
   return (
     <div className="space-y-3" data-testid="journal-view">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-4">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-primary-50 to-surface p-4">
         <h1 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
-          <BookOpen size={16} className="text-blue-600" aria-hidden /> Trade journal
+          <BookOpen size={16} className="text-primary-600" aria-hidden /> Trade journal
         </h1>
         <p className="mt-1 text-[12px] text-slate-500">
           Your paper trades with the numbers to review them by. A trade is one round trip: it opens with a buy and closes when you have sold all of
@@ -285,7 +285,7 @@ export default function JournalView() {
                   step="any"
                   value={brokerageText}
                   onChange={(e) => setBrokerageText(e.target.value)}
-                  className="mt-0.5 min-h-[44px] w-full rounded-md border border-slate-200 bg-slate-50 px-3 text-[14px] text-slate-900 focus:border-blue-400 focus:outline-none"
+                  className="mt-0.5 min-h-[44px] w-full rounded-md border border-slate-200 bg-slate-50 px-3 text-[14px] text-slate-900 focus:border-primary-400 focus:outline-none"
                 />
               </div>
             </div>

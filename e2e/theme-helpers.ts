@@ -4,6 +4,7 @@ import { simulateChain, type OptionChain } from "../lib/options";
 import { DEFAULT_PREFS, THEME_KEY, serialize, type ThemePrefs } from "../lib/theme/prefs";
 import { account, openApp, openSheet } from "./action-helpers";
 import { gotoHydrated, hydrated } from "./hydrate";
+import { candlesFor, dailyScenario } from "./technicals-fixtures";
 
 /** Start a page with a theme already chosen, as if it had been picked on an earlier visit (set before any page script runs). */
 export async function withTheme(page: Page, prefs: Partial<ThemePrefs>): Promise<void> {
@@ -163,3 +164,15 @@ export async function rgbOf(page: Page, selector: string, prop: "color" | "backg
     return `${d[0]},${d[1]},${d[2]}`;
   }, prop);
 }
+
+// The Technicals page with its chart drawn (the candles are mocked): the legend, the chips and the notes around the canvas are read like any other screen.
+SCREENS.push({
+  id: "technicals-chart",
+  name: "Technicals page with the chart",
+  open: async (page) => {
+    const rows = dailyScenario("2026-11-11");
+    await openApp(page, "/app/technicals/RELIANCE", undefined, (q) => candlesFor(q, () => rows));
+    await page.getByTestId("tech-chart").waitFor();
+    await page.waitForTimeout(800);
+  },
+});

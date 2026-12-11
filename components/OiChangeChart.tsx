@@ -226,7 +226,7 @@ export default function OiChangeChart({
               tabIndex={0}
               aria-label="Chart of open interest change by strike. Left and right arrow keys move between the call and put bar of each strike."
               onKeyDown={onKey}
-              className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <svg
                 data-testid="oi-svg"
@@ -253,7 +253,7 @@ export default function OiChangeChart({
                 {selIndex >= 0 && <rect x={PAD.left + slot * selIndex} y={PAD.top} width={slot} height={PAD.plot} fill="var(--color-slate-200)" opacity={0.55} />}
 
                 {/* the at-the-money strike: a faint column behind its bars */}
-                {strikes.map((s, i) => s.isAtm && <rect key="atm" data-testid="oi-atm-col" x={PAD.left + slot * i} y={PAD.top} width={slot} height={PAD.plot} fill="var(--color-accent)" opacity={0.1} />)}
+                {strikes.map((s, i) => s.isAtm && <rect key="atm" data-testid="oi-atm-col" x={PAD.left + slot * i} y={PAD.top} width={slot} height={PAD.plot} fill="var(--color-primary)" opacity={0.1} />)}
 
                 {/* the bars */}
                 {strikes.map((s, i) => {
@@ -299,8 +299,8 @@ export default function OiChangeChart({
                 {/* the spot */}
                 {spotX != null && (
                   <g data-testid="oi-spot">
-                    <line x1={spotX} x2={spotX} y1={17} y2={PAD.top + PAD.plot} stroke="var(--color-accent)" strokeWidth={1.5} />
-                    <rect x={spotLabelX - spotLabelW / 2} y={1} width={spotLabelW} height={17} rx={8.5} fill="var(--color-surface)" stroke="var(--color-accent)" strokeWidth={1} />
+                    <line x1={spotX} x2={spotX} y1={17} y2={PAD.top + PAD.plot} stroke="var(--color-primary-600)" strokeWidth={1.5} />
+                    <rect x={spotLabelX - spotLabelW / 2} y={1} width={spotLabelW} height={17} rx={8.5} fill="var(--color-surface)" stroke="var(--color-primary-600)" strokeWidth={1} />
                     <text x={spotLabelX} y={9.5} textAnchor="middle" dominantBaseline="middle" fontSize={FONT} fontWeight={600} fill="var(--color-slate-900)" className="font-mono">
                       {spotLabel}
                     </text>
@@ -314,14 +314,14 @@ export default function OiChangeChart({
                   const base = PAD.top + PAD.plot + 5;
                   return (
                     <g key={s.strike} data-testid={`oi-axis-${s.strike}`} data-atm={s.isAtm ? "1" : undefined}>
-                      {s.isAtm && <rect x={cx(i) - 7.5} y={base - 2} width={15} height={len + 10} rx={3} fill="var(--color-accent)" />}
+                      {s.isAtm && <rect x={cx(i) - 7.5} y={base - 2} width={15} height={len + 10} rx={3} fill="var(--color-primary)" />}
                       <text
                         transform={`translate(${cx(i)},${base + len + 4}) rotate(-90)`}
                         textAnchor="start"
                         dominantBaseline="middle"
                         fontSize={FONT}
                         fontWeight={s.isAtm ? 700 : 500}
-                        fill={s.isAtm ? "#fff" : "var(--color-slate-700)"}
+                        fill={s.isAtm ? "var(--color-on-primary)" : "var(--color-slate-700)"}
                         className="font-mono"
                       >
                         {s.strike}

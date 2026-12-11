@@ -170,7 +170,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
 
 export function ActionButton({ icon, label, onClick, disabled, pressed, testId }: { icon: React.ReactNode; label: string; onClick: () => void; disabled?: boolean; pressed?: boolean; testId: string }) {
   return (
-    <button type="button" disabled={disabled} aria-pressed={pressed} onClick={onClick} data-testid={testId} className={"flex h-11 items-center gap-2 rounded-md text-[14px] font-medium disabled:opacity-40 " + (pressed ? "bg-blue-50 px-2 text-blue-700" : "text-blue-700")}>
+    <button type="button" disabled={disabled} aria-pressed={pressed} onClick={onClick} data-testid={testId} className={"flex h-11 items-center gap-2 rounded-md text-[14px] font-medium disabled:opacity-40 " + (pressed ? "bg-primary-50 px-2 text-primary-700" : "text-primary-700")}>
       {icon}
       {label}
     </button>
@@ -194,7 +194,7 @@ function DayRange({ symbol, type, price }: { symbol: string; type: RowQuote["typ
           </div>
           <div className="relative mt-2 h-1.5 rounded-full bg-slate-100">
             {price != null && range.high > range.low && (
-              <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" style={{ left: `${Math.min(100, Math.max(0, ((price - range.low) / (range.high - range.low)) * 100))}%` }} />
+              <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" style={{ left: `${Math.min(100, Math.max(0, ((price - range.low) / (range.high - range.low)) * 100))}%` }} />
             )}
           </div>
           {range.open > 0 && <p className="mt-2 font-mono text-[11.5px] text-slate-500">Open {fmtFor(symbol, range.open, type)}</p>}

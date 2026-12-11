@@ -1,6 +1,6 @@
 import { toChartSeconds } from "../chart/intervals";
 import { THEMES, type ThemeId } from "../chart/theme";
-import { DIRECTION } from "../theme/tokens";
+import { CHART_LINES, DIRECTION } from "../theme/tokens";
 import { sma } from "./indicators";
 import { PIVOT_ORDER, pivotValue } from "./pivots";
 import { fmtClock, fmtDay } from "./freshness";
@@ -165,7 +165,7 @@ export interface ChartColors {
   pivot: string;
 }
 
-/** Colours for a chart in the light or the dark look, and the colour-blind look (blue and orange for up and down) on either. */
+/** Colours for a chart in the light or the dark look, and the colour-blind look (blue and wine for up and down) on either. */
 export function chartColors(mode: ThemeId, colourBlind: boolean): ChartColors {
   const t = THEMES[mode];
   const d = DIRECTION[colourBlind ? "cb" : "normal"][mode];
@@ -176,8 +176,8 @@ export function chartColors(mode: ThemeId, colourBlind: boolean): ChartColors {
     border: t.border,
     up: d.up,
     down: d.down,
-    // none of the four is a red, a green, a blue-against-orange pair: they tell the averages apart for anyone, and each reads against the chart's background
-    average: mode === "dark" ? { 5: "#fbbf24", 20: "#60a5fa", 50: "#c4b5fd", 200: "#94a3b8" } : { 5: "#b45309", 20: "#2563eb", 50: "#7c3aed", 200: "#475569" },
+    // none of the four is a green or a red, and none is the colour-blind blue or wine: they tell the averages apart for anyone, and each reads on both charts (tokens: CHART_LINES)
+    average: { 5: CHART_LINES.avg5, 20: CHART_LINES.avg20, 50: CHART_LINES.avg50, 200: CHART_LINES.avg200 },
     range: t.crosshair,
     pivot: t.muted,
   };

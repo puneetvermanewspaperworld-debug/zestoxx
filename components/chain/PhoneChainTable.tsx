@@ -179,10 +179,10 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const tone = change == null || change === 0 ? "flat" : change > 0 ? "up" : "down";
   const spotRow = (
     <div key="spot" data-spot="1" data-testid="chain-spot-row" style={{ gridColumn: "1 / -1" }} className="relative z-[5] h-[var(--chain-spot)]">
-      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-accent/50" />
+      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-primary/50" />
       {/* as wide as the screen's content and held at the left, so the label can be read wherever the table is scrolled to */}
       <div className="sticky flex h-full items-center justify-center" style={{ left: SIDE, width: cw ? cw - SIDE * 2 : "100%" }}>
-        <span className="flex items-center gap-1.5 bg-surface px-2 text-[11px] text-blue-700">
+        <span className="flex items-center gap-1.5 bg-surface px-2 text-[11px] text-primary-700">
           <span>Spot</span>
           <span data-testid="chain-spot-price" className="font-medium">
             {spot > 0 ? fmt(spot, "index") : "--"}
@@ -200,7 +200,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const oiBar = (oi: number) =>
     maxOi > 0 && oi > 0 ? (
       <span aria-hidden data-testid="chain-oi-bar" className="absolute inset-x-[3px] bottom-[7px] flex justify-end">
-        <span className="block h-[2px] rounded-full bg-accent/40" style={{ width: `${Math.max(3, (oi / maxOi) * 100)}%` }} />
+        <span className="block h-[2px] rounded-full bg-primary/40" style={{ width: `${Math.max(3, (oi / maxOi) * 100)}%` }} />
       </span>
     ) : null;
 

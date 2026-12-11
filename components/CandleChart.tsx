@@ -5,7 +5,7 @@ import { maSeries, emaSeries, bollingerBands } from "@/lib/indicators";
 import { useElementWidth } from "@/lib/useElementWidth";
 import type { Candle } from "@/lib/types";
 import { useTheme } from "@/lib/theme/store";
-import { DIRECTION } from "@/lib/theme/tokens";
+import { CHART_LINES, DIRECTION } from "@/lib/theme/tokens";
 
 interface CandleChartProps {
   candles: Candle[];
@@ -114,8 +114,8 @@ export default function CandleChart({
       ))}
       {bb && (
         <>
-          <path d={pathFor(bb.upper)} fill="none" stroke="#6FA8DC" strokeWidth="1" strokeDasharray="3 3" opacity="0.7" />
-          <path d={pathFor(bb.lower)} fill="none" stroke="#6FA8DC" strokeWidth="1" strokeDasharray="3 3" opacity="0.7" />
+          <path d={pathFor(bb.upper)} fill="none" stroke={CHART_LINES.bands} strokeWidth="1" strokeDasharray="3 3" opacity="0.7" />
+          <path d={pathFor(bb.lower)} fill="none" stroke={CHART_LINES.bands} strokeWidth="1" strokeDasharray="3 3" opacity="0.7" />
         </>
       )}
       {candles.map((c, i) => {
@@ -131,12 +131,12 @@ export default function CandleChart({
           </g>
         );
       })}
-      {showMA && ma10 && <path d={pathFor(ma10)} fill="none" stroke="#D4A94E" strokeWidth="1.4" />}
-      {showMA && ma30 && <path d={pathFor(ma30)} fill="none" stroke="#6FA8DC" strokeWidth="1.4" />}
-      {showEMA && ema20 && <path d={pathFor(ema20)} fill="none" stroke="#B87FE0" strokeWidth="1.4" />}
-      {customSeries && <path d={pathFor(customSeries)} fill="none" stroke="#22D3EE" strokeWidth="1.6" />}
+      {showMA && ma10 && <path d={pathFor(ma10)} fill="none" stroke={CHART_LINES.ma10} strokeWidth="1.4" />}
+      {showMA && ma30 && <path d={pathFor(ma30)} fill="none" stroke={CHART_LINES.ma30} strokeWidth="1.4" />}
+      {showEMA && ema20 && <path d={pathFor(ema20)} fill="none" stroke={CHART_LINES.ema20} strokeWidth="1.4" />}
+      {customSeries && <path d={pathFor(customSeries)} fill="none" stroke={CHART_LINES.custom} strokeWidth="1.6" />}
       {cmpPath && (
-        <path d={cmpPath} fill="none" stroke="#F0A84E" strokeWidth="1.2" strokeDasharray="2 2" opacity="0.85" />
+        <path d={cmpPath} fill="none" stroke={CHART_LINES.compare} strokeWidth="1.2" strokeDasharray="2 2" opacity="0.85" />
       )}
       {showVolume && (
         <g>

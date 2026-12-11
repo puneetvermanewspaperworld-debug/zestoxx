@@ -452,7 +452,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
           <g key={d.id} data-drawing={d.id}>
             {s.textBox && (
               <>
-                <rect x={s.textBox.x} y={s.textBox.y} width={s.textBox.w} height={s.textBox.h} rx={4} fill="#ffffff" fillOpacity={0.88} stroke={sel ? d.color : "none"} strokeWidth={1} />
+                <rect x={s.textBox.x} y={s.textBox.y} width={s.textBox.w} height={s.textBox.h} rx={4} fill="var(--color-surface)" fillOpacity={0.88} stroke={sel ? d.color : "none"} strokeWidth={1} />
                 <text x={s.textBox.x + 6} y={s.textBox.y + 15} fontSize={12} fill={d.color} fontFamily="ui-sans-serif, system-ui, sans-serif" fontWeight={600}>
                   {d.text}
                 </text>
@@ -532,13 +532,13 @@ export default function DrawingLayer(p: DrawingLayerProps) {
         })}
 
         {tool === "brush" && pending.length > 1 && (
-          <polyline points={pending.map((a) => px(a)).filter((q): q is { x: number; y: number } => !!q).map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke="#f43f5e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" data-testid="brush-live" />
+          <polyline points={pending.map((a) => px(a)).filter((q): q is { x: number; y: number } => !!q).map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke="var(--color-primary-600)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" data-testid="brush-live" />
         )}
-        {rubber && rubber.a && rubber.b && <line x1={rubber.a.x} y1={rubber.a.y} x2={rubber.b.x} y2={rubber.b.y} stroke="#64748b" strokeDasharray="4 3" strokeWidth={1.5} />}
+        {rubber && rubber.a && rubber.b && <line x1={rubber.a.x} y1={rubber.a.y} x2={rubber.b.x} y2={rubber.b.y} stroke="var(--color-slate-500)" strokeDasharray="4 3" strokeWidth={1.5} />}
         {pending.length === 1 && tool !== "brush" &&
           (() => {
             const q = px(pending[0]);
-            return q ? <circle cx={q.x} cy={q.y} r={5} fill="#2563eb" stroke="#fff" strokeWidth={1.5} /> : null;
+            return q ? <circle cx={q.x} cy={q.y} r={5} fill="var(--color-primary-600)" stroke="var(--color-surface)" strokeWidth={1.5} /> : null;
           })()}
 
         {measured &&
@@ -549,7 +549,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
             if (!A || !B) return null;
             const t = measureText(mid);
             const up = mid.points >= 0;
-            const col = up ? "#059669" : "#e11d48";
+            const col = up ? "var(--color-gain)" : "var(--color-loss)";
             const lines = [t.move, t.time, ...(p.isIndex ? [mid.rupeesPerLot !== null ? `≈ ${fmtINR(Math.round(mid.rupeesPerLot))} per lot of a future` : "-- per lot (lot size not available)"] : [])];
             const bw = 6 + Math.max(...lines.map((l) => l.length)) * 6.6;
             const bh = 8 + lines.length * 15;
@@ -561,9 +561,9 @@ export default function DrawingLayer(p: DrawingLayerProps) {
                 <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={col} strokeWidth={1.5} strokeDasharray="5 3" />
                 <circle cx={A.x} cy={A.y} r={4} fill={col} />
                 <circle cx={B.x} cy={B.y} r={4} fill={col} />
-                <rect x={bx} y={by} width={bw} height={bh} rx={5} fill="#0f172a" fillOpacity={0.92} />
+                <rect x={bx} y={by} width={bw} height={bh} rx={5} fill="var(--color-ink)" fillOpacity={0.92} />
                 {lines.map((l, i) => (
-                  <text key={i} x={bx + 6} y={by + 15 + i * 15} fontSize={11} fill="#fff" fontFamily="ui-monospace, monospace" data-testid={`measure-line-${i}`}>
+                  <text key={i} x={bx + 6} y={by + 15 + i * 15} fontSize={11} fill="var(--color-paper)" fontFamily="ui-monospace, monospace" data-testid={`measure-line-${i}`}>
                     {l}
                   </text>
                 ))}
@@ -589,7 +589,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
             )}
             {selShape.handles.map((hd) => (
               <g key={hd.id}>
-                <circle cx={hd.x} cy={hd.y} r={6} fill="#fff" stroke={selected.color} strokeWidth={2} pointerEvents="none" />
+                <circle cx={hd.x} cy={hd.y} r={6} fill="var(--color-surface)" stroke={selected.color} strokeWidth={2} pointerEvents="none" />
                 <circle cx={hd.x} cy={hd.y} r={HANDLE_RADIUS} fill="transparent" data-testid={`handle-${hd.id}`} style={{ pointerEvents: "all", touchAction: "none", cursor: "grab" }} onPointerDown={(e) => startDrag(e, { kind: "handle", handle: hd.id }, selected)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} />
               </g>
             ))}
@@ -598,7 +598,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
         {selected && selShape && selected.locked && selShape.handles.length > 0 && (
           <g pointerEvents="none">
             {selShape.handles.map((hd) => (
-              <circle key={hd.id} cx={hd.x} cy={hd.y} r={4} fill="#94a3b8" />
+              <circle key={hd.id} cx={hd.x} cy={hd.y} r={4} fill="var(--color-slate-400)" />
             ))}
           </g>
         )}
@@ -610,7 +610,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
           aria-label="Note text"
           defaultValue={editing.text}
           maxLength={120}
-          className="pointer-events-auto absolute rounded border border-blue-400 bg-surface px-1.5 text-[12px] font-semibold outline-none"
+          className="pointer-events-auto absolute rounded border border-primary-400 bg-surface px-1.5 text-[12px] font-semibold outline-none"
           style={{ left: editShape.textBox.x, top: editShape.textBox.y + editShape.textBox.h / 2 - 22, height: 44, width: Math.max(140, editShape.textBox.w), color: editing.color }}
           onKeyDown={(e) => {
             e.stopPropagation();

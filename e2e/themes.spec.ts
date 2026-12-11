@@ -24,14 +24,14 @@ async function account390(page: Page) {
   await expect(page.getByTestId("appearance")).toBeVisible();
 }
 
-test("the default for someone who never chose: Light, blue, green up and red down, nothing stored", async ({ page }) => {
+test("the default for someone who never chose: Light, Zest orange, green up and red down, nothing stored", async ({ page }) => {
   await account390(page);
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByTestId("accent-blue")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("accent-zest")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("cb-switch")).toHaveAttribute("aria-checked", "false");
   expect(await stored(page)).toBeNull();
-  expect(await rgbOf(page, "body", "backgroundColor")).toBe("248,250,252"); // slate-50, untouched
+  expect(await rgbOf(page, "body", "backgroundColor")).toBe("255,248,242"); // the warm white #FFF8F2, untouched
 });
 
 test("a device set to dark still gets Light until Device is chosen, and nothing is stored", async ({ page }) => {
@@ -39,7 +39,7 @@ test("a device set to dark still gets Light until Device is chosen, and nothing 
   await account390(page);
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
-  expect(await rgbOf(page, "body", "backgroundColor")).toBe("248,250,252");
+  expect(await rgbOf(page, "body", "backgroundColor")).toBe("255,248,242");
   expect(await stored(page)).toBeNull();
   await setMode(page, "device");
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
@@ -118,7 +118,7 @@ test("an accent changes buttons, links and the selected swatch, and leaves up an
   await legacyLook(page); // the first half is read on a light page
   await account390(page);
   const before = { up: await rgbOf(page, up), down: await rgbOf(page, down), button: await rgbOf(page, '[data-testid="accent-use"]', "backgroundColor"), link: await rgbOf(page, link) };
-  for (const id of ["violet", "teal", "orange"]) {
+  for (const id of ["violet", "teal", "blue"]) {
     await page.getByTestId(`accent-${id}`).click();
     await expect(page.getByTestId(`accent-${id}`)).toHaveAttribute("aria-checked", "true");
     expect(await rgbOf(page, up), `${id}: up`).toBe(before.up);
@@ -127,7 +127,7 @@ test("an accent changes buttons, links and the selected swatch, and leaves up an
     expect(await rgbOf(page, link), `${id}: link`).not.toBe(before.link);
   }
   await page.reload();
-  await expect(page.getByTestId("accent-orange")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("accent-blue")).toHaveAttribute("aria-checked", "true");
   // dark mode keeps the accent too
   await setMode(page, "dark");
   expect(await rgbOf(page, up)).not.toBe(before.up); // (dark mode has its own, brighter green)
@@ -154,7 +154,7 @@ test("a colour of your own: used if it reads, darkened and said so if it is too 
   expect(JSON.parse((await stored(page))!).accent.hex, "a refused colour changes nothing").toBe(adjusted);
 });
 
-test("Colour-blind friendly turns up blue and down orange, and survives a reload", async ({ page }) => {
+test("Colour-blind friendly turns up blue and down wine, and survives a reload", async ({ page }) => {
   await account390(page);
   const normal = { up: await rgbOf(page, up), down: await rgbOf(page, down) };
   await page.getByTestId("cb-switch").click();
@@ -165,7 +165,8 @@ test("Colour-blind friendly turns up blue and down orange, and survives a reload
   const [ur, , ub] = cb.up.split(",").map(Number);
   const [dr, , db] = cb.down.split(",").map(Number);
   expect(ub, "up is blue").toBeGreaterThan(ur);
-  expect(dr, "down is orange").toBeGreaterThan(db);
+  expect(dr, "down is wine (red over blue), not the brand orange").toBeGreaterThan(db);
+  expect(cb.down, "and not the brand orange #FF6B1A").not.toBe("255,107,26");
   await page.reload();
   await expect(html(page)).toHaveAttribute("data-cb", "1");
   expect(await rgbOf(page, up)).toBe(cb.up);

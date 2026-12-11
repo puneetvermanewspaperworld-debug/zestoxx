@@ -57,7 +57,7 @@ function OpenCard({ o, onCancel }: { o: OpenOrder; onCancel: (id: number) => voi
       </div>
       <div className={"mt-2 grid gap-2 " + (gtt ? "grid-cols-2" : "grid-cols-1")}>
         {gtt && (
-          <button type="button" onClick={() => openAction({ kind: "gtt", symbol: o.symbol, editId: String(o.id) })} data-testid={`edit-order-${o.id}`} aria-label={`Edit ${o.side} ${o.qty} ${displayName(o.symbol)}`} className="min-h-[44px] rounded-lg border border-slate-200 text-[13px] font-medium text-blue-700">
+          <button type="button" onClick={() => openAction({ kind: "gtt", symbol: o.symbol, editId: String(o.id) })} data-testid={`edit-order-${o.id}`} aria-label={`Edit ${o.side} ${o.qty} ${displayName(o.symbol)}`} className="min-h-[44px] rounded-lg border border-slate-200 text-[13px] font-medium text-primary-700">
             Edit GTT
           </button>
         )}

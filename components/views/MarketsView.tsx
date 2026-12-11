@@ -82,7 +82,7 @@ export default function MarketsView() {
             onClick={() => setView("table")}
             className={
               "flex items-center gap-1 rounded px-2.5 py-1 text-[11.5px] font-medium " +
-              (view === "table" ? "bg-accent text-white" : "text-slate-500")
+              (view === "table" ? "bg-primary text-on-primary" : "text-slate-500")
             }
           >
             <Table2 size={12} /> Table
@@ -91,7 +91,7 @@ export default function MarketsView() {
             onClick={() => setView("heatmap")}
             className={
               "flex items-center gap-1 rounded px-2.5 py-1 text-[11.5px] font-medium " +
-              (view === "heatmap" ? "bg-accent text-white" : "text-slate-500")
+              (view === "heatmap" ? "bg-primary text-on-primary" : "text-slate-500")
             }
           >
             <Grid3x3 size={12} /> Heatmap
@@ -119,7 +119,7 @@ export default function MarketsView() {
                     setSelected(r.id);
                     setActiveView("trade");
                   }}
-                  className="cursor-pointer border-b border-blue-50 hover:bg-slate-50"
+                  className="cursor-pointer border-b border-primary-50 hover:bg-slate-50"
                 >
                   <td className="px-3 py-2.5">
                     <div className="font-medium text-slate-900">{r.id}</div>

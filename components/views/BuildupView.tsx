@@ -226,14 +226,14 @@ function Heatmap({ grid, maxOi, since }: { grid: GridRow[]; maxOi: number; since
               key={g.strike}
               className={
                 "grid grid-cols-[1fr_76px_1fr] items-center sm:grid-cols-[1fr_96px_1fr] " +
-                (g.isAtm ? "bg-blue-50/70" : "hover:bg-slate-50")
+                (g.isAtm ? "bg-primary-50/70" : "hover:bg-slate-50")
               }
             >
               <HeatSide b={g.call} maxOi={maxOi} side="call" />
               <div className="flex flex-col items-center justify-center border-x border-slate-100 py-1">
                 <span className="font-mono text-[12.5px] font-semibold text-slate-900">{g.strike}</span>
                 {g.isAtm && (
-                  <span className="mt-0.5 rounded-full bg-accent px-1.5 text-[8.5px] font-bold uppercase tracking-wide text-white">
+                  <span className="mt-0.5 rounded-full bg-primary px-1.5 text-[8.5px] font-bold uppercase tracking-wide text-on-primary">
                     ATM
                   </span>
                 )}
@@ -411,7 +411,7 @@ export default function BuildupView() {
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="flex items-center gap-1 rounded-md border border-blue-100 bg-blue-50/60 px-2.5 py-1.5 text-[11.5px] font-medium text-blue-600 hover:bg-blue-50"
+            className="flex items-center gap-1 rounded-md border border-primary-100 bg-primary-50/60 px-2.5 py-1.5 text-[11.5px] font-medium text-primary-600 hover:bg-primary-50"
           >
             <CircleHelp size={13} /> How to read Buildups
           </button>
@@ -427,7 +427,7 @@ export default function BuildupView() {
                 onClick={() => changeIndex(t.id)}
                 className={
                   "rounded-md px-3 py-1.5 text-[12px] font-medium " +
-                  (index === t.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
+                  (index === t.id ? "bg-primary text-on-primary" : "text-slate-500 hover:text-slate-900")
                 }
               >
                 {t.label}
@@ -439,7 +439,7 @@ export default function BuildupView() {
               aria-label="Expiry"
               value={chain.expiry}
               onChange={(e) => changeExpiry(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-[12px] font-medium text-slate-900 outline-none focus:border-blue-400"
+              className="rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-[12px] font-medium text-slate-900 outline-none focus:border-primary-400"
             >
               {chain.expiries.map((e) => (
                 <option key={e} value={e}>
@@ -485,7 +485,7 @@ export default function BuildupView() {
                 <button
                   type="button"
                   onClick={() => changeRange({ kind: "prev" })}
-                  className="mt-3 rounded-md border border-blue-200 px-3 py-1.5 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
+                  className="mt-3 rounded-md border border-primary-200 px-3 py-1.5 text-[12px] font-medium text-primary-600 hover:bg-primary-50"
                 >
                   Back to since previous close
                 </button>
@@ -515,7 +515,7 @@ export default function BuildupView() {
                           onClick={() => setBasis(id)}
                           className={
                             "rounded-md px-2.5 py-1 text-[11.5px] font-medium " +
-                            (basis === id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")
+                            (basis === id ? "bg-primary text-on-primary" : "text-slate-500 hover:text-slate-900")
                           }
                         >
                           {text}

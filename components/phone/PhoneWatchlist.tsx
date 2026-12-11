@@ -37,12 +37,12 @@ export default function PhoneWatchlist() {
       <div className="flex h-[var(--tab-strip)] items-center gap-1.5">
         <div role="tablist" aria-label="Watchlists" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
           {names.map((n) => (
-            <button key={n} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => (setCurrent(n), setEditing(false), setConfirmDelete(false), setConfirmReset(false))} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-blue-600 bg-accent text-white" : "border-slate-200 bg-surface text-slate-600")}>
+            <button key={n} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => (setCurrent(n), setEditing(false), setConfirmDelete(false), setConfirmReset(false))} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-primary-600 bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-600")}>
               {n}
             </button>
           ))}
         </div>
-        <button type="button" data-compact onClick={() => (setCreating((v) => !v), setCreateError(null))} aria-expanded={creating} data-testid="wl-new" className="flex h-[var(--chip-h)] shrink-0 items-center gap-1 rounded-full border border-dashed border-blue-300 px-3 text-[13px] font-medium text-blue-700">
+        <button type="button" data-compact onClick={() => (setCreating((v) => !v), setCreateError(null))} aria-expanded={creating} data-testid="wl-new" className="flex h-[var(--chip-h)] shrink-0 items-center gap-1 rounded-full border border-dashed border-primary-300 px-3 text-[13px] font-medium text-primary-700">
           <Plus size={13} aria-hidden /> New list
         </button>
       </div>
@@ -66,8 +66,8 @@ export default function PhoneWatchlist() {
             Name of the new list
           </label>
           <div className="flex gap-2">
-            <input id="wl-name" data-testid="wl-name" value={newName} maxLength={MAX_LIST_NAME} onChange={(e) => (setNewName(e.target.value), setCreateError(null))} placeholder="e.g. Banks" className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-[14px] outline-none focus:border-blue-400" />
-            <button type="submit" data-testid="wl-create" className="min-h-[44px] rounded-lg bg-accent px-4 text-[13px] font-semibold text-white">
+            <input id="wl-name" data-testid="wl-name" value={newName} maxLength={MAX_LIST_NAME} onChange={(e) => (setNewName(e.target.value), setCreateError(null))} placeholder="e.g. Banks" className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-[14px] outline-none focus:border-primary-400" />
+            <button type="submit" data-testid="wl-create" className="min-h-[44px] rounded-lg bg-primary px-4 text-[13px] font-semibold text-on-primary">
               Create
             </button>
           </div>
@@ -81,7 +81,7 @@ export default function PhoneWatchlist() {
         </span>
         <span className="flex items-center gap-2">
         {active === PRIMARY_LIST && (
-          <button type="button" data-compact data-testid="wl-reset" onClick={() => setConfirmReset((v) => !v)} aria-expanded={confirmReset} className="rounded-md px-2 py-1 text-[13px] font-medium text-blue-700">
+          <button type="button" data-compact data-testid="wl-reset" onClick={() => setConfirmReset((v) => !v)} aria-expanded={confirmReset} className="rounded-md px-2 py-1 text-[13px] font-medium text-primary-700">
             Reset to starter list
           </button>
         )}
@@ -103,7 +103,7 @@ export default function PhoneWatchlist() {
             )}
           </span>
         )}
-        <button type="button" data-compact onClick={() => (setEditing((v) => !v), setConfirmDelete(false))} aria-pressed={editing} data-testid="wl-edit" className={"flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium " + (editing ? "bg-blue-50 text-blue-700" : "text-blue-700")}>
+        <button type="button" data-compact onClick={() => (setEditing((v) => !v), setConfirmDelete(false))} aria-pressed={editing} data-testid="wl-edit" className={"flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium " + (editing ? "bg-primary-50 text-primary-700" : "text-primary-700")}>
           <Pencil size={13} aria-hidden /> {editing ? "Done" : "Edit"}
         </button>
         </span>
@@ -115,7 +115,7 @@ export default function PhoneWatchlist() {
             Replace {PRIMARY_LIST} with the starter list ({STARTER_WATCHLIST_NAMES})? Your other lists are not changed.
           </p>
           <div className="flex gap-2">
-            <button type="button" data-testid="wl-reset-confirm" onClick={() => (resetWatchlist(), setConfirmReset(false), setEditing(false))} className="min-h-[44px] flex-1 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white">
+            <button type="button" data-testid="wl-reset-confirm" onClick={() => (resetWatchlist(), setConfirmReset(false), setEditing(false))} className="min-h-[44px] flex-1 rounded-lg bg-primary px-3 text-[13px] font-semibold text-on-primary">
               Reset
             </button>
             <button type="button" data-testid="wl-reset-cancel" onClick={() => setConfirmReset(false)} className="min-h-[44px] flex-1 rounded-lg border border-slate-200 px-3 text-[13px] font-medium text-slate-700">
@@ -249,8 +249,8 @@ function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: 
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">
                     {r.kind !== "equity" && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-500">{r.kind === "etf" ? "ETF" : "Index"}</span>}
-                    {r.fno && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">F&amp;O</span>}
-                    <span className="text-[12px] font-semibold text-blue-600">{have ? "Added" : "Add"}</span>
+                    {r.fno && <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-on-accent">F&amp;O</span>}
+                    <span className="text-[12px] font-semibold text-primary-600">{have ? "Added" : "Add"}</span>
                   </span>
                 </button>
               </li>
@@ -258,7 +258,7 @@ function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: 
           })}
           {more && !expanded && (
             <li>
-              <button type="button" data-testid="wl-show-more" onClick={() => setExpanded(true)} className="flex min-h-[48px] w-full items-center justify-center text-[13px] font-semibold text-blue-600">
+              <button type="button" data-testid="wl-show-more" onClick={() => setExpanded(true)} className="flex min-h-[48px] w-full items-center justify-center text-[13px] font-semibold text-primary-600">
                 Show more
               </button>
             </li>

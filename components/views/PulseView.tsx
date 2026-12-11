@@ -20,9 +20,9 @@ export default function PulseView() {
   ];
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-4">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-primary-50 to-surface p-4">
         <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
-          <Zap size={16} className="text-blue-600" /> Zestoxx Pulse
+          <Zap size={16} className="text-primary-600" /> Zestoxx Pulse
         </h2>
         <p className="mt-1 text-[12px] text-slate-500">
           One composite score per symbol, worked out from live price data only.
@@ -41,7 +41,7 @@ export default function PulseView() {
                 setSelected(r.id);
                 setActiveView("trade");
               }}
-              className="cursor-pointer rounded-xl border border-slate-200 bg-surface p-4 hover:border-blue-200"
+              className="cursor-pointer rounded-xl border border-slate-200 bg-surface p-4 hover:border-primary-200"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -65,7 +65,7 @@ export default function PulseView() {
               </div>
               {p.state === "ok" && (
                 <>
-                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-blue-50">
+                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-primary-50">
                     <div className="h-full rounded-full" style={{ width: `${p.result.score}%`, background: tone }} />
                   </div>
                   <div className="mt-2 flex justify-between text-[10.5px] text-slate-400">

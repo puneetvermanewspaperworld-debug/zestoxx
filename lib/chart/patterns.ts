@@ -1,4 +1,5 @@
 import type { Candle } from "../types";
+import { CHART_LINES } from "../theme/tokens";
 
 /**
  * Candlestick patterns, as shapes. Each rule below describes what ONE candle (or a pair) looks like and nothing else: there is no
@@ -63,7 +64,7 @@ export interface PatternMark {
   color: string;
   text: string;
 }
-export const MARK_COLOR = "#64748b";
+export const MARK_COLOR: string = CHART_LINES.mark;
 
 /** The marks for the latest MAX_MARKED bars: one neutral grey circle above the bar, with the pattern's name. */
 export function patternMarks(bars: readonly (Candle & { t: number })[], found: readonly (PatternId | null)[]): PatternMark[] {

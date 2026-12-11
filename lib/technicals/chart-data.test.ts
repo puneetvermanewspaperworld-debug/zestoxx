@@ -104,9 +104,9 @@ test("chartColors: every line reads against the chart's background in the light 
     }
   }
   assert.notEqual(chartColors("dark", true).up, chartColors("dark", false).up);
-  assert.equal(chartColors("dark", true).up, "#56b4e9");
-  assert.equal(chartColors("light", true).down, "#e2792a");
-  assert.equal(chartColors("dark", false).down, "#F87171");
+  assert.equal(chartColors("dark", true).up, "#5AA3F8");
+  assert.equal(chartColors("light", true).down, "#7A0C3C");
+  assert.equal(chartColors("dark", false).down, "#FB7185");
 });
 
 import fs from "node:fs";

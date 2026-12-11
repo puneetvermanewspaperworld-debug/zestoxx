@@ -29,7 +29,7 @@ export default function DashboardView() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-5">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-primary-50 to-surface p-5">
         {/* on a phone the eye is here too, since this card shows the balance and the profit and loss */}
         <div className="mb-2 hidden justify-end phone:flex">
           <PrivacyEye />
@@ -73,7 +73,7 @@ export default function DashboardView() {
             </h3>
             <button
               onClick={() => setActiveView("trade")}
-              className="text-[11.5px] font-medium text-blue-600 hover:underline"
+              className="text-[11.5px] font-medium text-primary-600 hover:underline"
             >
               Open chart →
             </button>
@@ -96,7 +96,7 @@ export default function DashboardView() {
             <h3 className="font-display text-[13px] font-semibold text-slate-900">Watchlist</h3>
             <button
               onClick={() => setActiveView("trade")}
-              className="text-[11.5px] font-medium text-blue-600 hover:underline"
+              className="text-[11.5px] font-medium text-primary-600 hover:underline"
             >
               View all →
             </button>
@@ -134,7 +134,7 @@ export default function DashboardView() {
             <h3 className="font-display text-[13px] font-semibold text-slate-900">Latest News</h3>
             <button
               onClick={() => setActiveView("news")}
-              className="text-[11.5px] font-medium text-blue-600 hover:underline"
+              className="text-[11.5px] font-medium text-primary-600 hover:underline"
             >
               More →
             </button>

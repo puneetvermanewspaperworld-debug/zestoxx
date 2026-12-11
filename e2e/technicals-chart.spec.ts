@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openApp, phone } from "./action-helpers";
 import { candlesFor, dailyScenario, intradayScenario, runScenario } from "./technicals-fixtures";
 import { withTheme } from "./theme-helpers";
+import { BRAND, CHART_LINES, DIRECTION } from "../lib/theme/tokens";
 
 /**
  * The small candle chart at the top of Technicals, on the hand-built candle feed of technicals-fixtures.ts. The chart is a canvas, so what it draws is read two
@@ -220,11 +221,11 @@ test.describe("technicals chart colours", () => {
     await expect(chart.locator("canvas").first()).toBeVisible();
     await expect(chart).toHaveAttribute("data-theme", "light");
     await expect(chart).toHaveAttribute("data-colour-blind", "false");
-    await expect(chart).toHaveAttribute("data-up", "#34D399");
-    await expect(chart).toHaveAttribute("data-down", "#F87171");
+    await expect(chart).toHaveAttribute("data-up", DIRECTION.normal.light.up);
+    await expect(chart).toHaveAttribute("data-down", DIRECTION.normal.light.down);
     await page.waitForTimeout(300);
-    expect(await countNear(page, "#34D399", 24), "up candles drawn").toBeGreaterThan(20);
-    expect(await countNear(page, "#F87171", 24), "down candles drawn").toBeGreaterThan(20);
+    expect(await countNear(page, DIRECTION.normal.light.up, 24), "up candles drawn").toBeGreaterThan(20);
+    expect(await countNear(page, DIRECTION.normal.light.down, 24), "down candles drawn").toBeGreaterThan(20);
   });
 
   test("dark look: dark chart colours, a card that is dark, and the candles and average lines readable on it", async ({ page }) => {
@@ -233,46 +234,46 @@ test.describe("technicals chart colours", () => {
     const chart = page.getByTestId("tech-chart");
     await expect(chart.locator("canvas").first()).toBeVisible();
     await expect(chart).toHaveAttribute("data-theme", "dark");
-    await expect(chart).toHaveAttribute("data-background", "#0e1626");
+    await expect(chart).toHaveAttribute("data-background", BRAND.charcoal);
     const bg = await page.getByTestId("tech-chart-card").evaluate((el) => getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number));
     expect(bg[0] + bg[1] + bg[2], "the card is dark").toBeLessThan(200);
     await page.waitForTimeout(300);
-    expect(await countNear(page, "#34D399", 24)).toBeGreaterThan(20);
-    expect(await countNear(page, "#F87171", 24)).toBeGreaterThan(20);
-    // the 5-bar average's own colour in the dark look (amber), drawn
-    expect(await countNear(page, "#fbbf24", 50), "the 5-bar average line").toBeGreaterThan(10);
+    expect(await countNear(page, DIRECTION.normal.dark.up, 24)).toBeGreaterThan(20);
+    expect(await countNear(page, DIRECTION.normal.dark.down, 24)).toBeGreaterThan(20);
+    // the 5-bar average's own colour (the orange indicator line), drawn
+    expect(await countNear(page, CHART_LINES.avg5, 50), "the 5-bar average line").toBeGreaterThan(10);
     // the legend text is readable on the dark card: light text
     const legend = await page.getByTestId("legend-avg-20").evaluate((el) => getComputedStyle(el).color.match(/\d+/g)!.map(Number));
     expect(legend[0] + legend[1] + legend[2], "light text").toBeGreaterThan(300);
     await page.getByTestId("tech-chart-card").screenshot({ path: "test-results/technicals-chart/dark-390.png" });
   });
 
-  test("colour-blind look: up is blue and down is orange on the candles, on a light and on a dark chart, and no normal green or red is left", async ({ page }) => {
+  test("colour-blind look: up is blue and down is wine on the candles, on a light and on a dark chart, and no normal green or red is left", async ({ page }) => {
     await withTheme(page, { colourBlind: true });
     await open(page);
     const chart = page.getByTestId("tech-chart");
     await expect(chart.locator("canvas").first()).toBeVisible();
     await expect(chart).toHaveAttribute("data-colour-blind", "true");
-    await expect(chart).toHaveAttribute("data-up", "#2e8bc6");
-    await expect(chart).toHaveAttribute("data-down", "#e2792a");
+    await expect(chart).toHaveAttribute("data-up", DIRECTION.cb.light.up);
+    await expect(chart).toHaveAttribute("data-down", DIRECTION.cb.light.down);
     await page.waitForTimeout(300);
-    expect(await countNear(page, "#2e8bc6", 24)).toBeGreaterThan(20);
-    expect(await countNear(page, "#e2792a", 24)).toBeGreaterThan(20);
-    expect(await countNear(page, "#34D399", 24)).toBe(0);
-    expect(await countNear(page, "#F87171", 24)).toBe(0);
+    expect(await countNear(page, DIRECTION.cb.light.up, 24)).toBeGreaterThan(20);
+    expect(await countNear(page, DIRECTION.cb.light.down, 24)).toBeGreaterThan(20);
+    expect(await countNear(page, DIRECTION.normal.light.up, 24)).toBe(0);
+    expect(await countNear(page, DIRECTION.normal.light.down, 24)).toBe(0);
   });
 
-  test("colour-blind and dark together: the brighter blue and orange", async ({ page }) => {
+  test("colour-blind and dark together: the brighter blue and rose", async ({ page }) => {
     await withTheme(page, { colourBlind: true, mode: "dark" });
     await open(page);
     const chart = page.getByTestId("tech-chart");
     await expect(chart.locator("canvas").first()).toBeVisible();
     await expect(chart).toHaveAttribute("data-theme", "dark");
-    await expect(chart).toHaveAttribute("data-up", "#56b4e9");
-    await expect(chart).toHaveAttribute("data-down", "#ff8a3d");
+    await expect(chart).toHaveAttribute("data-up", DIRECTION.cb.dark.up);
+    await expect(chart).toHaveAttribute("data-down", DIRECTION.cb.dark.down);
     await page.waitForTimeout(300);
-    expect(await countNear(page, "#56b4e9", 24)).toBeGreaterThan(20);
-    expect(await countNear(page, "#ff8a3d", 24)).toBeGreaterThan(20);
+    expect(await countNear(page, DIRECTION.cb.dark.up, 24)).toBeGreaterThan(20);
+    expect(await countNear(page, DIRECTION.cb.dark.down, 24)).toBeGreaterThan(20);
     await page.getByTestId("chart-chip-pivots").click();
     await page.waitForTimeout(300);
     await page.getByTestId("tech-chart-card").screenshot({ path: "test-results/technicals-chart/dark-cb-pivots-390.png" });

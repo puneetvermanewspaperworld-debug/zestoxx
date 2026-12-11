@@ -30,7 +30,7 @@ function Toggle<T extends string>({ label, value, options, onChange }: { label: 
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={"rounded px-2.5 py-1 text-[11.5px] font-medium " + (value === o.id ? "bg-accent text-white" : "text-slate-500 hover:text-slate-900")}
+          className={"rounded px-2.5 py-1 text-[11.5px] font-medium " + (value === o.id ? "bg-primary text-on-primary" : "text-slate-500 hover:text-slate-900")}
         >
           {o.text}
         </button>
@@ -112,7 +112,7 @@ export default function FiiDiiView() {
     return (
       <div className="rounded-xl border border-slate-200 bg-surface p-4">
         <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
-          <Landmark size={16} className="text-blue-600" /> FII / DII Activity
+          <Landmark size={16} className="text-primary-600" /> FII / DII Activity
         </h2>
         <p data-testid="no-data" className="mt-3 text-[15px] font-medium text-slate-800">Data not available yet</p>
         <p className="mt-1 text-[12px] text-slate-600">
@@ -135,10 +135,10 @@ export default function FiiDiiView() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-4">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-primary-50 to-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
-            <Landmark size={16} className="text-blue-600" /> FII / DII Activity
+            <Landmark size={16} className="text-primary-600" /> FII / DII Activity
           </h2>
           {cash && (
             <span data-testid="data-date" className="flex items-center gap-1.5 text-[12px] text-slate-700">
@@ -180,7 +180,7 @@ export default function FiiDiiView() {
       </div>
 
       {nCash < HISTORY_TARGET && (
-        <p role="note" data-testid="history-building" className="rounded-lg border-l-2 border-sky-400 bg-sky-50 px-3 py-2 text-[12px] leading-snug text-slate-700">
+        <p role="note" data-testid="history-building" className="rounded-lg border-l-2 border-primary-400 bg-primary-50 px-3 py-2 text-[12px] leading-snug text-slate-700">
           <b>History is building.</b> {plural(nCash, "day")} of cash figures {nCash === 1 ? "is" : "are"} stored so far. NSE&apos;s cash source returns only the latest day, so earlier
           days cannot be filled in; each new day is added after the close. Missing days are shown as missing, never as zero.
         </p>
@@ -239,7 +239,7 @@ export default function FiiDiiView() {
               </thead>
               <tbody>
                 {[...rows].reverse().map((r) => (
-                  <tr key={r.key} className="border-b border-blue-50 hover:bg-slate-50" data-missing={r.missing ? "true" : undefined}>
+                  <tr key={r.key} className="border-b border-primary-50 hover:bg-slate-50" data-missing={r.missing ? "true" : undefined}>
                     <td className="px-2.5 py-2 font-medium text-slate-900 md:px-3">
                       <div className="whitespace-nowrap">{r.label}</div>
                       {r.partial && !r.missing && (

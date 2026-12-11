@@ -75,12 +75,12 @@ function DesktopAlertsView() {
               onChange={(e) => setTarget(e.target.value)}
               type="number"
               placeholder={live[symbol]?.toFixed(2)}
-              className="mt-0.5 block w-32 phone:min-h-[44px] rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[12.5px] text-slate-900 outline-none focus:border-blue-400"
+              className="mt-0.5 block w-32 phone:min-h-[44px] rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[12.5px] text-slate-900 outline-none focus:border-primary-400"
             />
           </div>
           <button
             onClick={addAlert}
-            className="phone:min-h-[44px] phone:min-w-[44px] rounded-md bg-accent px-3 py-1.5 text-[12.5px] font-semibold text-white hover:opacity-90"
+            className="phone:min-h-[44px] phone:min-w-[44px] rounded-md bg-primary px-3 py-1.5 text-[12.5px] font-semibold text-on-primary hover:opacity-90"
           >
             Create Alert
           </button>

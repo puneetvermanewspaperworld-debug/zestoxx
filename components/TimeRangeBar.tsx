@@ -26,10 +26,10 @@ export interface RangeSpan {
 const THUMB =
   "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-[18px] [&::-webkit-slider-thumb]:w-[18px] " +
   "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 " +
-  "[&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-accent [&::-webkit-slider-thumb]:shadow-md " +
+  "[&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow-md " +
   "[&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-[18px] [&::-moz-range-thumb]:w-[18px] " +
   "[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white " +
-  "[&::-moz-range-thumb]:bg-accent";
+  "[&::-moz-range-thumb]:bg-primary";
 
 /** Two thumbs on one track: start and end, at least one minute apart. */
 function DualRange({
@@ -56,7 +56,7 @@ function DualRange({
     <div className="relative h-8">
       <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-slate-200" />
       <div
-        className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-blue-500"
+        className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-primary-500"
         style={{ left: `${pct(from)}%`, width: `${Math.max(0, pct(to) - pct(from))}%` }}
       />
       <input
@@ -90,7 +90,7 @@ const chip = (on: boolean, disabled: boolean) =>
   (disabled
     ? "cursor-not-allowed text-slate-300"
     : on
-      ? "bg-accent text-white"
+      ? "bg-primary text-on-primary"
       : "text-slate-500 hover:text-slate-900");
 
 /**
@@ -192,7 +192,7 @@ export default function TimeRangeBar({
                 min={toHHMM(min)}
                 max={toHHMM(max)}
                 onChange={typed("from")}
-                className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 font-mono text-[12px] text-slate-900 outline-none focus:border-blue-400"
+                className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 font-mono text-[12px] text-slate-900 outline-none focus:border-primary-400"
               />
             </label>
             <span className="hidden sm:inline">
@@ -206,7 +206,7 @@ export default function TimeRangeBar({
                 min={toHHMM(min)}
                 max={toHHMM(max)}
                 onChange={typed("to")}
-                className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 font-mono text-[12px] text-slate-900 outline-none focus:border-blue-400"
+                className="rounded-md border border-slate-200 bg-surface px-1.5 py-1 font-mono text-[12px] text-slate-900 outline-none focus:border-primary-400"
               />
             </label>
           </div>

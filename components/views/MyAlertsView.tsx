@@ -106,7 +106,7 @@ export default function MyAlertsView() {
         <p className="mt-1 text-[12px] leading-snug text-slate-500">
           They are kept in this browser only, and they ask the market for nothing. Price alerts set with Set alert on a symbol are separate: they are saved with your account.
         </p>
-        <Link href="/app/alerts" data-testid="my-alerts-other" className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-blue-600 underline underline-offset-2">
+        <Link href="/app/alerts" data-testid="my-alerts-other" className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-primary-600 underline underline-offset-2">
           Open the price alerts saved with your account
         </Link>
       </div>

@@ -1,4 +1,5 @@
 import { rsiSeries } from "../indicators";
+import { CHART_LINES, DIRECTION, INDICATOR } from "../theme/tokens";
 import { PATTERNS, PATTERNS_NOTE, detectPatterns } from "./patterns";
 import type { Candle } from "../types";
 
@@ -179,9 +180,10 @@ export const MAX_PERIOD = 500;
 const period = (key: string, label: string, def: number, max = MAX_PERIOD): StudyParam => ({ key, label, def, min: 1, max, integer: true, step: 1 });
 const mult = (key: string, label: string, def: number): StudyParam => ({ key, label, def, min: 0.1, max: 10, integer: false, step: 0.1 });
 
-const UP = "#10b981";
-const DOWN = "#f43f5e";
-const C = ["#f59e0b", "#2563eb", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16"];
+// a histogram's up and down are the candles' own colours (tokens: DIRECTION); the lines take the indicator palette, which reads on a light and a dark chart
+const UP = DIRECTION.normal.light.up;
+const DOWN = DIRECTION.normal.light.down;
+const C: readonly string[] = INDICATOR;
 /** Colours handed to the lines of single-line studies in turn, so two moving averages do not look alike. */
 export const INSTANCE_COLORS = C;
 
@@ -334,7 +336,7 @@ export const STUDIES: StudyDef[] = [
     placement: "overlay",
     needs: "volume",
     params: [],
-    outputs: [{ key: "volume", label: "Volume", color: "#94a3b8", kind: "histogram" }],
+    outputs: [{ key: "volume", label: "Volume", color: CHART_LINES.volume, kind: "histogram" }],
     compute: (b) => ({ volume: b.map((x) => x.volume) }),
   },
   {

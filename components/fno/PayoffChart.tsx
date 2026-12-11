@@ -174,7 +174,7 @@ export default function PayoffChart({ P, m, st, sc, exitSpot, days, dIV, onPick 
         })}
       </svg>
       <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-600">
-        <li className="flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-accent" />At expiry, after charges</li>
+        <li className="flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-primary" />At expiry, after charges</li>
         {showExit && <li className="flex items-center gap-1.5"><i className="inline-block h-0 w-4 border-t-2 border-dashed border-amber-500" />On your exit day</li>}
         <li className="flex items-center gap-1.5"><i className="inline-block h-0 w-4 border-t-2 border-dotted border-slate-400" />Before charges</li>
         <li className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full border-2 border-slate-900 bg-surface" />Breakeven</li>

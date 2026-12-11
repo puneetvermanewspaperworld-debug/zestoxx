@@ -119,10 +119,10 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
           </div>
         </FormCard>
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" data-testid="result-orders" onClick={() => onLeave("/app/orders?tab=gtt")} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
+          <button type="button" data-testid="result-orders" onClick={() => onLeave("/app/orders?tab=gtt")} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-primary-700">
             View GTT orders
           </button>
-          <button type="button" data-testid="result-portfolio" onClick={() => onLeave("/app/portfolio?tab=holdings")} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
+          <button type="button" data-testid="result-portfolio" onClick={() => onLeave("/app/portfolio?tab=holdings")} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-primary-700">
             View in Portfolio
           </button>
         </div>
@@ -161,11 +161,11 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
           </div>
         </FormCard>
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" data-testid="result-orders" onClick={() => onLeave(`/app/orders?tab=${result.status === "filled" ? "executed" : "open"}`)} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
+          <button type="button" data-testid="result-orders" onClick={() => onLeave(`/app/orders?tab=${result.status === "filled" ? "executed" : "open"}`)} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-primary-700">
             View in Orders
           </button>
           {result.status === "filled" && (
-            <button type="button" data-testid="result-portfolio" onClick={() => onLeave(`/app/portfolio?tab=${result.side === "buy" ? "positions" : "holdings"}`)} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
+            <button type="button" data-testid="result-portfolio" onClick={() => onLeave(`/app/portfolio?tab=${result.side === "buy" ? "positions" : "holdings"}`)} className="h-11 rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-primary-700">
               View in Portfolio
             </button>
           )}
@@ -230,7 +230,7 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
             <Choice label="Validity" value={validity} onChange={(v) => (setValidity(v), setError(null))} options={[{ id: "day", label: "Day", testId: "validity-day" }, { id: "date", label: "Until a date", testId: "validity-date" }]} />
             {validity === "date" && (
               <div className="mt-2">
-                <input type="date" aria-label="Valid until" data-testid="order-expiry" value={expiry} min={bounds.min} max={bounds.max} onChange={(e) => (setExpiry(e.target.value), setError(null))} className="min-h-[44px] w-full rounded-md border border-slate-200 bg-surface px-3 font-mono text-slate-900 outline-none focus:border-blue-500" />
+                <input type="date" aria-label="Valid until" data-testid="order-expiry" value={expiry} min={bounds.min} max={bounds.max} onChange={(e) => (setExpiry(e.target.value), setError(null))} className="min-h-[44px] w-full rounded-md border border-slate-200 bg-surface px-3 font-mono text-slate-900 outline-none focus:border-primary-500" />
               </div>
             )}
           </FormRow>

@@ -10,7 +10,7 @@ export default function LegalLinks() {
       <ul>
         {LEGAL_PAGES.map((p) => (
           <li key={p.href}>
-            <Link href={p.href} className="flex min-h-[44px] items-center text-[13px] text-accent hover:underline">
+            <Link href={p.href} className="flex min-h-[44px] items-center text-[13px] text-primary-600 hover:underline">
               {p.title}
             </Link>
           </li>

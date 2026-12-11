@@ -25,7 +25,7 @@ export function ToolRail({ api, open, onToggle, favs, onToggleFav, menu }: { /**
         <button type="button" aria-label={`Drawing actions: ${menu.count} ${menu.count === 1 ? "drawing" : "drawings"}`} data-testid="rail-menu" onClick={menu.onOpen} className={tap44(false) + " pointer-events-auto relative shrink-0 bg-surface/95 shadow ring-1 ring-slate-200"}>
           <ListChecks size={18} aria-hidden />
           {menu.count > 0 && (
-            <span data-testid="rail-menu-count" className="pointer-events-none absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-white">
+            <span data-testid="rail-menu-count" className="pointer-events-none absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-on-primary">
               {menu.count}
             </span>
           )}

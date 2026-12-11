@@ -21,7 +21,7 @@ export interface ActionFooter {
 export default function ActionScreen({ label, symbol, onBack, strip, children, footer, testId = "action-screen" }: { label: string; symbol: string; onBack: () => void; strip?: React.ReactNode; children: React.ReactNode; footer?: ActionFooter; testId?: string }) {
   const panel = useRef<HTMLDivElement | null>(null);
   useDialogFocus(panel, onBack);
-  const tone = { buy: "bg-up-600", sell: "bg-down-600", primary: "bg-accent" }[footer?.tone ?? "primary"];
+  const tone = { buy: "bg-up-600", sell: "bg-down-600", primary: "bg-primary" }[footer?.tone ?? "primary"];
   return (
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${label} ${symbol}`} data-testid={testId} className="zx-app fixed inset-0 z-[80] flex flex-col bg-slate-100 outline-none">
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-slate-200 bg-surface pl-1 pr-3">

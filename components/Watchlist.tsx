@@ -99,17 +99,17 @@ export default function Watchlist({ watchlist, selected, onSelect, onAdd, onRemo
                     setQ("");
                     setRemote([]);
                   }}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[12px] text-slate-900 hover:bg-blue-50"
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[12px] text-slate-900 hover:bg-primary-50"
                 >
                   <span className="min-w-0">
                     <span className="block">{o.id}</span>
                     <span className="block truncate text-[10.5px] text-slate-400">{nameOf(o.id, { [o.id]: o.name })}</span>
                   </span>
-                  <Plus size={13} className="shrink-0 text-blue-600" />
+                  <Plus size={13} className="shrink-0 text-primary-600" />
                 </button>
               ))}
               {more && !expanded && (
-                <button type="button" data-testid="sidebar-show-more" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-center text-[12px] font-semibold text-blue-600 hover:bg-blue-50">
+                <button type="button" data-testid="sidebar-show-more" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-center text-[12px] font-semibold text-primary-600 hover:bg-primary-50">
                   Show more
                 </button>
               )}
@@ -132,7 +132,7 @@ export default function Watchlist({ watchlist, selected, onSelect, onAdd, onRemo
               className={
                 "group mb-1 flex items-center justify-between rounded-md px-2.5 py-2 " +
                 (canSelect ? "cursor-pointer " : "") +
-                (isSel ? "bg-blue-50 ring-1 ring-blue-200" : canSelect ? "hover:bg-slate-50" : "")
+                (isSel ? "bg-primary-50 ring-1 ring-primary-200" : canSelect ? "hover:bg-slate-50" : "")
               }
             >
               <div className="min-w-0">

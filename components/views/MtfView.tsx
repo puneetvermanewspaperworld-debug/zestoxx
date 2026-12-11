@@ -53,7 +53,7 @@ function Field({
       <label htmlFor={id} className="text-[11.5px] font-medium text-slate-600">
         {label}
       </label>
-      <div className="mt-0.5 flex items-center rounded-md border border-slate-200 bg-slate-50 focus-within:border-blue-400">
+      <div className="mt-0.5 flex items-center rounded-md border border-slate-200 bg-slate-50 focus-within:border-primary-400">
         <input
           id={id}
           type="number"
@@ -98,7 +98,7 @@ function StockSearch({ symbol, onPick }: { symbol: string; onPick: (s: string, n
       <label htmlFor="mtf-search" className="text-[11.5px] font-medium text-slate-600">
         Stock
       </label>
-      <div className="mt-0.5 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 focus-within:border-blue-400">
+      <div className="mt-0.5 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 focus-within:border-primary-400">
         <Search size={14} className="text-slate-400" />
         <input
           id="mtf-search"
@@ -215,9 +215,9 @@ export default function MtfView() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-blue-50 to-surface p-4">
+      <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-primary-50 to-surface p-4">
         <h2 className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-slate-900">
-          <Percent size={16} className="text-blue-600" /> MTF calculator
+          <Percent size={16} className="text-primary-600" /> MTF calculator
         </h2>
         <p className="mt-1 text-[12px] text-slate-500">
           See what a delivery trade looks like with and without a broker&apos;s margin funding. Informational only: nothing here places an
@@ -228,7 +228,7 @@ export default function MtfView() {
           aria-expanded={how}
           aria-controls="mtf-how"
           onClick={() => setHow((v) => !v)}
-          className="mt-3 rounded-md border border-blue-200 bg-surface px-3 py-2 text-[12.5px] font-semibold text-blue-700 hover:bg-blue-50"
+          className="mt-3 rounded-md border border-primary-200 bg-surface px-3 py-2 text-[12.5px] font-semibold text-primary-700 hover:bg-primary-50"
         >
           See how MTF works
         </button>

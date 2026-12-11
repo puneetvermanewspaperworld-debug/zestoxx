@@ -240,7 +240,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       await expect(page.getByTestId("chain-view-greeks")).toHaveAttribute("aria-checked", "true");
       await expect(page.locator('[data-head="1"]', { hasText: /^IV$/ })).toHaveCount(2);
       const colour = await page.locator('[data-col="iv"][data-k="1500"][data-t="CE"]').evaluate((e) => getComputedStyle(e).color);
-      expect(colour).toBe("rgb(100, 116, 139)"); // #64748b
+      expect(colour).toBe("rgb(98, 98, 109)"); // #62626d, the chain's quiet grey (CHAIN.light.quiet)
       const s = await page.getByTestId("chain-strike-1500").boundingBox();
       expect(Math.abs(s!.x + s!.width / 2 - w / 2)).toBeLessThanOrEqual(3);
     });

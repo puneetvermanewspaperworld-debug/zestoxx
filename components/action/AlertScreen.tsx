@@ -69,7 +69,7 @@ export default function AlertScreen({ symbol, editId, onClose, onLeave }: { symb
             {done.what !== "deleted" && <p className="text-[12px] text-slate-500">It fires once, as a message, while Zestoxx is open.</p>}
           </div>
         </FormCard>
-        <button type="button" data-testid="result-alert-list" onClick={() => onLeave("/app/orders?tab=alerts")} className="h-11 w-full rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-blue-700">
+        <button type="button" data-testid="result-alert-list" onClick={() => onLeave("/app/orders?tab=alerts")} className="h-11 w-full rounded-lg border border-slate-300 bg-surface text-[14px] font-medium text-primary-700">
           View alerts
         </button>
       </ActionScreen>

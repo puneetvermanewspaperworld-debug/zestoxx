@@ -153,12 +153,12 @@ test("the dark theme re-colours the chart and everything around it in our own pa
   expect(await setting(page, "theme")).toBe("dark");
   // the surrounding controls and the open menu are dark too (not white)
   const panel = await page.getByTestId("settings-sheet").locator("> div").last().evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(panel).toBe("rgb(21, 32, 51)"); // THEMES.dark.panel
+  expect(panel).toBe("rgb(42, 42, 50)"); // THEMES.dark.panel, #2A2A32
   await page.keyboard.press("Escape");
   const darkBg = await page.getByTestId("chart-controls").evaluate((e) => getComputedStyle(e.querySelector("button")!).backgroundColor);
   expect(darkBg).not.toBe(lightBg);
   const rootBg = await root.evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(rootBg).toBe("rgb(14, 22, 38)"); // THEMES.dark.background
+  expect(rootBg).toBe("rgb(30, 30, 36)"); // THEMES.dark.background, the charcoal #1E1E24
   // the chart still works in dark: draw
   await page.waitForTimeout(400);
   await placeAt(page, "hline", [[262, 1560]]);

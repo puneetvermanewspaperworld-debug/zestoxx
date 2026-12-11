@@ -43,7 +43,7 @@ function IndexCard({ id, expiryUnderlying }: { id: "NIFTY50" | "BANKNIFTY"; expi
         setSelected(id);
         setActiveView("trade");
       }}
-      className="flex-1 rounded-xl border border-slate-200 bg-surface p-3.5 text-left transition-colors hover:border-blue-300"
+      className="flex-1 rounded-xl border border-slate-200 bg-surface p-3.5 text-left transition-colors hover:border-primary-300"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -107,10 +107,10 @@ function WatchTable({
                   : ((r.ltp - rangeVal) / rangeVal) * 100
                 : null;
             return (
-              <tr key={symbol} className="border-b border-blue-50 hover:bg-slate-50">
+              <tr key={symbol} className="border-b border-primary-50 hover:bg-slate-50">
                 <td className="px-3 py-2.5">
                   {isTradableId(symbol) ? (
-                    <Link href={`/app/trade/${symbol}`} className="font-medium text-blue-600 hover:underline">
+                    <Link href={`/app/trade/${symbol}`} className="font-medium text-primary-600 hover:underline">
                       {symbol}
                     </Link>
                   ) : (
@@ -187,7 +187,7 @@ function PopularGrid({ onOpen }: { onOpen: (l: PopularList) => void }) {
             type="button"
             onClick={() => onOpen(l)}
             className={
-              "rounded-lg border p-3 text-left transition-colors hover:border-blue-300 " +
+              "rounded-lg border p-3 text-left transition-colors hover:border-primary-300 " +
               (l.editorial ? "border-amber-200 bg-amber-50/50" : "border-slate-200 bg-surface")
             }
           >
@@ -234,7 +234,7 @@ function PopularDetail({ list, onBack, onSaved }: { list: PopularList; onBack: (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-4">
         <div className="min-w-0">
-          <button type="button" onClick={onBack} className="mb-1 flex items-center gap-1 text-[11.5px] text-blue-600 hover:underline">
+          <button type="button" onClick={onBack} className="mb-1 flex items-center gap-1 text-[11.5px] text-primary-600 hover:underline">
             <ArrowLeft size={12} /> Popular watchlists
           </button>
           <h3 className="font-display text-[15px] font-semibold text-slate-900">{list.name}</h3>
@@ -252,9 +252,9 @@ function PopularDetail({ list, onBack, onSaved }: { list: PopularList; onBack: (
                     setName(e.target.value);
                     setError(null);
                   }}
-                  className="w-40 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[12px] text-slate-900 outline-none focus:border-blue-400"
+                  className="w-40 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[12px] text-slate-900 outline-none focus:border-primary-400"
                 />
-                <button type="button" onClick={save} className="rounded-md bg-accent px-2.5 py-1.5 text-[12px] font-medium text-white">
+                <button type="button" onClick={save} className="rounded-md bg-primary px-2.5 py-1.5 text-[12px] font-medium text-on-primary">
                   Save
                 </button>
                 <button type="button" onClick={() => setSaving(false)} className="text-[12px] text-slate-500">
@@ -267,7 +267,7 @@ function PopularDetail({ list, onBack, onSaved }: { list: PopularList; onBack: (
             <button
               type="button"
               onClick={() => setSaving(true)}
-              className="flex items-center gap-1 rounded-md border border-blue-200 px-2.5 py-1.5 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
+              className="flex items-center gap-1 rounded-md border border-primary-200 px-2.5 py-1.5 text-[12px] font-medium text-primary-600 hover:bg-primary-50"
             >
               <Plus size={13} /> Save as my watchlist
             </button>
@@ -360,17 +360,17 @@ function AddSymbol({ listName, taken }: { listName: string; taken: string[] }) {
                 setError(err);
                 if (!err) setQ("");
               }}
-              className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-[12px] hover:bg-blue-50"
+              className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-[12px] hover:bg-primary-50"
             >
               <span className="min-w-0">
                 <span className="font-medium text-slate-900">{r.symbol}</span>
                 <span className="ml-2 truncate text-[10.5px] text-slate-400">{r.name}</span>
               </span>
-              <Plus size={13} className="shrink-0 text-blue-600" />
+              <Plus size={13} className="shrink-0 text-primary-600" />
             </button>
           ))}
           {more && !expanded && (
-            <button type="button" data-testid="watchlist-show-more" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-center text-[12px] font-semibold text-blue-600 hover:bg-blue-50">
+            <button type="button" data-testid="watchlist-show-more" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-center text-[12px] font-semibold text-primary-600 hover:bg-primary-50">
               Show more
             </button>
           )}
@@ -462,7 +462,7 @@ function DesktopWatchlistView() {
 
   const tabClass = (on: boolean) =>
     "shrink-0 border-b-2 px-3 py-2.5 text-[12.5px] font-medium whitespace-nowrap " +
-    (on ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-900");
+    (on ? "border-primary-600 text-primary-600" : "border-transparent text-slate-500 hover:text-slate-900");
 
   const submitCreate = () => {
     const err = createList(newName);
@@ -524,7 +524,7 @@ function DesktopWatchlistView() {
               setCreating(true);
               setCreateError(null);
             }}
-            className="flex shrink-0 items-center gap-1 px-3 py-2.5 text-[12.5px] font-medium whitespace-nowrap text-blue-600 hover:underline"
+            className="flex shrink-0 items-center gap-1 px-3 py-2.5 text-[12.5px] font-medium whitespace-nowrap text-primary-600 hover:underline"
           >
             <Plus size={13} /> Create Watchlist
           </button>
@@ -547,9 +547,9 @@ function DesktopWatchlistView() {
                   if (e.key === "Escape") setCreating(false);
                 }}
                 placeholder="Watchlist name"
-                className="w-56 rounded-md border border-slate-200 bg-surface px-2.5 py-1.5 text-[13px] text-slate-900 outline-none focus:border-blue-400"
+                className="w-56 rounded-md border border-slate-200 bg-surface px-2.5 py-1.5 text-[13px] text-slate-900 outline-none focus:border-primary-400"
               />
-              <button type="button" onClick={submitCreate} className="rounded-md bg-accent px-3 py-1.5 text-[12.5px] font-medium text-white">
+              <button type="button" onClick={submitCreate} className="rounded-md bg-primary px-3 py-1.5 text-[12.5px] font-medium text-on-primary">
                 Create
               </button>
               <button type="button" onClick={() => setCreating(false)} className="text-[12.5px] text-slate-500">
@@ -584,7 +584,7 @@ function DesktopWatchlistView() {
                 {confirmReset ? (
                   <span role="alertdialog" aria-label="Reset to starter list" data-testid="wl-reset-panel" className="flex shrink-0 items-center gap-2 text-[12px] text-slate-600">
                     Replace it with {STARTER_WATCHLIST_NAMES}?
-                    <button type="button" data-testid="wl-reset-confirm" onClick={() => (resetWatchlist(), setConfirmReset(false))} className="rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-white">
+                    <button type="button" data-testid="wl-reset-confirm" onClick={() => (resetWatchlist(), setConfirmReset(false))} className="rounded-md bg-primary px-3 py-1.5 text-[12px] font-medium text-on-primary">
                       Reset
                     </button>
                     <button type="button" data-testid="wl-reset-cancel" onClick={() => setConfirmReset(false)} className="text-[12px] text-slate-500">
@@ -592,7 +592,7 @@ function DesktopWatchlistView() {
                     </button>
                   </span>
                 ) : (
-                  <button type="button" data-testid="wl-reset" onClick={() => setConfirmReset(true)} className="shrink-0 text-[12px] font-medium text-blue-600 hover:underline">
+                  <button type="button" data-testid="wl-reset" onClick={() => setConfirmReset(true)} className="shrink-0 text-[12px] font-medium text-primary-600 hover:underline">
                     Reset to starter list
                   </button>
                 )}

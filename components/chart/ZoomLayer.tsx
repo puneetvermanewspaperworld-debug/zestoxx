@@ -40,7 +40,7 @@ export default function ZoomLayer({ chart, onDone }: { chart: IChartApi | null; 
       onPointerCancel={() => setDrag(null)}
     >
       {drag && Math.abs(drag.x1 - drag.x0) >= 2 && (
-        <div data-testid="zoom-box" className="pointer-events-none absolute inset-y-0 border-x-2 border-blue-500 bg-blue-500/15" style={{ left: Math.min(drag.x0, drag.x1), width: Math.abs(drag.x1 - drag.x0) }} />
+        <div data-testid="zoom-box" className="pointer-events-none absolute inset-y-0 border-x-2 border-primary-500 bg-primary-500/15" style={{ left: Math.min(drag.x0, drag.x1), width: Math.abs(drag.x1 - drag.x0) }} />
       )}
       {!drag && (
         <p className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-full bg-black/85 px-3 py-1 text-[11.5px] text-white" data-testid="zoom-hint">

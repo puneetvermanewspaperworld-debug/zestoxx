@@ -36,6 +36,12 @@ export function contrast(a: string, b: string): number {
 }
 
 /** The text colour (white or near-black) that reads best on a background. */
+/** A #rrggbb colour as rgba(), for a chart library that takes no CSS variables (the fills under a line, a faded candle). */
+export const withAlpha = (hex: string, a: number): string => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+};
+
 export const readableOn = (bg: string): string => (contrast("#ffffff", bg) >= contrast("#0b1220", bg) ? "#ffffff" : "#0b1220");
 
 export interface Oklch {
@@ -86,6 +92,7 @@ export type Ramp = Record<Step, string>;
 
 /** "oklch(54.6% 0.245 262.881)" (as Tailwind writes its colours) as #rrggbb. */
 export function oklchToHexFromString(s: string): string {
+  if (/^#[0-9a-fA-F]{6}$/.test(s)) return s; // a colour already written as hex (the brand's own ramps) is itself
   const m = s.match(/^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/);
   if (!m) throw new Error(`not an oklch colour: ${s}`);
   return oklchToHex({ l: Number(m[1]) / 100, c: Number(m[2]), h: Number(m[3]) });

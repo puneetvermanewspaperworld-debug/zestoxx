@@ -70,10 +70,10 @@ export default function Landing() {
     <div className="min-h-full w-full bg-surface text-slate-900">
       <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 md:px-12">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent font-display text-sm font-bold text-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-gradient font-display text-sm font-bold text-ink">
             Z
           </div>
-          <span className="font-display text-lg font-semibold tracking-tight text-blue-600">ZESTOXX</span>
+          <span className="font-display text-lg font-semibold tracking-tight text-primary-600">ZESTOXX</span>
         </div>
         <div className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
           <span className="cursor-pointer hover:text-slate-900" onClick={onEnter}>
@@ -91,10 +91,10 @@ export default function Landing() {
         <div className="mx-auto mb-14 flex max-w-5xl items-center justify-center gap-0 overflow-hidden rounded-2xl border border-slate-200 shadow-2xl shadow-slate-200">
           <div className="hidden w-1/4 shrink-0 bg-slate-50 p-4 text-left sm:block">
             <div className="mb-3 text-xs font-semibold text-slate-400">PULSE</div>
-            <div className="mb-1 font-mono text-2xl font-bold text-blue-600">72</div>
-            <div className="mb-4 text-xs font-medium text-blue-600">Bullish</div>
+            <div className="mb-1 font-mono text-2xl font-bold text-primary-600">72</div>
+            <div className="mb-4 text-xs font-medium text-primary-600">Bullish</div>
             <div className="h-1.5 w-full rounded-full bg-slate-200">
-              <div className="h-full w-3/4 rounded-full bg-accent" />
+              <div className="h-full w-3/4 rounded-full bg-primary" />
             </div>
             <div className="mt-6 text-xs font-semibold text-slate-400">WATCHLIST</div>
             <div className="mt-2 space-y-2">
@@ -141,7 +141,7 @@ export default function Landing() {
               <polyline
                 points="0,60 25,55 50,58 75,42 100,48 125,35 150,40 175,25 200,30 225,18 250,22 275,10 300,15 325,8 350,20 375,12 400,18"
                 fill="none"
-                stroke="var(--color-blue-600)"
+                stroke="var(--color-primary-600)"
                 strokeWidth="2"
               />
             </svg>
@@ -157,12 +157,12 @@ export default function Landing() {
               <span className="font-mono text-emerald-600">+₹871 Cr</span>
             </div>
             <div className="flex h-16 items-end gap-1">
-              <div className="w-2 rounded-t bg-accent" style={{ height: "60%" }} />
+              <div className="w-2 rounded-t bg-primary" style={{ height: "60%" }} />
               <div className="w-2 rounded-t bg-rose-400" style={{ height: "30%" }} />
-              <div className="w-2 rounded-t bg-blue-400" style={{ height: "80%" }} />
-              <div className="w-2 rounded-t bg-accent" style={{ height: "40%" }} />
+              <div className="w-2 rounded-t bg-primary-400" style={{ height: "80%" }} />
+              <div className="w-2 rounded-t bg-primary" style={{ height: "40%" }} />
               <div className="w-2 rounded-t bg-rose-400" style={{ height: "55%" }} />
-              <div className="w-2 rounded-t bg-blue-400" style={{ height: "35%" }} />
+              <div className="w-2 rounded-t bg-primary-400" style={{ height: "35%" }} />
             </div>
           </div>
         </div>
@@ -176,7 +176,7 @@ export default function Landing() {
         </p>
         <button
           onClick={onEnter}
-          className="mt-8 rounded-lg bg-accent px-8 py-3 text-base font-semibold text-white hover:bg-accent-hover"
+          className="mt-8 rounded-lg bg-primary px-8 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover"
         >
           Start paper trading free
         </button>
@@ -223,9 +223,9 @@ export default function Landing() {
               return (
                 <div
                   key={e.name}
-                  className="rounded-xl border border-slate-200 p-4 hover:border-blue-300"
+                  className="rounded-xl border border-slate-200 p-4 hover:border-primary-300"
                 >
-                  <Icon size={18} className="mb-2 text-blue-600" />
+                  <Icon size={18} className="mb-2 text-primary-600" />
                   <div className="text-sm font-semibold text-slate-900">{e.name}</div>
                   <div className="mb-1 text-xs text-slate-400">{e.tag}</div>
                   <p className="text-xs text-slate-500">{e.desc}</p>
@@ -246,15 +246,15 @@ export default function Landing() {
         </p>
         <div className="mx-auto mt-10 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-3">
           <div>
-            <div className="font-mono text-4xl font-bold text-blue-600">₹0</div>
+            <div className="font-mono text-4xl font-bold text-primary-600">₹0</div>
             <div className="mt-1 text-sm text-slate-500">Account opening</div>
           </div>
           <div>
-            <div className="font-mono text-4xl font-bold text-blue-600">₹0</div>
+            <div className="font-mono text-4xl font-bold text-primary-600">₹0</div>
             <div className="mt-1 text-sm text-slate-500">Every trade, always</div>
           </div>
           <div>
-            <div className="font-mono text-4xl font-bold text-blue-600">₹10L</div>
+            <div className="font-mono text-4xl font-bold text-primary-600">₹10L</div>
             <div className="mt-1 text-sm text-slate-500">Starting virtual capital</div>
           </div>
         </div>
@@ -269,7 +269,7 @@ export default function Landing() {
         </p>
         <button
           onClick={onEnter}
-          className="mt-6 rounded-lg bg-accent px-8 py-3 text-base font-semibold text-white hover:bg-accent-hover"
+          className="mt-6 rounded-lg bg-primary px-8 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover"
         >
           Sign up for free
         </button>

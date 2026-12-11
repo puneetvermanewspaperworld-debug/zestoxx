@@ -13,7 +13,7 @@ export default function LegalPage({ title, updated, children, current }: { title
         {DRAFT_LINE}
       </p>
       <main className="mx-auto max-w-2xl px-4 pb-16 pt-5 text-[15px] leading-relaxed [&_h2]:mt-7 [&_h2]:font-display [&_h2]:text-[17px] [&_h2]:font-semibold [&_li]:mt-1.5 [&_p]:mt-2.5 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5">
-        <Link href="/" className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-accent hover:underline">
+        <Link href="/" className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-primary-600 hover:underline">
           ← Zestoxx home
         </Link>
         <h1 className="mt-1 font-display text-[24px] font-semibold leading-tight">{title}</h1>
@@ -29,7 +29,7 @@ export default function LegalPage({ title, updated, children, current }: { title
                     {p.title}
                   </span>
                 ) : (
-                  <Link href={p.href} className="flex min-h-[44px] items-center text-accent hover:underline">
+                  <Link href={p.href} className="flex min-h-[44px] items-center text-primary-600 hover:underline">
                     {p.title}
                   </Link>
                 )}

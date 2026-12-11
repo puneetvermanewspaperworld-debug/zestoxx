@@ -38,7 +38,7 @@ export default function PhoneAlerts() {
             ))}
           </select>
         </div>
-        <button type="button" data-testid="alert-new" onClick={() => openAction({ kind: "alert", symbol })} className="h-11 shrink-0 rounded-lg bg-accent px-4 text-[14px] font-medium text-white">
+        <button type="button" data-testid="alert-new" onClick={() => openAction({ kind: "alert", symbol })} className="h-11 shrink-0 rounded-lg bg-primary px-4 text-[14px] font-medium text-on-primary">
           New alert
         </button>
       </div>
@@ -55,7 +55,7 @@ export default function PhoneAlerts() {
               </p>
               <p className="mt-0.5 text-[12px] text-slate-500">{live[a.symbol] > 0 ? `Now ${fmt(live[a.symbol], typeOf(a.symbol))}` : "No live price now"}</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button type="button" data-testid={`alert-edit-${a.id}`} onClick={() => openAction({ kind: "alert", symbol: a.symbol, editId: String(a.id) })} className="min-h-[44px] rounded-lg border border-slate-200 text-[13px] font-medium text-blue-700">
+                <button type="button" data-testid={`alert-edit-${a.id}`} onClick={() => openAction({ kind: "alert", symbol: a.symbol, editId: String(a.id) })} className="min-h-[44px] rounded-lg border border-slate-200 text-[13px] font-medium text-primary-700">
                   Edit alert
                 </button>
                 <button type="button" data-testid={`alert-remove-${a.id}`} onClick={() => setAlerts((cur) => cur.filter((x) => x.id !== a.id))} className="min-h-[44px] rounded-lg border border-slate-200 text-[13px] font-medium text-rose-600">

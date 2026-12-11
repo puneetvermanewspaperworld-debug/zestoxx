@@ -119,7 +119,7 @@ export default function PhonePortfolio() {
                   <button type="button" data-testid={`pf-exit-${displayName(r.id)}`} aria-label={`Exit ${displayName(r.id)}: sell everything you hold`} onClick={() => trade(r.id, "sell")} className="min-h-[44px] rounded-lg border border-rose-200 text-[13px] font-medium text-rose-600">
                     Exit
                   </button>
-                  <button type="button" data-testid={`pf-add-${displayName(r.id)}`} aria-label={`Add to ${displayName(r.id)}: buy more`} onClick={() => trade(r.id, "buy")} className="min-h-[44px] rounded-lg border border-blue-200 text-[13px] font-medium text-blue-700">
+                  <button type="button" data-testid={`pf-add-${displayName(r.id)}`} aria-label={`Add to ${displayName(r.id)}: buy more`} onClick={() => trade(r.id, "buy")} className="min-h-[44px] rounded-lg border border-primary-200 text-[13px] font-medium text-primary-700">
                     Add
                   </button>
                 </div>

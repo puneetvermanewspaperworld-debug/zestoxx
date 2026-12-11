@@ -33,7 +33,7 @@ export default function GuestNotice() {
   const hide = useSyncExternalStore(subscribe, dismissed, () => true);
   if (hide) return null;
   return (
-    <div role="note" data-testid="guest-notice" className="mb-2 flex h-9 items-center gap-1 rounded-lg border border-blue-100 bg-blue-50/60 pl-3 pr-1 text-[12px] text-slate-600">
+    <div role="note" data-testid="guest-notice" className="mb-2 flex h-9 items-center gap-1 rounded-lg border border-primary-100 bg-primary-50/60 pl-3 pr-1 text-[12px] text-slate-600">
       <p className="min-w-0 flex-1 truncate">{GUEST_NOTICE_SHORT}</p>
       <button
         type="button"
