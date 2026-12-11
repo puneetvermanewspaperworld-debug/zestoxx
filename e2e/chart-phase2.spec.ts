@@ -94,9 +94,10 @@ test("selecting a drawing does not move the chart: its properties open below it"
 /* ------------------------------------------------------------------------------ alert on a level -- */
 
 
+// the alerts are one list now (Explore → My alerts): the price alerts saved with the account, which a level's alert is, are in it
 const toAlertsPage = async (page: Page) => {
-  await page.getByRole("link", { name: "Alerts" }).first().click();
-  await page.getByText("Active Alerts").waitFor();
+  await page.getByRole("link", { name: "My alerts" }).first().click();
+  await page.getByTestId("my-alerts").waitFor();
 };
 
 test("tap a level and choose 'Alert when price crosses': it is one of the terminal's own price alerts", async ({ page }) => {
@@ -116,10 +117,13 @@ test("tap a level and choose 'Alert when price crosses': it is one of the termin
   // it is on the Alerts page, in the same list the page's own form adds to, with the level's price as its target
   await toAlertsPage(page);
   const price = (d.price as number).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-  await expect(page.getByText(`RELIANCE above`, { exact: false }).first()).toBeVisible();
+  const row = page.locator('[data-testid^="my-alert-"][data-source="account"]').first();
+  await expect(row).toContainText("RELIANCE");
+  await expect(row).toContainText("the price goes above");
+  await expect(row).toContainText("Saved to your account");
   await expect(page.getByText(`₹${price}`).first()).toBeVisible();
-  await page.getByRole("button", { name: "Remove" }).first().click();
-  await expect(page.getByText("No alerts set.", { exact: false })).toBeVisible();
+  await page.locator('[data-testid^="my-alert-delete-"]').first().click();
+  await expect(page.getByTestId("my-alerts-empty")).toBeVisible();
 });
 
 test("a level under the price makes a 'below' alert; tapping the button again removes the alert", async ({ page }) => {
@@ -133,7 +137,7 @@ test("a level under the price makes a 'below' alert; tapping the button again re
   await expect(btn).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("drawing-layer")).toHaveAttribute("data-alerted", "[]");
   await toAlertsPage(page);
-  await expect(page.getByText("No alerts set.", { exact: false })).toBeVisible();
+  await expect(page.getByTestId("my-alerts-empty")).toBeVisible();
 });
 
 test("moving the level moves its alert with it, and undo moves it back; deleting the level leaves the alert on the Alerts page", async ({ page }) => {
@@ -319,8 +323,7 @@ test("an alert made from a level uses the exact price, and the Alerts page shows
   await placeAt(page, "hline", [[262, 1557.3]]);
   const [d] = await waitStored(page, 1);
   await page.getByTestId("level-alert").click();
-  await page.getByRole("link", { name: "Alerts" }).first().click();
-  await page.getByText("Active Alerts").waitFor();
+  await toAlertsPage(page);
   await expect(page.getByText(`₹${(d.price as number).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`).first()).toBeVisible();
 });
 
