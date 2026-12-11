@@ -32,11 +32,11 @@ export const tabFor = (segment: string): string => (["watchlist", "orders", "por
  */
 export default function BottomNav() {
   const pathname = usePathname();
-  const { alerts, openOrders } = useZestoxx();
+  const { openOrders } = useZestoxx();
   const unseen = useUnseenAlerts();
   const active = tabFor(pathname.split("/")[2] || "dashboard");
-  // Orders: what is waiting. Explore: alerts of this device that fired and have not been looked at yet.
-  const badge: Record<string, number> = { orders: openOrders.length + alerts.length, explore: unseen };
+  // Orders: what is waiting. Explore: alerts, of either kind, that fired and have not been looked at yet.
+  const badge: Record<string, number> = { orders: openOrders.length, explore: unseen };
   return (
     <nav aria-label="Main" data-testid="bottom-nav" className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-slate-200 bg-surface pb-[env(safe-area-inset-bottom)] phone:flex">
       {PHONE_TABS.map((t) => {

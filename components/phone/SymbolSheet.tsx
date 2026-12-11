@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, Bell, BellRing, CandlestickChart, FileText, SlidersHorizontal, Target } from "lucide-react";
+import { BarChart3, Bell, CandlestickChart, FileText, SlidersHorizontal, Target } from "lucide-react";
 import { useAction } from "@/components/action/useAction";
 import AlertSetup from "@/components/alerts/AlertSetup";
 import Sheet from "@/components/chart/Sheet";
@@ -73,7 +73,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
   const noTrades = state === "none";
   const type = quote.type;
   const { openAction } = useAction();
-  const [alerting, setAlerting] = useState(false); // the sheet for the alerts of this device (percent move, indicator cross, breakout)
+  const [alerting, setAlerting] = useState(false); // the one alert setup screen (a price level saved with the account, or a move, an average cross, RSI or a breakout kept on this device)
   const expiryToday = useExpiryToday(symbol === "NIFTY50" || symbol === "BANKNIFTY" ? symbol : "NIFTY50");
   const showExpiry = (symbol === "NIFTY50" || symbol === "BANKNIFTY") && expiryToday === true;
   const price = tradable ? (live[symbol] > 0 ? live[symbol] : null) : quote.price;
@@ -144,13 +144,9 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
           </div>
           <div className="my-[var(--link-gap)] h-px bg-slate-200" />
           <div className="flex h-11 items-center justify-between">
-            <ActionButton icon={<Bell size={16} aria-hidden />} label="Set alert" testId="sheet-alert" disabled={!listed} onClick={() => openAction({ kind: "alert", symbol })} />
+            <ActionButton icon={<Bell size={16} aria-hidden />} label="Set alert" testId="sheet-alert" disabled={!listed && !chartListed} onClick={() => setAlerting(true)} />
             <ActionButton icon={<FileText size={16} aria-hidden />} label={notes[symbol] ? "Edit notes" : "Add notes"} testId="sheet-notes" onClick={() => openAction({ kind: "note", symbol })} />
             <ActionButton icon={<Target size={16} aria-hidden />} label="Create GTT" testId="sheet-gtt" disabled={!canOrder} onClick={() => (setSelected(symbol), openAction({ kind: "gtt", symbol }))} />
-          </div>
-          <div className="my-[var(--link-gap)] h-px bg-slate-200" />
-          <div className="flex h-11 items-center">
-            <ActionButton icon={<BellRing size={16} aria-hidden />} label="More alerts" testId="sheet-more-alerts" disabled={!chartListed} onClick={() => setAlerting(true)} />
           </div>
         </div>
 
@@ -163,7 +159,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
         <DayRange symbol={symbol} type={type} price={price} />
         <Depth symbol={symbol} type={type} />
       </div>
-      {alerting && <AlertSetup symbol={symbol} onClose={() => setAlerting(false)} />}
+      {alerting && <AlertSetup symbol={symbol} accountOk={listed} deviceOk={chartListed} onClose={() => setAlerting(false)} />}
     </Sheet>
   );
 }

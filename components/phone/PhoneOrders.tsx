@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import React, { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAction } from "@/components/action/useAction";
 import { useZestoxx } from "@/components/ZestoxxProvider";
-import AlertsView from "@/components/views/AlertsView";
 import { SipTab } from "@/components/views/OrdersView";
 import { fmt, fmtIsoDate } from "@/lib/helpers";
 import { stopLabel } from "@/lib/stops";
@@ -115,10 +114,14 @@ function LogCard({ o }: { o: OrderLogEntry }) {
  * the app fills one that crossed its trigger while it was shut at the first candle that crossed, and says the fill is simulated.
  */
 export default function PhoneOrders() {
-  const { openOrders, orderLog, cancelOrder, alerts, sips } = useZestoxx();
-  // a link from an action screen's result can name the tab (?tab=executed)
+  const { openOrders, orderLog, cancelOrder, sips } = useZestoxx();
+  const router = useRouter();
+  // a link from an action screen's result can name the tab (?tab=executed). Alerts are not kept here any more: the tab, and an old link to it, lead to the one list.
   const named = useSearchParams().get("tab");
-  const [tab, setTab] = useState<Tab>(() => (["open", "executed", "gtt", "baskets", "sips", "alerts"] as const).find((x) => x === named) ?? "open");
+  const [tab, setTab] = useState<Tab>(() => (["open", "executed", "gtt", "baskets", "sips"] as const).find((x) => x === named) ?? "open");
+  useEffect(() => {
+    if (named === "alerts") router.replace("/app/my-alerts");
+  }, [named, router]);
   const resting = openOrders.filter((o) => o.orderType !== "GTT");
   const gttOpen = openOrders.filter((o) => o.orderType === "GTT");
   const gttDone = orderLog.filter((o) => o.orderType === "GTT");
@@ -133,14 +136,14 @@ export default function PhoneOrders() {
           label="Order sections"
           testId="orders-tab"
           value={tab}
-          onChange={setTab}
+          onChange={(t) => (t === "alerts" ? router.push("/app/my-alerts") : setTab(t))}
           tabs={[
             { id: "open", label: "Open", count: resting.length },
             { id: "executed", label: "Executed" },
             { id: "gtt", label: "GTT", count: gttOpen.length },
             { id: "baskets", label: "Baskets" },
             { id: "sips", label: "SIPs", count: sips.length },
-            { id: "alerts", label: "Alerts", count: alerts.length },
+            { id: "alerts", label: "Alerts" },
           ]}
         />
       </div>
@@ -183,7 +186,6 @@ export default function PhoneOrders() {
           </Empty>
         )}
         {tab === "sips" && <SipTab />}
-        {tab === "alerts" && <AlertsView />}
       </div>
     </div>
   );

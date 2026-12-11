@@ -10,7 +10,7 @@ import { useUnseenAlerts } from "@/lib/alerts/useAlerts";
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const { alerts, selected } = useZestoxx();
+  const { selected } = useZestoxx();
   const unseen = useUnseenAlerts();
   const segment = pathname.split("/")[2] || "dashboard";
 
@@ -45,11 +45,6 @@ export default function Sidebar() {
               {n.id === "my-alerts" && unseen > 0 && (
                 <span data-testid="nav-my-alerts-badge" aria-label={`${unseen} alert${unseen === 1 ? "" : "s"} fired`} className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-bold text-on-primary">
                   {unseen}
-                </span>
-              )}
-              {n.id === "alerts" && alerts.length > 0 && (
-                <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-bold text-on-primary">
-                  {alerts.length}
                 </span>
               )}
             </Link>

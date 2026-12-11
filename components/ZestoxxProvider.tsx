@@ -16,6 +16,7 @@ import { isMarketOpen } from "@/lib/market-calendar";
 import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isOnDemandId, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
 import { storage } from "@/lib/storage";
+import { recordAccountFire } from "@/lib/alerts/store";
 import { journalMap, withEntry, type Journal } from "@/lib/journal";
 import { displayName, parseContractId } from "@/lib/contract";
 import { simulateChain } from "@/lib/options";
@@ -103,7 +104,6 @@ interface ZestoxxContextValue {
   dismissToast: (id: number) => void;
   /** Show a short message as a toast (the alerts of this device use it when one fires). */
   notify: (text: string) => void;
-  alertPrefill: string | null;
   formula: string;
   setFormula: React.Dispatch<React.SetStateAction<string>>;
   sym: SymbolInfo;
@@ -231,7 +231,6 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   const [compareWith, setCompareWith] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<PriceAlert[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [alertPrefill, setAlertPrefill] = useState<string | null>(null);
   const [formula, setFormula] = useState("");
   const [liveSource, setLiveSource] = useState<LiveSource>({});
   const [realHistory, setRealHistory] = useState<Record<string, boolean>>({});
@@ -267,8 +266,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
 
   const onAddAlert = useCallback(
     (symId: string) => {
-      setAlertPrefill(symId);
-      router.push("/app/alerts");
+      // one place for alerts: the list opens the setup screen for this symbol
+      router.push(`/app/my-alerts?new=${encodeURIComponent(symId)}`);
     },
     [router]
   );
@@ -403,6 +402,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
               },
             ]);
             setAlerts((cur) => cur.filter((x) => x.id !== a.id));
+            // the account keeps no history of a fired alert: this device keeps the record (the real price and time), so it is listed with the others
+            queueMicrotask(() => recordAccountFire(a, p, Date.now()));
           }
         });
         return next;
@@ -1521,7 +1522,6 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     toasts,
     dismissToast,
     notify,
-    alertPrefill,
     formula,
     setFormula,
     sym,

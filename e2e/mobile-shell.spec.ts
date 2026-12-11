@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
+import { recordAdded, sawAdded } from "./action-helpers";
 import { gotoHydrated } from "./hydrate";
 
 /**
@@ -399,22 +400,22 @@ test.describe("the symbol sheet", () => {
     await expect(page.getByTestId("saved-note")).toHaveCount(0);
   });
 
-  test("Set alert creates a price alert, listed under Orders > Alerts", async ({ page }) => {
+  test("Set alert creates a price alert, listed in My alerts", async ({ page }) => {
     await go(page, "/app/watchlist");
     await dismissNotice(page);
     await page.getByTestId("wl-open-RELIANCE").click();
     await page.getByTestId("sheet-alert").click();
-    await page.getByTestId("action-submit").click();
-    await expect(page.getByTestId("alert-error")).toHaveText("Enter a target price above 0.");
-    await page.getByTestId("alert-target").fill("1600");
-    await page.getByTestId("action-submit").click();
-    await expect(page.getByTestId("result-status")).toHaveText("Alert set");
-    await page.getByTestId("action-done").click();
+    await page.getByTestId("alert-create").click();
+    await expect(page.getByTestId("alert-setup-error")).toHaveText("Enter a level above 0.");
+    await page.getByTestId("alert-level").fill("1600");
+    await page.getByTestId("alert-create").click();
+    await expect(page.getByTestId("alert-setup")).toHaveCount(0);
     await page.getByTestId("sheet-close").click();
     await page.getByTestId("nav-orders").click();
-    await page.getByTestId("orders-tab-alerts").click();
-    await expect(page.getByTestId("phone-alerts")).toBeVisible();
-    await expect(page.getByTestId("phone-alerts")).toContainText("RELIANCE");
+    await page.getByTestId("orders-tab-alerts").click(); // alerts are in one list now: the tab leads to it
+    await expect(page).toHaveURL(/\/app\/my-alerts$/);
+    await expect(page.getByTestId("my-alerts")).toContainText("RELIANCE");
+    await expect(page.getByTestId("my-alerts")).toContainText("Saved to your account");
   });
 
   test("the sheet says an index that expires today does", async ({ page }) => {
@@ -444,7 +445,8 @@ test.describe("orders: GTT and stop-loss", () => {
     await page.getByTestId("orders-tab-sips").click();
     await expect(page.getByText(/SIP/i).first()).toBeVisible();
     await page.getByTestId("orders-tab-alerts").click();
-    await expect(page.getByTestId("phone-alerts")).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/my-alerts$/);
+    await expect(page.getByTestId("my-alerts")).toBeVisible();
   });
 
   test("a stop-loss is created from the symbol sheet, waits under GTT, and can be cancelled", async ({ page }) => {
@@ -801,11 +803,11 @@ for (const [w, h] of SIZES) {
       expect(await noSideways(page)).toBe(true);
       expect(await smallControls(page)).toEqual([]);
       await page.getByTestId("action-back").click();
-      await page.getByTestId("sheet-alert").click();
-      await expect(page.getByTestId("action-screen")).toBeVisible();
+      await page.getByTestId("sheet-alert").click(); // the one alert setup screen: a dialog over the sheet
+      await expect(page.getByTestId("alert-setup")).toBeVisible();
       expect(await noSideways(page)).toBe(true);
       expect(await smallControls(page)).toEqual([]);
-      await page.getByTestId("action-back").click();
+      await page.getByTestId("alert-setup-close").click();
       await page.getByTestId("sheet-notes").click();
       await expect(page.getByTestId("action-screen")).toBeVisible();
       expect(await noSideways(page)).toBe(true);
@@ -896,13 +898,14 @@ test.describe("any NSE symbol: the sheet, orders, chart, alerts and GTT", () => 
     const { puts, book } = await go(page, "/app/watchlist", { portfolio: anyPortfolio() });
     await openFromList(page, "ITC");
     await page.getByTestId("sheet-alert").click();
-    await page.getByTestId("alert-target").fill("410");
-    await page.getByTestId("action-submit").click();
-    await page.getByTestId("action-done").click();
+    await page.getByTestId("alert-level").fill("410");
+    await page.getByTestId("alert-create").click();
     await expect.poll(() => (puts[puts.length - 1] as { alerts?: { symbol: string; target: number; condition: string }[] } | undefined)?.alerts?.[0]).toMatchObject({ symbol: "ITC", target: 410, condition: "above" });
+    // the message shows for a few seconds of the page clock, which this run of the clock can pass: record what is added, then ask
+    await recordAdded(page);
     book.ITC.ltp = 411;
     await nextPoll(page);
-    await expect(page.getByText(/ITC is now above ₹410.00/)).toBeVisible({ timeout: 10_000 });
+    await sawAdded(page, /ITC is now above ₹410\.00/);
     await expect.poll(() => (puts[puts.length - 1] as { alerts?: unknown[] } | undefined)?.alerts).toEqual([]);
   });
 

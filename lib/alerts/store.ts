@@ -1,4 +1,6 @@
-import { checkCandles, problemWith, type PriceNow } from "./evaluate";
+import { checkCandles, checkPrice, problemWith, type PriceNow } from "./evaluate";
+import { levelOfPriceAlert, sideOfPriceAlert } from "@/lib/price-alert";
+import type { PriceAlert } from "@/lib/types";
 import type { Alert, AlertSpec, AlertStatus, Fired } from "./types";
 import { isCandleKind } from "./types";
 import type { FrameId } from "@/lib/technicals/frames";
@@ -51,6 +53,7 @@ function validAlert(a: unknown): a is Alert {
     finite(o.createdAt) &&
     STATUSES.includes(o.status as AlertStatus) &&
     typeof o.seen === "boolean" &&
+    (o.via === undefined || o.via === "account") &&
     validSpec(o.spec) &&
     (f === undefined || (finite(f.at) && finite(f.price) && typeof f.text === "string"))
   );
@@ -155,6 +158,8 @@ export function clearTriggered(): void {
 export function arm(id: string, now: PriceNow): { ok: true } | { ok: false; reason: string } {
   const a = getAlerts().find((x) => x.id === id);
   if (!a) return { ok: false, reason: "That alert is no longer there." };
+  // the record of an account alert that fired is put back by making a new account alert (the list does that), never by watching it here
+  if (a.via) return { ok: false, reason: "This alert is saved with your account: set it again from the list." };
   const problem = problemWith(a.symbol, a.spec, now);
   if (problem) return { ok: false, reason: problem };
   update(id, (x) => {
@@ -180,6 +185,31 @@ export function fire(id: string, fired: Fired): boolean {
   const a = getAlerts().find((x) => x.id === id);
   if (!a || a.status !== "active") return false;
   update(id, (x) => ({ ...x, status: "triggered", fired, seen: false }));
+  return true;
+}
+
+/** the id the record of an account alert that fired is kept under: one record per account alert, however many times the fire is noticed */
+export const accountRecordId = (accountId: number | string): string => `acct-${accountId}`;
+
+/**
+ * Keep the record of a price alert saved with the account that has just fired: the real price and the real time. The account's own alert is removed
+ * by the app's own check, exactly as before; this only remembers that it fired, on this device, so it can be listed with the others. Nothing is
+ * recorded without a real price (the same rule the alert itself fires by), and a second call for the same alert records nothing more.
+ */
+export function recordAccountFire(a: PriceAlert, price: number | null, at: number = Date.now()): boolean {
+  const id = accountRecordId(a.id);
+  if (getAlerts().some((x) => x.id === id)) return false;
+  const probe: Alert = { id, symbol: a.symbol, createdAt: at, status: "active", seen: false, via: "account", spec: { kind: "level", side: sideOfPriceAlert(a), level: levelOfPriceAlert(a) } };
+  const fired = checkPrice(probe, { price, prevClose: null }, at);
+  if (!fired) return false;
+  let cur = [...getAlerts()];
+  if (cur.length >= MAX_ALERTS) {
+    // full: the oldest fired one makes room; with none to drop the record is not kept (the message was shown, and the alert left the account as before)
+    const oldest = cur.filter((x) => x.status === "triggered").sort((x, y) => (x.fired?.at ?? 0) - (y.fired?.at ?? 0))[0];
+    if (!oldest) return false;
+    cur = cur.filter((x) => x.id !== oldest.id);
+  }
+  commit([{ ...probe, status: "triggered", fired }, ...cur]);
   return true;
 }
 

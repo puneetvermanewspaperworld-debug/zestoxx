@@ -23,19 +23,13 @@ async function setUp(page: Page, path = "/app/watchlist") {
 
 async function makeFromSheet(page: Page, pick: (page: Page) => Promise<void>) {
   await openSheet(page, "RELIANCE");
-  await page.getByTestId("sheet-more-alerts").click();
+  await page.getByTestId("sheet-alert").click();
   await expect(page.getByTestId("alert-setup")).toBeVisible();
   await pick(page);
   await page.getByTestId("alert-create").click();
   await expect(page.getByTestId("alert-setup")).toHaveCount(0);
   await page.getByTestId("sheet-close").click();
 }
-
-const level = (side: "above" | "below", value: string) => async (page: Page) => {
-  await page.getByTestId("alert-opt-level").click();
-  await page.getByTestId(`alert-side-${side}`).click();
-  await page.getByTestId("alert-level").fill(value);
-};
 
 const goMyAlerts = async (page: Page) => {
   await page.getByTestId("nav-explore").click();
@@ -46,31 +40,13 @@ const goMyAlerts = async (page: Page) => {
 test.describe("phone, 390", () => {
   test.use(phone(390, 844));
 
-  test("a level alert: made from the symbol sheet, listed, fires once with the real price and time, badge, re-arm, pause, resume, delete, and nothing asked of the market", async ({ page }) => {
+  test("a device price level saved before the one list: still listed, fires once with the real price and time, badge, re-arm, pause, resume, delete, and nothing asked of the market", async ({ page }) => {
+    // an alert of this device that was saved by the older setup screen (a price level kept in this browser): it must still be there and still fire exactly as before
+    const OLD = [{ id: "w1", symbol: "RELIANCE", createdAt: 1, status: "active", seen: true, spec: { kind: "level", side: "above", level: 1600 } }];
+    await page.addInitScript(([k, v]) => !window.localStorage.getItem(k) && window.localStorage.setItem(k, v), [KEY, JSON.stringify(OLD)] as const);
     const { px, seen } = await setUp(page);
     await recordAdded(page);
-
-    // the sheet: where and when alerts work, said plainly, before anything is set
-    await openSheet(page, "RELIANCE");
-    expect((await page.getByTestId("sheet-more-alerts").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-    await page.getByTestId("sheet-more-alerts").click();
-    await expect(page.getByTestId("alert-setup-note")).toHaveText("Alerts work only while Zestoxx is open on this device.");
-    await expect(page.getByTestId("alert-setup-price")).toHaveText("Price now ₹1,500.00");
-    await expect(page.getByTestId("alert-setup-where")).toContainText("prices Zestoxx is already loading");
-    await page.getByTestId("alert-opt-level").click();
-    await page.getByTestId("alert-level").fill("1400"); // above 1,400 is true already: refused, not fired at once
-    await page.getByTestId("alert-create").click();
-    await expect(page.getByTestId("alert-setup-error")).toContainText("already at or above ₹1,400.00, so this would fire at once");
-    expect(await stored(page)).toEqual([]);
-    await page.getByTestId("alert-level").fill("1600");
-    await page.getByTestId("alert-create").click();
-    await expect(page.getByTestId("alert-setup")).toHaveCount(0);
-    await sawAdded(page, /Alert set on RELIANCE: when the price goes above ₹1,600\.00\./);
-    await page.getByTestId("sheet-close").click();
-
-    // kept on this device, in this browser's storage
-    const [made] = await stored(page);
-    expect(made).toMatchObject({ symbol: "RELIANCE", status: "active", spec: { kind: "level", side: "above", level: 1600 } });
+    expect(await stored(page), "nothing was migrated or rewritten").toEqual(OLD);
 
     // the price crosses the level while the app is open: it fires once
     px.RELIANCE = 1610;
@@ -89,7 +65,7 @@ test.describe("phone, 390", () => {
     const row = page.locator('[data-testid^="my-alert-"][data-status]');
     await expect(row).toHaveCount(1);
     await expect(row).toHaveAttribute("data-status", "triggered");
-    await expect(page.getByTestId("my-alerts-only-open")).toHaveText("Alerts work only while Zestoxx is open on this device.");
+    await expect(page.getByTestId("my-alerts-only-open")).toHaveText("Alerts fire only while Zestoxx is open.");
     const fired = page.locator('[data-testid^="my-alert-fired-"]');
     await expect(fired).toContainText("Your alert fired: RELIANCE is above ₹1,600.00, at ₹1,610.00.");
     await expect(fired).toContainText(/Fired at \d\d:\d\d on \d{1,2} Nov 2026 · price ₹1,610\.00/);
@@ -169,12 +145,16 @@ test.describe("phone, 390", () => {
 
   test("alerts survive a reload and are still there on the list", async ({ page }) => {
     await setUp(page);
-    await makeFromSheet(page, level("above", "1600"));
+    await makeFromSheet(page, async (p) => {
+      await p.getByTestId("alert-opt-move").click();
+      await p.getByTestId("alert-pct").fill("2");
+    });
     await gotoHydrated(page, "/app/my-alerts");
     const row = page.locator('[data-testid^="my-alert-"][data-status]');
     await expect(row).toHaveCount(1);
     await expect(row).toHaveAttribute("data-status", "active");
-    await expect(row).toContainText("Alert me when the price goes above ₹1,600.00.");
+    await expect(row).toHaveAttribute("data-source", "device");
+    await expect(row).toContainText("Alert me when the price rises 2% from the previous close.");
   });
 
   test("a symbol with no real price never fires, however the level is set", async ({ page }) => {
@@ -198,7 +178,10 @@ test.describe("phone, 390", () => {
       };
     });
     await setUp(page);
-    await makeFromSheet(page, level("above", "1600")); // kept in memory for this visit
+    await makeFromSheet(page, async (p) => {
+      await p.getByTestId("alert-opt-move").click();
+      await p.getByTestId("alert-pct").fill("2");
+    }); // kept in memory for this visit
     await goMyAlerts(page);
     await expect(page.locator('[data-testid^="my-alert-"][data-status="active"]')).toHaveCount(1);
   });
@@ -220,8 +203,8 @@ test.describe("technicals page, 390", () => {
     await recordAdded(page);
 
     await page.getByTestId("tech-alert-open").click();
-    await expect(page.getByTestId("alert-setup-note")).toHaveText("Alerts work only while Zestoxx is open on this device.");
     await page.getByTestId("alert-opt-breakout").click();
+    await expect(page.getByTestId("alert-setup-note")).toHaveText("This device only. Alerts work only while Zestoxx is open on this device.");
     await expect(page.getByTestId("alert-setup-where")).toContainText("only while the Technicals page for this symbol is open on the 1D time frame, on closed candles");
     await expect(page.getByTestId("alert-setup-where")).toContainText("cannot fire while that page is shut");
     const before = seen.length;
@@ -298,7 +281,7 @@ for (const [w, h] of [[360, 780], [390, 844]] as const) {
     test("the setup sheet fits: nothing sideways, every control 43.5 px or more, fields above where a keyboard would be, and no buy or sell wording", async ({ page }) => {
       await setUp(page);
       await openSheet(page, "RELIANCE");
-      await page.getByTestId("sheet-more-alerts").click();
+      await page.getByTestId("sheet-alert").click();
       const dialog = page.getByTestId("alert-setup");
       for (const opt of ["move", "level", "sma-5-20", "sma-50-200", "rsi", "breakout"]) {
         await page.getByTestId(`alert-opt-${opt}`).click();

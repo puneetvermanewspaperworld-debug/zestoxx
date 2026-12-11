@@ -42,6 +42,11 @@ export interface Alert {
   fired?: Fired;
   /** false for a fired alert the person has not looked at yet: it is what the badge counts */
   seen: boolean;
+  /**
+   * Set only on the record of a price alert that was saved with the account and has fired. The account keeps no history (a fired price alert is removed
+   * from it, as it always was), so this device keeps the record of the fire: the real price and time it fired at. It never watches anything.
+   */
+  via?: "account";
 }
 
 export const isCandleKind = (k: AlertKind): k is "sma" | "rsi" | "breakout" => k === "sma" || k === "rsi" || k === "breakout";

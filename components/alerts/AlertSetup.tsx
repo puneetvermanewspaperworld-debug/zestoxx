@@ -4,15 +4,21 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
+import { problemWith } from "@/lib/alerts/evaluate";
 import { addAlert } from "@/lib/alerts/store";
-import { describe, KIND_LABEL, ONLY_WHILE_OPEN, whereChecked } from "@/lib/alerts/text";
+import { ACCOUNT_LABEL, ACCOUNT_NOTE, DEVICE_LABEL, describe, KIND_LABEL, ONLY_WHILE_OPEN, whereChecked } from "@/lib/alerts/text";
 import type { AlertSpec, Dir, Side } from "@/lib/alerts/types";
+import { isTradableId } from "@/lib/dynamic-symbols";
+import { newPriceAlert } from "@/lib/price-alert";
 import { fmt } from "@/lib/helpers";
 import { typeOf } from "@/lib/symbols";
 import { DEFAULT_FRAME, FRAMES, type FrameId } from "@/lib/technicals/frames";
 
-const OPTIONS = ["move", "level", "sma-5-20", "sma-50-200", "rsi", "breakout"] as const;
+const OPTIONS = ["level", "move", "sma-5-20", "sma-50-200", "rsi", "breakout"] as const;
 type Option = (typeof OPTIONS)[number];
+
+/** Where each type is kept: a price level is a price alert saved with the account (as the older Set alert ones are); every other type stays on this device. */
+export const storageOfOption = (o: Option): "account" | "device" => (o === "level" ? "account" : "device");
 
 const num = (t: string): number => (t.trim() === "" ? NaN : Number(t.replace(/,/g, "")));
 
@@ -40,18 +46,35 @@ function Seg<T extends string>({ label, value, options, onChange, testId }: { la
 }
 
 /**
- * Set an alert on a symbol: a move from a reference, a price level, an average cross, RSI against a level, or a 20-bar breakout. The sheet says plainly
- * where it will be checked: a price alert against the prices the app already loads, a candle alert only while this symbol's Technicals page is open.
- * `frame` and `lastBarT` come from the Technicals page when that is where the sheet was opened (its time frame, and the last closed bar on screen).
+ * The one screen that sets an alert, from a symbol's sheet, the Technicals page and the My alerts list: a price level, a move from a reference, an
+ * average cross, RSI against a level, or a 20-bar breakout. It says plainly, for the type chosen, where the alert is kept (a price level is saved with
+ * your account; the rest stay on this device) and where it is checked (a price alert against the prices the app already loads, a candle alert only
+ * while this symbol's Technicals page is open). `frame` and `lastBarT` come from the Technicals page when that is where the screen was opened (its
+ * time frame, and the last closed bar on screen). `accountOk` / `deviceOk` leave out the types a symbol cannot have.
  */
-export default function AlertSetup({ symbol, onClose, frame = DEFAULT_FRAME, lastBarT = null }: { symbol: string; onClose: () => void; frame?: FrameId; lastBarT?: number | null }) {
-  const { live, prevCloseFor, hasFeedQuote, notify } = useZestoxx();
+export default function AlertSetup({
+  symbol,
+  onClose,
+  frame = DEFAULT_FRAME,
+  lastBarT = null,
+  accountOk = isTradableId(symbol),
+  deviceOk = true,
+}: {
+  symbol: string;
+  onClose: () => void;
+  frame?: FrameId;
+  lastBarT?: number | null;
+  accountOk?: boolean;
+  deviceOk?: boolean;
+}) {
+  const { live, prevCloseFor, hasFeedQuote, notify, setAlerts } = useZestoxx();
+  const options = OPTIONS.filter((o) => (storageOfOption(o) === "account" ? accountOk : deviceOk));
   const type = typeOf(symbol);
   const real = hasFeedQuote(symbol) && live[symbol] > 0;
   const price = real ? live[symbol] : null;
   const prevClose = real ? prevCloseFor(symbol) : null;
 
-  const [option, setOption] = useState<Option>("level");
+  const [option, setOption] = useState<Option>(options[0] ?? "level");
   const [side, setSide] = useState<Side>("above");
   const [dir, setDir] = useState<Dir>("up");
   const [basis, setBasis] = useState<"day" | "set">("day");
@@ -62,13 +85,20 @@ export default function AlertSetup({ symbol, onClose, frame = DEFAULT_FRAME, las
   const [error, setError] = useState<string | null>(null);
   const first = useRef<HTMLButtonElement>(null);
 
+  // focus goes to the first button once, when the screen opens. (`onClose` is a new function each time the page under it draws, which happens on every
+  // price tick: it is read from a ref, so a tick never takes the focus back from the field being typed in.)
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
   useEffect(() => {
     first.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
+  const where = storageOfOption(option);
   const candle = option === "sma-5-20" || option === "sma-50-200" || option === "rsi" || option === "breakout";
   const kind = option === "sma-5-20" || option === "sma-50-200" ? "sma" : option;
 
@@ -92,6 +122,15 @@ export default function AlertSetup({ symbol, onClose, frame = DEFAULT_FRAME, las
   const create = () => {
     const spec = build();
     if (typeof spec === "string") return setError(spec);
+    if (where === "account" && spec.kind === "level") {
+      // saved with the account, the way the older Set alert ones are: the app's own check fires it once while Zestoxx is open, and then it leaves the account
+      const accountPrice = live[symbol] > 0 ? live[symbol] : null;
+      const problem = problemWith(symbol, spec, { price: accountPrice, prevClose: null });
+      if (problem) return setError(problem);
+      setAlerts((cur) => [newPriceAlert(symbol, spec.side, spec.level), ...cur]);
+      notify(`Alert set on ${symbol}: when ${describe(symbol, spec)}.`);
+      return onClose();
+    }
     const r = addAlert(symbol, spec, { price, prevClose }, candle && frameId === frame ? lastBarT : null);
     if (!r.ok) return setError(r.reason);
     notify(`Alert set on ${symbol}: when ${describe(symbol, r.alert.spec)}.`);
@@ -122,11 +161,14 @@ export default function AlertSetup({ symbol, onClose, frame = DEFAULT_FRAME, las
 
         <div className="space-y-3 overflow-y-auto px-4 pb-3 pt-1">
           <p data-testid="alert-setup-note" className="rounded-lg bg-slate-100 px-3 py-2 text-[12.5px] font-medium text-slate-700">
-            {ONLY_WHILE_OPEN}
+            <strong data-testid="alert-setup-storage" data-storage={where} className="font-semibold text-slate-900">
+              {where === "account" ? ACCOUNT_LABEL : DEVICE_LABEL}
+            </strong>
+            . {where === "account" ? ACCOUNT_NOTE : ONLY_WHILE_OPEN}
           </p>
 
           <div role="radiogroup" aria-label="Alert type" data-testid="alert-type" className="grid grid-cols-3 gap-1.5">
-            {OPTIONS.map((o, i) => (
+            {options.map((o, i) => (
               <button
                 key={o}
                 ref={i === 0 ? first : undefined}
@@ -204,7 +246,7 @@ export default function AlertSetup({ symbol, onClose, frame = DEFAULT_FRAME, las
           <p data-testid="alert-setup-where" className="text-[12.5px] leading-snug text-slate-600">
             {whereChecked(kind, candle ? frameId : undefined)}
           </p>
-          <p className="text-[12px] leading-snug text-slate-500">It fires once, then shows as triggered, and you can re-arm it. Educational: an alert is a reminder, not a recommendation.</p>
+          <p className="text-[12px] leading-snug text-slate-500">It fires once, then shows as triggered, and you can set it again. Educational: an alert is a reminder, not a recommendation.</p>
 
           {error && (
             <p role="alert" data-testid="alert-setup-error" className="rounded-lg bg-rose-50 px-3 py-2 text-[13px] text-rose-700">

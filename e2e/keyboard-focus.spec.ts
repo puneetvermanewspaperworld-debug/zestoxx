@@ -52,11 +52,11 @@ test.describe("the symbol sheet's fields keep focus and take a whole number", ()
     expect(await page.getByTestId("gtt-trigger").inputValue()).toBe("1450"); // the first field was not reset either
   });
 
-  test("Set alert: target price", async ({ page }) => {
+  test("Set alert: the level of a price alert", async ({ page }) => {
     await setup(page, "/app/watchlist");
     await page.getByTestId("wl-open-RELIANCE").click();
     await page.getByTestId("sheet-alert").click();
-    expect(await typeKeepingFocus(page, page.getByTestId("alert-target"), "1625")).toBe("1625");
+    expect(await typeKeepingFocus(page, page.getByTestId("alert-level"), "1625")).toBe("1625");
   });
 
   test("Buy: quantity", async ({ page }) => {
@@ -84,10 +84,11 @@ test.describe("the other order forms and fields", () => {
     expect(await typeKeepingFocus(page, page.getByTestId("order-limit"), "1450")).toBe("1450");
   });
 
-  test("the Alerts page: target price", async ({ page }) => {
+  test("the alerts list (the old Alerts address leads to it): the level of a new alert", async ({ page }) => {
     await setup(page, "/app/alerts");
-    await page.getByTestId("alert-new").click(); // the alert is a full screen now
-    expect(await typeKeepingFocus(page, page.getByTestId("alert-target"), "1625")).toBe("1625");
+    await expect(page).toHaveURL(/\/app\/my-alerts$/);
+    await page.getByTestId("alert-new").click(); // the one setup screen
+    expect(await typeKeepingFocus(page, page.getByTestId("alert-level"), "1625")).toBe("1625");
   });
 
   test("Watchlist: the search field and a new list's name", async ({ page }) => {

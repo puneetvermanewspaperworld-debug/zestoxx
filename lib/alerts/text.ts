@@ -8,6 +8,16 @@ import type { Alert, AlertKind, AlertSpec } from "./types";
 /** The one line the app says about where alerts live and when they work. It is on every screen that sets or lists them. */
 export const ONLY_WHILE_OPEN = "Alerts work only while Zestoxx is open on this device.";
 
+/** Where an alert is kept, said the same way on every screen that sets or lists one. */
+export const ACCOUNT_LABEL = "Saved to your account";
+export const DEVICE_LABEL = "This device only";
+
+/** The setup screen's plain statement for a price alert saved with the account (said after ACCOUNT_LABEL): it is on every device you sign in on, and it is still only checked while the app is open. */
+export const ACCOUNT_NOTE = "It is there on every device you sign in on, and it is checked only while Zestoxx is open.";
+
+/** What a fired price alert that was saved with the account leaves behind: the account drops it, as it always did, and this device keeps the record. */
+export const ACCOUNT_FIRED_NOTE = "Removed from your account when it fired. This record of it is kept on this device only.";
+
 export const KIND_LABEL: Record<string, string> = {
   move: "Price move",
   level: "Price level",

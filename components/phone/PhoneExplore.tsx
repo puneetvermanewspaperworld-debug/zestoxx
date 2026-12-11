@@ -20,7 +20,7 @@ const TOOLS: { id: string; label: string; blurb: string; href: string; icon: Luc
   { id: "options", label: "Options", blurb: "Option chain and ATM trades", href: "/app/options", icon: SlidersHorizontal },
   { id: "technicals", label: "Technicals", blurb: "Averages, pivot levels, breakouts and dated events for any symbol", href: "/app/technicals", icon: CandlestickChart },
   { id: "buildup", label: "Buildup", blurb: "Open-interest buildup heatmap", href: "/app/buildup", icon: Activity },
-  { id: "my-alerts", label: "My alerts", blurb: "Price moves, levels and indicator alerts, while Zestoxx is open", href: "/app/my-alerts", icon: BellRing },
+  { id: "my-alerts", label: "My alerts", blurb: "Every alert in one list: saved to your account or this device only", href: "/app/my-alerts", icon: BellRing },
 ];
 const MORE = [
   { id: "dashboard", label: "Dashboard", href: "/app/dashboard", icon: LayoutDashboard },
