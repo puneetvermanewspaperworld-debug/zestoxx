@@ -158,15 +158,22 @@ Two optional variables turn the mistake of pointing a deployment at the wrong da
 
 | Variable | Set for | Value |
 |---|---|---|
-| `PRODUCTION_DB_HOST` | **Preview** only | the host name(s) of the production database, separated by commas (a pooled host and a direct host, say) |
-| `PREVIEW_DB_HOST` | **Production** only | the host name(s) of the preview database |
+| `PRODUCTION_DB_HOST` | **Preview** only | the host names of the production database, separated by commas: **list both its pooled host and its direct host**, because a URL on a host that is not listed is not caught |
+| `PREVIEW_DB_HOST` | **Production** only | the host names of the preview database, both pooled and direct |
 
 They are host names, not secrets. With them set, a deployment that is not production whose `DATABASE_URL` or
 `DIRECT_URL` is on a `PRODUCTION_DB_HOST` host fails its build (`scripts/check-db-guard.ts`, the first step of the
 build command) and, if it ever got past that, refuses at the first database use. The same goes for a production
 deployment on a `PREVIEW_DB_HOST` host. The message names the variable and the host and never prints a user name,
 a password or a whole URL. A preview build with `PRODUCTION_DB_HOST` unset prints a one-line notice and carries on.
-Unset (as in a local `.env`) the guard does nothing. It relies on Vercel's `VERCEL_ENV`, so keep "Automatically expose
+Unset (as in a local `.env`) the host lists do nothing.
+
+`DATABASE_URL` itself is checked too. A **production** build with no `DATABASE_URL` fails at once (nothing could be saved).
+A **preview** with none still builds, with a notice, and the app then cannot keep anyone's changes: it shows a calm
+"couldn't save your changes" notice (`components/SaveNotice.tsx`) on the first change instead of looking as if it had saved.
+The same notice, with a "Try again" button, appears on any deployment when a save fails (no connection, a server error); it
+is shown once for a run of failed saves and goes by itself when a save works. Device-only alerts and the other things kept in
+the browser are not affected. It relies on Vercel's `VERCEL_ENV`, so keep "Automatically expose
 System Environment Variables" on.
 
 **Two ways to tell the databases apart.** The host variables above work when the production and the preview database are on

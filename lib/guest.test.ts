@@ -668,6 +668,61 @@ describe("a database without the guest-account columns (a preview, which does no
   });
 });
 
+describe("a deployment with no DATABASE_URL (a preview whose Preview environment was never given one)", () => {
+  type Db = { user: Record<string, unknown>; guestCreation: Record<string, unknown> };
+  const db = fake.db as unknown as Db;
+  /** what Prisma throws at the first query when the variable is missing (checked against the real client) */
+  const noUrl = () => Object.assign(new Error("\nInvalid `prisma.guestCreation.count()` invocation in\n...\nerror: Environment variable not found: DATABASE_URL.\n  -->  schema.prisma:16\n"), { name: "PrismaClientInitializationError" });
+  let saved: { findUnique: unknown; count: unknown; create: unknown };
+  beforeEach(() => {
+    saved = { findUnique: db.user.findUnique, count: db.guestCreation.count, create: db.user.create };
+    db.user.findUnique = async () => {
+      throw noUrl();
+    };
+    db.guestCreation.count = async () => {
+      throw noUrl();
+    };
+  });
+  afterEach(() => {
+    db.user.findUnique = saved.findUnique;
+    db.guestCreation.count = saved.count;
+    db.user.create = saved.create;
+  });
+
+  it("a write is a calm 503 with the 'unavailable' header (what the not-saved notice goes by), not a 500, and sets no cookie", async () => {
+    const res = await portfolio.PUT(req("PUT", "/api/portfolio", { ip: "198.51.100.1", body: blob(1) }));
+    assert.equal(res.status, 503);
+    assert.equal(res.headers.get("x-guest-storage"), "unavailable");
+    assert.equal(setCookie(res), null);
+    assert.match(((await res.json()) as { error: string }).error, /not available/);
+  });
+
+  it("a read shows the default account (no crash), also for a visitor with a cookie", async () => {
+    const res = await portfolio.GET(req("GET", "/api/portfolio", { cookie: "zx_guest=" + "A".repeat(43), ip: "198.51.100.1" }));
+    assert.equal(res.status, 200);
+    assert.equal(await res.json(), null);
+    assert.equal(res.headers.get("x-guest-storage"), "unavailable");
+  });
+
+  it("only that one error is recognised: another initialisation error, or any other error, is still a 500", async () => {
+    assert.equal(guest.databaseNotSet(noUrl()), true);
+    assert.equal(guest.databaseNotSet(Object.assign(new Error("Can't reach database server at db.example.com:5432"), { name: "PrismaClientInitializationError" })), false);
+    assert.equal(guest.databaseNotSet(new Error("Environment variable not found: DATABASE_URL")), false, "only Prisma's own error class");
+    assert.equal(guest.databaseNotSet(null), false);
+    const quiet = console.error;
+    console.error = () => {};
+    try {
+      db.guestCreation.count = async () => {
+        throw Object.assign(new Error("Can't reach database server"), { name: "PrismaClientInitializationError" });
+      };
+      const res = await portfolio.PUT(req("PUT", "/api/portfolio", { ip: "198.51.100.1", body: blob(1) }));
+      assert.equal(res.status, 500);
+    } finally {
+      console.error = quiet;
+    }
+  });
+});
+
 describe("two browsers claiming the demo data", () => {
   const SECRET = "a-long-random-secret-for-the-claim-route-123456";
   beforeEach(() => {

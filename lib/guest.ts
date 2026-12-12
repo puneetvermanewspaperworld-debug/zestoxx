@@ -115,6 +115,16 @@ export function schemaMissing(err: unknown): boolean {
   return /does not exist in the current database|The column .* does not exist|The table .* does not exist/i.test(msg) && (e.name === "PrismaClientKnownRequestError" || e.code === undefined);
 }
 
+/**
+ * This deployment has no DATABASE_URL (a preview whose Vercel Preview environment was never given one). The database client only finds out when it
+ * is first used, and then says "Environment variable not found: DATABASE_URL" (a PrismaClientInitializationError).
+ */
+export function databaseNotSet(err: unknown): boolean {
+  const e = err as { name?: unknown; message?: unknown } | null;
+  if (!e || e.name !== "PrismaClientInitializationError") return false;
+  return typeof e.message === "string" && /Environment variable not found: DATABASE_URL/.test(e.message);
+}
+
 export function setGuestCookie(response: NextResponse, token: string): void {
   response.cookies.set(GUEST_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: GUEST_COOKIE_MAX_AGE });
 }
@@ -145,9 +155,11 @@ export async function withGuest(request: Request, fn: (user: User) => Promise<Ne
       if (g.setToken) setGuestCookie(res, g.setToken);
     }
   } catch (err) {
-    if (!schemaMissing(err)) throw err;
-    // This database has no guest accounts (yet). Do not crash and do not fall back to a shared account: show the default account and save nothing.
-    console.error("[guest] the database has no guest-account columns; showing the default account without saving");
+    const noDatabase = databaseNotSet(err);
+    if (!noDatabase && !schemaMissing(err)) throw err;
+    // This deployment cannot keep accounts: its database has no guest-account columns (yet), or there is no database set up at all. Do not crash and
+    // do not fall back to a shared account: show the default account and save nothing. The header is what the app's "not saved" notice goes by.
+    console.error(noDatabase ? "[guest] DATABASE_URL is not set on this deployment; showing the default account without saving" : "[guest] the database has no guest-account columns; showing the default account without saving");
     res = request.method === "GET" ? NextResponse.json(null) : NextResponse.json({ error: "saving is not available on this deployment" }, { status: 503 });
     res.headers.set("x-guest-storage", "unavailable");
   }

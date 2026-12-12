@@ -7,7 +7,7 @@
  *   tsx --tsconfig tsconfig.json scripts/check-db-guard.ts
  */
 import { loadEnvConfig } from "@next/env";
-import { checkDatabase, fingerprintLine, fingerprintNotes, unguardedNotice } from "../lib/db-guard";
+import { checkDatabase, fingerprintLine, fingerprintNotes, missingDatabaseNotice, unguardedNotice } from "../lib/db-guard";
 
 // the same .env files Next itself reads (on Vercel there are none, and what Vercel set is never overridden)
 loadEnvConfig(process.cwd());
@@ -20,5 +20,6 @@ if (!verdict.ok) {
   console.error(`\n[db-guard] ${verdict.message}\n`);
   process.exit(1);
 }
-const notice = unguardedNotice(process.env);
-console.log(notice ? `[db-guard] ${notice}` : "[db-guard] ok");
+const notices = [unguardedNotice(process.env), missingDatabaseNotice(process.env)].filter((n): n is string => n !== null);
+if (notices.length === 0) console.log("[db-guard] ok");
+for (const n of notices) console.log(`[db-guard] ${n}`);

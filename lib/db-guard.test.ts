@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { assertDatabaseAllowed, checkDatabase, fingerprintLine, fingerprintNotes, fingerprintOfUrl, fingerprintsOfList, hostsOfList, hostsOfUrl, unguardedNotice } from "./db-guard";
+import { assertDatabaseAllowed, checkDatabase, fingerprintLine, fingerprintNotes, fingerprintOfUrl, fingerprintsOfList, hostsOfList, hostsOfUrl, missingDatabaseNotice, unguardedNotice } from "./db-guard";
 
 /**
  * The guard that keeps a preview away from the production database (and production off the preview database). Fake URLs only: nothing here
@@ -156,6 +156,66 @@ describe("the notice and the throw", () => {
   });
 });
 
+describe("DATABASE_URL itself: a production build needs it, a preview only gets a notice", () => {
+  it("production without DATABASE_URL (unset, empty or blank) fails, with a plain message that names the variable and the environment to fix", () => {
+    for (const env of [{ VERCEL_ENV: "production" }, { VERCEL_ENV: "production", DATABASE_URL: "" }, { VERCEL_ENV: "production", DATABASE_URL: "   " }]) {
+      const v = checkDatabase(env);
+      assert.equal(v.ok, false);
+      assert.match(msg(v), /This is a production deployment, but DATABASE_URL is not set/);
+      assert.match(msg(v), /set DATABASE_URL for the Production environment/);
+    }
+  });
+  it("production fails without DATABASE_URL even when DIRECT_URL is set and no host list is (the check does not wait for the lists)", () => {
+    assert.equal(checkDatabase({ VERCEL_ENV: "production", DIRECT_URL: PROD }).ok, false);
+    assert.equal(checkDatabase({ VERCEL_ENV: "production", DIRECT_URL: PROD, PREVIEW_DB_HOST: "db.preview.example.com" }).ok, false);
+  });
+  it("production with DATABASE_URL set still passes, as before", () => {
+    assert.equal(checkDatabase({ VERCEL_ENV: "production", DATABASE_URL: PROD }).ok, true);
+    assert.equal(checkDatabase({ VERCEL_ENV: "production", DATABASE_URL: PROD, DIRECT_URL: PROD, PREVIEW_DB_HOST: "db.preview.example.com" }).ok, true);
+  });
+  it("a preview without DATABASE_URL is not refused (it only warns), whether or not the host list is set, and DIRECT_URL on a production host is still refused", () => {
+    assert.equal(checkDatabase({ VERCEL_ENV: "preview" }).ok, true);
+    assert.equal(checkDatabase({ VERCEL_ENV: "preview", DIRECT_URL: PROD }).ok, true);
+    assert.equal(checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_HOST: "db.prod.example.com" }).ok, true);
+    assert.equal(checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_HOST: "db.prod.example.com", DIRECT_URL: PROD }).ok, false);
+  });
+  it("local development and tests (no VERCEL_ENV) are untouched: no DATABASE_URL is fine", () => {
+    assert.equal(checkDatabase({}).ok, true);
+    assert.equal(checkDatabase({ NODE_ENV: "production" }).ok, true);
+    assert.equal(checkDatabase({ VERCEL_ENV: "development" }).ok, true);
+    assert.equal(missingDatabaseNotice({}), null);
+    assert.equal(missingDatabaseNotice({ NODE_ENV: "production" }), null);
+  });
+  it("a preview build without DATABASE_URL gets a notice that says what the visitor will see; nothing else gets it", () => {
+    const n = missingDatabaseNotice({ VERCEL_ENV: "preview" }) ?? "";
+    assert.match(n, /DATABASE_URL is not set for this preview/);
+    assert.match(n, /couldn't save/);
+    assert.match(n, /Preview environment/);
+    assert.equal(missingDatabaseNotice({ VERCEL_ENV: "preview", DATABASE_URL: PREV }), null);
+    assert.equal(missingDatabaseNotice({ VERCEL_ENV: "preview", DATABASE_URL: "  " }) === null, false);
+    assert.equal(missingDatabaseNotice({ VERCEL_ENV: "production" }), null, "production fails instead of warning");
+  });
+});
+
+describe("the messages tell you to list BOTH hosts of the database", () => {
+  it("the refusal of a preview on the production database says to list the pooled and the direct host in PRODUCTION_DB_HOST", () => {
+    const m = msg(checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_HOST: "db.prod.example.com", DATABASE_URL: PROD }));
+    assert.match(m, /List both the pooled host and the direct host of the database in PRODUCTION_DB_HOST/);
+    for (const secret of ["hunter2", "zx_user", "postgresql://"]) assert.ok(!m.includes(secret));
+  });
+  it("the same, for PREVIEW_DB_HOST, when production is pointed at the preview database", () => {
+    const m = msg(checkDatabase({ VERCEL_ENV: "production", PREVIEW_DB_HOST: "db.preview.example.com", DATABASE_URL: PREV }));
+    assert.match(m, /List both the pooled host and the direct host of the database in PREVIEW_DB_HOST/);
+  });
+  it("so does the build notice for a preview with no PRODUCTION_DB_HOST, and the README and .env.example", () => {
+    assert.match(unguardedNotice({ VERCEL_ENV: "preview" }) ?? "", /both the pooled host and the direct host of the production database/);
+    for (const f of ["README.md", ".env.example"]) {
+      const text = fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+      assert.match(text, /both its\s+(#\s*)?pooled host and its direct host|BOTH its\s+#\s+pooled host and its direct host/i, f);
+    }
+  });
+});
+
 describe("where the guard is wired in", () => {
   const read = (f: string) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
@@ -198,6 +258,16 @@ describe("where the guard is wired in", () => {
     const unguarded = run({ VERCEL_ENV: "preview", DATABASE_URL: PROD });
     assert.equal(unguarded.status, 0);
     assert.match(unguarded.stdout, /PRODUCTION_DB_HOST is not set/);
+    // (DATABASE_URL is passed as empty rather than left out: a developer's own .env, which the script reads like Next does, must not fill it in)
+    const prodNoUrl = run({ VERCEL_ENV: "production", DATABASE_URL: "" });
+    assert.equal(prodNoUrl.status, 1, "a production build without DATABASE_URL fails");
+    assert.match(prodNoUrl.stderr, /\[db-guard\] This is a production deployment, but DATABASE_URL is not set/);
+    const previewNoUrl = run({ VERCEL_ENV: "preview", PRODUCTION_DB_HOST: "db.prod.example.com", DATABASE_URL: "" });
+    assert.equal(previewNoUrl.status, 0, "a preview build without DATABASE_URL only warns");
+    assert.match(previewNoUrl.stdout, /\[db-guard\] DATABASE_URL is not set for this preview/);
+    const local = run({ DATABASE_URL: "" });
+    assert.equal(local.status, 0, "local development is unchanged");
+    assert.match(local.stdout, /\[db-guard\] ok/);
   });
 });
 

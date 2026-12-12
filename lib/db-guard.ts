@@ -26,8 +26,14 @@
  * `DATABASE_URL` (the app) and `DIRECT_URL` (migrations) are both checked. What this file prints is a host name and the name of the variable,
  * never a user name, a password or a whole URL, and if a host cannot be read out of a URL with certainty nothing of that URL is printed at all.
  *
- * Nothing here runs unless the variable for the deployment's side is set, so a local `.env` with none of them behaves exactly as before.
- * "Production" is `VERCEL_ENV === "production"`, the same test vercel.json uses to decide whether to run migrations.
+ * The host lists do nothing unless the variable for the deployment's side is set, so a local `.env` with none of them behaves exactly as before.
+ * List BOTH hosts of a database (its pooled host and its direct host): a URL on a host that is not listed is not caught.
+ *
+ * One more rule, for a production deployment only: DATABASE_URL must be set, or the build stops (nothing could be saved). A preview without
+ * DATABASE_URL is not stopped: it builds with a notice, and the app tells the visitor that changes are not saved (see components/SaveNotice.tsx).
+ *
+ * "Production" is `VERCEL_ENV === "production"`, the same test vercel.json uses to decide whether to run migrations. Where VERCEL_ENV is not set
+ * (local development, tests) none of the above applies except the host lists.
  */
 
 import { createHash } from "node:crypto";
@@ -35,7 +41,10 @@ import { createHash } from "node:crypto";
 export type GuardEnv = Record<string, string | undefined>;
 export type GuardVerdict = { ok: true } | { ok: false; message: string };
 
+const BOTH_HOSTS = "List both the pooled host and the direct host of the database";
 const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/;
+
+const isBlank = (v: string | undefined): boolean => v === undefined || v.trim() === "";
 const IPV6 = /^[0-9a-f:.]+$/;
 
 /** A host name read from `[ipv6]:port`, `host:port` or `host`; null when it is not one (nothing of the text is ever echoed). */
@@ -159,6 +168,9 @@ export function hostsOfList(value: string | undefined): { hosts: string[]; bad: 
 
 export function checkDatabase(env: GuardEnv): GuardVerdict {
   const production = env.VERCEL_ENV === "production";
+  if (production && isBlank(env.DATABASE_URL)) {
+    return { ok: false, message: "This is a production deployment, but DATABASE_URL is not set, so it could not save anything. Refusing to build or start. In Vercel, set DATABASE_URL for the Production environment (the pooled connection URL of the production database), then build again." };
+  }
   const listVar = production ? "PREVIEW_DB_HOST" : "PRODUCTION_DB_HOST";
   const fpVar = production ? "PREVIEW_DB_FINGERPRINT" : "PRODUCTION_DB_FINGERPRINT";
   const listed = hostsOfList(env[listVar]);
@@ -180,8 +192,8 @@ export function checkDatabase(env: GuardEnv): GuardVerdict {
     const hit = hosts.find((h) => listed.hosts.includes(h));
     if (hit !== undefined) {
       return production
-        ? { ok: false, message: `This is a production deployment, but ${name} points at ${hit}, which PREVIEW_DB_HOST lists as the preview database. Refusing to build or start, so production can never run on the preview database. In Vercel, check the Production value of ${name}.` }
-        : { ok: false, message: `This is not a production deployment, but ${name} points at ${hit}, which PRODUCTION_DB_HOST lists as the production database. Refusing to build or start, so a preview can never read or change production data. In Vercel, give the Preview environment its own ${name}, the preview database's.` };
+        ? { ok: false, message: `This is a production deployment, but ${name} points at ${hit}, which PREVIEW_DB_HOST lists as the preview database. Refusing to build or start, so production can never run on the preview database. In Vercel, check the Production value of ${name}. ${BOTH_HOSTS} in PREVIEW_DB_HOST.` }
+        : { ok: false, message: `This is not a production deployment, but ${name} points at ${hit}, which PRODUCTION_DB_HOST lists as the production database. Refusing to build or start, so a preview can never read or change production data. In Vercel, give the Preview environment its own ${name}, the preview database's. ${BOTH_HOSTS} in PRODUCTION_DB_HOST, so that a URL on either one is caught.` };
     }
     if (printed.prints.length > 0) {
       const fp = fingerprintOfUrl(url);
@@ -200,8 +212,14 @@ export function checkDatabase(env: GuardEnv): GuardVerdict {
 export function unguardedNotice(env: GuardEnv): string | null {
   if (env.VERCEL_ENV !== "preview") return null;
   return hostsOfList(env.PRODUCTION_DB_HOST).hosts.length === 0 && fingerprintsOfList(env.PRODUCTION_DB_FINGERPRINT).prints.length === 0
-    ? "PRODUCTION_DB_HOST is not set (and neither is PRODUCTION_DB_FINGERPRINT) for this preview, so nothing stops it from using the production database. Set them in Vercel for the Preview environment (see README, \"A separate database for previews\")."
+    ? "PRODUCTION_DB_HOST is not set (and neither is PRODUCTION_DB_FINGERPRINT) for this preview, so nothing stops it from using the production database. Set them in Vercel for the Preview environment: PRODUCTION_DB_HOST listing both the pooled host and the direct host of the production database, or PRODUCTION_DB_FINGERPRINT when the databases share their hosts (see README, \"A separate database for previews\")."
     : null;
+}
+
+/** For the build step: a one-line notice when a preview has no DATABASE_URL (it builds, but cannot save; the app says so to the visitor). Not an error. */
+export function missingDatabaseNotice(env: GuardEnv): string | null {
+  if (env.VERCEL_ENV !== "preview" || !isBlank(env.DATABASE_URL)) return null;
+  return "DATABASE_URL is not set for this preview, so it cannot save anything: the app will show a \"couldn't save\" notice on every change. Set it in Vercel for the Preview environment to the preview database's pooled URL (see README, \"A separate database for previews\").";
 }
 
 /** Throws, after logging the same plain message, when this deployment is pointed at the wrong side's database. Called when the database client is made. */
