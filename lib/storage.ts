@@ -1,3 +1,5 @@
+import { saveStatus, type SaveProblem } from "./save-status";
+
 /**
  * Same `get(key)` / `set(key, value)` shape the terminal has always used (it began as
  * the artifact sandbox's `window.storage`), but now backed by the Prisma database
@@ -5,8 +7,13 @@
  *
  * Only the "zestoxx:portfolio" key is understood — that's the single blob the app
  * persists. Anything else no-ops (and warns in dev).
+ *
+ * A save that does not go through is reported to `saveStatus` (lib/save-status.ts), which is what the notice at the top of the page is drawn from;
+ * the app itself carries on from memory, as it always did.
  */
 const PORTFOLIO_KEY = "zestoxx:portfolio";
+/** The header the guest routes put on an answer when this deployment cannot keep accounts at all (see withGuest in lib/guest.ts). */
+const UNAVAILABLE_HEADER = "x-guest-storage";
 
 /**
  * A browser refuses a request sent with `keepalive` (the flag that lets it finish while the page closes) when its body is bigger than about
@@ -18,6 +25,12 @@ export const KEEPALIVE_MAX_BYTES = 48_000;
 
 export interface StorageResult {
   value: string | null;
+}
+
+/** What a finished save was: worked, could not be done on this deployment at all, or did not go through. */
+function outcomeOf(res: Response): "ok" | SaveProblem {
+  if (res.ok) return "ok";
+  return res.headers.get(UNAVAILABLE_HEADER) === "unavailable" ? "unavailable" : "failed";
 }
 
 export const storage = {
@@ -36,18 +49,24 @@ export const storage = {
     }
   },
 
-  async set(key: string, value: string): Promise<void> {
-    if (key !== PORTFOLIO_KEY) return;
-    if (typeof window === "undefined") return;
+  /** Saves the account. Resolves to whether it was saved; it never throws (the app keeps working from memory), and tells `saveStatus` how it went. */
+  async set(key: string, value: string): Promise<boolean> {
+    if (key !== PORTFOLIO_KEY) return false;
+    if (typeof window === "undefined") return false;
     try {
-      await fetch("/api/portfolio", {
+      const res = await fetch("/api/portfolio", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: value, // already a JSON string of the portfolio blob
         keepalive: new TextEncoder().encode(value).length <= KEEPALIVE_MAX_BYTES,
       });
+      const outcome = outcomeOf(res);
+      saveStatus.report(outcome);
+      return outcome === "ok";
     } catch {
-      // non-fatal — the in-memory portfolio keeps working, it just won't persist
+      // no connection, or the page is closing: the in-memory portfolio keeps working, it just won't persist
+      saveStatus.report("failed");
+      return false;
     }
   },
 };

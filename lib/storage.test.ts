@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { KEEPALIVE_MAX_BYTES, storage } from "./storage";
+import { saveStatus } from "./save-status";
 
 /** The save of the portfolio must reach the server however big the account is: see KEEPALIVE_MAX_BYTES. */
 describe("storage.set", () => {
@@ -50,5 +51,81 @@ describe("storage.set", () => {
   it("any other key is ignored", async () => {
     await storage.set("something-else", "x");
     assert.equal(sent.length, 0);
+    assert.equal(saveStatus.get().problem, null);
+  });
+});
+
+/** A save that does not go through is told to saveStatus (the notice at the top of the page), once per streak; the app itself carries on. */
+describe("storage.set tells the not-saved notice how the save went", () => {
+  const g = globalThis as unknown as { window?: unknown; fetch: typeof fetch };
+  const real = { window: g.window, fetch: g.fetch };
+  const answer = (init: ResponseInit | "network") => {
+    g.fetch = (async () => {
+      if (init === "network") throw new TypeError("Failed to fetch");
+      return new Response("{}", init);
+    }) as typeof fetch;
+  };
+  let told = 0;
+  let off = () => {};
+  beforeEach(() => {
+    g.window = {};
+    saveStatus.report("ok");
+    told = 0;
+    off = saveStatus.subscribe(() => told++);
+  });
+  afterEach(() => {
+    off();
+    saveStatus.report("ok");
+    g.window = real.window;
+    g.fetch = real.fetch;
+  });
+
+  it("a good save answers true and shows nothing", async () => {
+    answer({ status: 200 });
+    assert.equal(await storage.set("zestoxx:portfolio", "{}"), true);
+    assert.equal(saveStatus.get().problem, null);
+  });
+
+  it("a server error and a lost connection both show the notice, and neither throws", async () => {
+    answer({ status: 500 });
+    assert.equal(await storage.set("zestoxx:portfolio", "{}"), false);
+    assert.equal(saveStatus.get().problem, "failed");
+    saveStatus.report("ok");
+    answer("network");
+    assert.equal(await storage.set("zestoxx:portfolio", "{}"), false);
+    assert.equal(saveStatus.get().problem, "failed");
+  });
+
+  it("failing again and again is one notice; a later good save clears it", async () => {
+    answer({ status: 500 });
+    for (let i = 0; i < 5; i++) await storage.set("zestoxx:portfolio", "{}");
+    assert.equal(told, 1);
+    answer({ status: 200 });
+    assert.equal(await storage.set("zestoxx:portfolio", "{}"), true);
+    assert.equal(saveStatus.get().problem, null);
+    assert.equal(told, 2);
+  });
+
+  it("a deployment that cannot save at all (the unavailable header on a 503) is told apart from a failure worth trying again", async () => {
+    answer({ status: 503, headers: { "x-guest-storage": "unavailable" } });
+    await storage.set("zestoxx:portfolio", "{}");
+    assert.equal(saveStatus.get().problem, "unavailable");
+  });
+
+  it("a rate limit or a body that is too large is a failure as well, not silence", async () => {
+    for (const status of [413, 429, 400]) {
+      saveStatus.report("ok");
+      answer({ status });
+      await storage.set("zestoxx:portfolio", "{}");
+      assert.equal(saveStatus.get().problem, "failed", String(status));
+    }
+  });
+
+  it("reading the account (storage.get) never raises the notice, whatever it answers", async () => {
+    answer({ status: 500 });
+    assert.deepEqual(await storage.get("zestoxx:portfolio"), { value: null });
+    answer("network");
+    assert.deepEqual(await storage.get("zestoxx:portfolio"), { value: null });
+    assert.equal(saveStatus.get().problem, null);
   });
 });

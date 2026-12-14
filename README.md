@@ -120,7 +120,8 @@ change), `npm run db:studio` (Prisma Studio), `npm run db:reset` (drop + reapply
 ## Deploying to Vercel
 
 The repo is Vercel-ready: `vercel.json` sets the build command to
-`prisma generate && prisma migrate deploy && next build`, so each **production** deploy
+`prisma generate && prisma migrate deploy && next build` (after a first step that checks the database, see
+"A separate database for previews" below), so each **production** deploy
 regenerates the client and applies any pending migrations to your database. `prisma migrate
 deploy` is skipped unless `VERCEL_ENV=production`, so a preview build can never change the
 production database (and previews don't need `DIRECT_URL`).
@@ -145,6 +146,64 @@ production database (and previews don't need `DIRECT_URL`).
 
 No application code is Postgres-specific — `lib/db.ts`, `lib/portfolio.ts` and the
 routes are provider-agnostic.
+
+### A separate database for previews
+
+Preview deployments should use their own empty database, not production's. Vercel lets you give the same variable a
+different value per environment, so add `DATABASE_URL` and `DIRECT_URL` again for **Preview only**, with the preview
+database's strings (never edit the Production ones). Previews never run `prisma migrate deploy`: when a branch adds a
+migration, apply it to the preview database yourself before looking at that branch's preview.
+
+Two optional variables turn the mistake of pointing a deployment at the wrong database into a refusal (`lib/db-guard.ts`):
+
+| Variable | Set for | Value |
+|---|---|---|
+| `PRODUCTION_DB_HOST` | **Preview** only | the host names of the production database, separated by commas: **list both its pooled host and its direct host**, because a URL on a host that is not listed is not caught |
+| `PREVIEW_DB_HOST` | **Production** only | the host names of the preview database, both pooled and direct |
+
+They are host names, not secrets. With them set, a deployment that is not production whose `DATABASE_URL` or
+`DIRECT_URL` is on a `PRODUCTION_DB_HOST` host fails its build (`scripts/check-db-guard.ts`, the first step of the
+build command) and, if it ever got past that, refuses at the first database use. The same goes for a production
+deployment on a `PREVIEW_DB_HOST` host. The message names the variable and the host and never prints a user name,
+a password or a whole URL. A preview build with `PRODUCTION_DB_HOST` unset prints a one-line notice and carries on.
+Unset (as in a local `.env`) the host lists do nothing.
+
+`DATABASE_URL` itself is checked too. A **production** build with no `DATABASE_URL` fails at once (nothing could be saved).
+A **preview** with none still builds, with a notice, and the app then cannot keep anyone's changes: it shows a calm
+"couldn't save your changes" notice (`components/SaveNotice.tsx`) on the first change instead of looking as if it had saved.
+The same notice, with a "Try again" button, appears on any deployment when a save fails (no connection, a server error); it
+is shown once for a run of failed saves and goes by itself when a save works. Device-only alerts and the other things kept in
+the browser are not affected. It relies on Vercel's `VERCEL_ENV`, so keep "Automatically expose
+System Environment Variables" on.
+
+**Two ways to tell the databases apart.** The host variables above work when the production and the preview database are on
+different hosts. Some providers give every database the same host names (Prisma Postgres uses `pooled.db.prisma.io` and
+`db.prisma.io` for all of them), so a host cannot tell production from the preview database. For those, use fingerprints
+instead. They can be set next to the host variables; either one alone is enough to refuse a build.
+
+| Variable | Set for | Value |
+|---|---|---|
+| `PRODUCTION_DB_FINGERPRINT` | **Preview** only | the fingerprint(s) of the production database's URLs, separated by commas |
+| `PREVIEW_DB_FINGERPRINT` | **Production** only | the fingerprint(s) of the preview database's URLs |
+
+The fingerprint of a database URL is the first 10 characters of the SHA-256 of its host, user name, database name and
+password (each percent-decoded, in that order, separated by a NUL character; the port and query parameters are not part
+of it). It cannot be turned back into any of the four, and it is all this guard ever prints of them. Because the host
+may be shared, the user name and password are what tell two databases apart.
+
+**Every build prints one line**, for Preview and Production alike:
+
+```
+Database fingerprint (DATABASE_URL): abcdef1234; (DIRECT_URL): 0123456789
+```
+
+To set it up, open the build log of a **Production** deployment in Vercel, copy the two fingerprints from that line and set
+them as `PRODUCTION_DB_FINGERPRINT` (for Preview): both, separated by a comma, because the pooled and the direct URL have
+different fingerprints (host is part of it). Do the same the other way round with the build log of a Preview deployment and
+`PREVIEW_DB_FINGERPRINT` (for Production). A deployment whose `DATABASE_URL` or `DIRECT_URL` has a listed fingerprint
+fails its build and, if it ever got past that, refuses at the first database use. The message names only the variable and the
+fingerprint. A URL with no user name or password (some `api_key` style URLs) cannot be told apart this way, and the build
+log says so.
 
 ## Live market data
 

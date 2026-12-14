@@ -17,6 +17,7 @@ import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isOnDemandId, isTradableId
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
 import { storage } from "@/lib/storage";
 import { recordAccountFire } from "@/lib/alerts/store";
+import { saveStatus } from "@/lib/save-status";
 import { journalMap, withEntry, type Journal } from "@/lib/journal";
 import { displayName, parseContractId } from "@/lib/contract";
 import { simulateChain } from "@/lib/options";
@@ -631,27 +632,36 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  // The account as it is now, as the one string that is saved. Kept in a ref so that "Try again" in the not-saved notice saves what is on
+  // the screen now, not what it was when the notice came up.
+  const accountNow = useRef<() => string>(() => "{}");
   useEffect(() => {
+    accountNow.current = () =>
+      JSON.stringify({
+        watchlist,
+        lists,
+        cash,
+        holdings,
+        orderLog,
+        openOrders: openOrders.map(withoutId),
+        sips: sips.map(withoutId),
+        alerts,
+        notes,
+        journal,
+      });
     if (!hydrated.current) return;
     const t = setTimeout(() => {
       if (!hydrated.current) return; // a reset is under way
-      storage
-        .set("zestoxx:portfolio", JSON.stringify({
-            watchlist,
-            lists,
-            cash,
-            holdings,
-            orderLog,
-            openOrders: openOrders.map(withoutId),
-            sips: sips.map(withoutId),
-            alerts,
-            notes,
-            journal,
-          }))
-        .catch(() => {});
+      storage.set("zestoxx:portfolio", accountNow.current()).catch(() => {});
     }, 600);
     return () => clearTimeout(t);
   }, [watchlist, lists, cash, holdings, orderLog, openOrders, sips, alerts, notes, journal]);
+
+  // "Try again" in the not-saved notice (components/SaveNotice.tsx)
+  useEffect(() => {
+    saveStatus.setRetry(async () => (hydrated.current ? storage.set("zestoxx:portfolio", accountNow.current()) : false));
+    return () => saveStatus.setRetry(null);
+  }, []);
 
   useEffect(() => {
     if (toasts.length === 0) return;
