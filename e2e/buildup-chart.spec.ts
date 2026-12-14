@@ -1,7 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fmtOiChange } from "../lib/helpers";
-import { oiChangeChart } from "../lib/oi-change";
-import { buildupGrid } from "../lib/options";
+import { BAND, nearMoney, oiChangeChart } from "../lib/oi-change";
+import { daysToExpiryAt } from "../lib/oi-levels";
+import { buildupGrid, chainStats } from "../lib/options";
+import { OPEN } from "./chart-helpers";
 import { account, openApp, phone } from "./action-helpers";
 import { windowFromBars } from "../lib/buildup-window";
 import { ATM, SPOT, barsFor, chainFor } from "./buildup-fixtures";
@@ -30,8 +32,14 @@ const box = async (page: Page, sel: string) => (await page.locator(sel).first().
 const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const text = (page: Page, id: string) => page.getByTestId(id).innerText();
 
+/**
+ * The rule the page reads the highest call and put OI by: the one Options Levels use, from the chain's ATM IV and the days to its expiry (counted from when the page
+ * was opened: the clock starts at OPEN). "Since the previous close" reads the levels from the whole chain, a time window from the window's own rows.
+ */
+const ruleFor = (whole?: ReturnType<typeof chainFor>["rows"]) => ({ atmIv: chainStats(chainFor().rows, SPOT)?.atmIv ?? null, days: daysToExpiryAt(chainFor().expiry, OPEN.getTime() + 5000), rows: whole });
 /** the numbers the page must show for a window, worked out from the same rows with the library the page uses */
-const expected = (rows: ReturnType<typeof chainFor>["rows"]) => oiChangeChart(rows, SPOT)!;
+const expected = (rows: ReturnType<typeof chainFor>["rows"]) => oiChangeChart(nearMoney(rows, SPOT), SPOT, BAND, ruleFor(rows))!;
+const expectedWindow = (rows: ReturnType<typeof chainFor>["rows"]) => oiChangeChart(rows, SPOT, BAND, ruleFor())!;
 
 for (const [w, h] of [[360, 800], [390, 844]] as const) {
   test.describe(`${w}x${h}`, () => {
@@ -154,7 +162,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       await expect(page.getByTestId("oi-band")).toHaveText("12 strikes each side of the money");
       await expect(page.getByTestId("oi-loading")).toHaveCount(0);
       const win = winOf({ back: 30 });
-      const ex = oiChangeChart(win.rows, SPOT)!;
+      const ex = expectedWindow(win.rows);
       await expect(page.getByTestId("oi-net-call")).toContainText(fmtOiChange(ex.overview.netCallOiChange));
       await expect(page.getByTestId("oi-net-put")).toContainText(fmtOiChange(ex.overview.netPutOiChange));
       expect(fmtOiChange(ex.overview.netCallOiChange)).not.toBe(fmtOiChange(prev.overview.netCallOiChange));
@@ -218,7 +226,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       for (const [label, minutes, from] of [["5m", 5, "15:25"], ["1h", 60, "14:30"], ["100m", 100, "13:50"], ["10m", 10, "15:20"], ["1m", 1, "15:29"], ["30m", 30, "15:00"]] as const) {
         await chip(page, label).click();
         await expect(page.getByTestId("oi-window")).toHaveText(`${from} → 15:30 IST · ${minutes} min`);
-        const ex = oiChangeChart(winOf({ back: minutes }).rows, SPOT)!;
+        const ex = expectedWindow(winOf({ back: minutes }).rows);
         await expect(page.getByTestId("oi-net-call")).toContainText(fmtOiChange(ex.overview.netCallOiChange));
         await expect(page.getByTestId("oi-net-put")).toContainText(fmtOiChange(ex.overview.netPutOiChange));
         await expect(page.getByText(`liquid contracts within 12 strikes of the money · ${from} → 15:30 IST · ${minutes} min`)).toBeVisible();
@@ -362,5 +370,30 @@ test.describe("a wide screen", () => {
     expect(chart.y + chart.height).toBeLessThanOrEqual(win.y);
     expect(await page.locator('[data-testid^="oi-axis-"]').count()).toBe(25); // every strike has its label
     expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("Buildup and Options Levels name the same strikes", () => {
+  test.use(phone(390, 844));
+
+  test("the Highest call OI and Highest put OI cards under the chart are the Levels' strikes, with the same wording, window and source tag", async ({ page }) => {
+    await open(page);
+    const exp = expected(chainFor().rows);
+    for (const kind of ["call", "put"] as const) {
+      const levels = page.getByTestId(`strip-level-${kind}`); // the Levels at the top of the page (the Options page's component)
+      const chart = page.getByTestId(`oi-highest-${kind}`); // the chart's overview
+      const strike = String((kind === "call" ? exp.overview.mostCallOi : exp.overview.mostPutOi)!.strike);
+      await expect(levels).toContainText(kind === "call" ? "Highest call OI" : "Highest put OI");
+      await expect(chart).toContainText(kind === "call" ? "Highest call OI" : "Highest put OI");
+      await expect(levels).toContainText(strike);
+      await expect(chart).toContainText(strike);
+      // the same read line ("OI 12.3L · 0.9% above") and the same source tag
+      const read = (await levels.innerText()).match(/OI [\d.,]+ ?[A-Za-z]* · [^\n]+/)![0];
+      expect(await chart.innerText()).toContain(read);
+      const tag = (await levels.innerText()).split("\n").find((l) => /^(LIVE|SIMULATED|MARKET CLOSED|PRICES MAY BE OLD)$/i.test(l.trim()));
+      await expect(page.getByTestId(`oi-highest-${kind}-tag`)).toHaveText(new RegExp(`^${tag!.trim()}$`, "i"));
+    }
+    // the footnote says how the strikes are read, in the same words as the Levels
+    await expect(page.getByTestId("oi-chart")).toContainText("Read within");
   });
 });
