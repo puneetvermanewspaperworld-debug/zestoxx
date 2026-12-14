@@ -11,6 +11,7 @@ import GuestNotice from "./GuestNotice";
 import SaveNotice from "./SaveNotice";
 import ActionHost from "./action/ActionHost";
 import AlertsEngine from "./alerts/AlertsEngine";
+import IndexStrip from "./IndexStrip";
 
 function ShellChrome({ children }: { children: React.ReactNode }) {
   // The Trade chart page is a screen of its own on a phone (upright or sideways): no sidebar, top bar or tab bar around it, and
@@ -37,6 +38,8 @@ function ShellChrome({ children }: { children: React.ReactNode }) {
         <div className={hideOnPhone}>
           <TopBar />
         </div>
+        {/* a phone's main pages: the slim strip of indices under the header (not on the full-screen chart and chain pages) */}
+        {!bareScreen && <IndexStrip />}
         <div
           data-testid="app-content"
           className={"flex-1 overflow-y-auto p-3 pb-[calc(76px+env(safe-area-inset-bottom))] sm:p-4 md:pb-4 phone:md:pb-[calc(64px+env(safe-area-inset-bottom))]" + (bareScreen ? " phone:overflow-x-hidden phone:p-0 phone:pb-0! phone:sm:p-0 phone:md:pb-0!" : "") + (chainScreen ? " phone:flex phone:flex-col" : "")}

@@ -118,8 +118,8 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         const inputs = [...root.querySelectorAll("input:not([type=range]), select")].filter((e) => e.getBoundingClientRect().width > 0).map((e) => parseFloat(getComputedStyle(e).fontSize));
         return { sizes: [...sizes.keys()].sort((a, b) => a - b), inputs: Math.min(...inputs) };
       });
-      for (const s of r.sizes) expect([11, 12, 13, 14, 15, 16, 18, 20], `a ${s}px text`).toContain(s);
-      expect(r.sizes[0], "nothing under 11px").toBeGreaterThanOrEqual(11);
+      for (const s of r.sizes) expect([12, 13, 14, 16, 17, 18, 19], `a ${s}px text`).toContain(s);
+      expect(r.sizes[0], "nothing under 12px").toBeGreaterThanOrEqual(12);
       expect(r.inputs, "fields are 16px or more").toBeGreaterThanOrEqual(16);
     });
 

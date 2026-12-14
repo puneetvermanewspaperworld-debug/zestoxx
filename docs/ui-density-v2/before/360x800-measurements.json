@@ -1,0 +1,329 @@
+{
+  "watchlistWithNote": {
+    "banner": {
+      "top": 53,
+      "height": 36,
+      "width": 336,
+      "font": "12px",
+      "weight": "400",
+      "lh": "16.56px"
+    },
+    "topBar": null,
+    "title": {
+      "top": 85,
+      "height": 1,
+      "width": 1,
+      "font": "13px",
+      "weight": "400",
+      "lh": "17.94px"
+    },
+    "search": {
+      "top": 129,
+      "height": 50,
+      "width": 336,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "chips": {
+      "top": 89,
+      "height": 28,
+      "width": 237.5,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "count": {
+      "top": 194.7,
+      "height": 16.5,
+      "width": 33.5,
+      "font": "12px",
+      "weight": "400",
+      "lh": "16.56px"
+    },
+    "row1": {
+      "top": 228,
+      "height": 66,
+      "width": 360,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "row2": {
+      "top": 294,
+      "height": 66,
+      "width": 360,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "symbol": {
+      "top": 241.6,
+      "height": 18.8,
+      "width": 107.3,
+      "font": "15px",
+      "weight": "400",
+      "lh": "18.75px"
+    },
+    "name": {
+      "top": 264.4,
+      "height": 15,
+      "width": 107.3,
+      "font": "12px",
+      "weight": "400",
+      "lh": "15px"
+    },
+    "price": {
+      "top": 241,
+      "height": 18.8,
+      "width": 75.4,
+      "font": "15px",
+      "weight": "400",
+      "lh": "18.75px"
+    },
+    "change": {
+      "top": 263.8,
+      "height": 16.3,
+      "width": 75.4,
+      "font": "13px",
+      "weight": "400",
+      "lh": "16.25px"
+    },
+    "edit": {
+      "top": 190,
+      "height": 25.9,
+      "width": 56.6,
+      "font": "13px",
+      "weight": "500",
+      "lh": "17.94px"
+    },
+    "nav": {
+      "top": 752,
+      "height": 48,
+      "width": 360,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "navItem": {
+      "top": 753,
+      "height": 47,
+      "width": 72,
+      "font": "13px",
+      "weight": "500",
+      "lh": "17.94px"
+    }
+  },
+  "watchlist": {
+    "title": {
+      "top": 41,
+      "height": 1,
+      "width": 1,
+      "font": "13px",
+      "weight": "400",
+      "lh": "17.94px"
+    },
+    "search": {
+      "top": 85,
+      "height": 50,
+      "width": 336,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "chips": {
+      "top": 45,
+      "height": 28,
+      "width": 237.5,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "count": {
+      "top": 150.7,
+      "height": 16.5,
+      "width": 33.5,
+      "font": "12px",
+      "weight": "400",
+      "lh": "16.56px"
+    },
+    "row1": {
+      "top": 184,
+      "height": 66,
+      "width": 360,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "row2": {
+      "top": 250,
+      "height": 66,
+      "width": 360,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "nav": {
+      "top": 752,
+      "height": 48,
+      "width": 360,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    }
+  },
+  "rowSheet": {
+    "panel": {
+      "top": 145.3,
+      "height": 654.7,
+      "width": 360,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "titleBar": {
+      "top": 154.2,
+      "height": 26.2,
+      "width": 92.2,
+      "font": "19px",
+      "weight": "400",
+      "lh": "26.22px"
+    },
+    "name": {
+      "top": 205.5,
+      "height": 16.5,
+      "width": 178.6,
+      "font": "12px",
+      "weight": "400",
+      "lh": "16.56px"
+    },
+    "price": {
+      "top": 203.4,
+      "height": 20.7,
+      "width": 75.4,
+      "font": "15px",
+      "weight": "400",
+      "lh": "20.7px"
+    },
+    "change": {
+      "top": 204.8,
+      "height": 17.9,
+      "width": 50,
+      "font": "13px",
+      "weight": "400",
+      "lh": "17.94px"
+    },
+    "buy": {
+      "top": 244.3,
+      "height": 49.5,
+      "width": 150,
+      "font": "14px",
+      "weight": "500",
+      "lh": "19.32px"
+    },
+    "sell": {
+      "top": 244.3,
+      "height": 49.5,
+      "width": 150,
+      "font": "14px",
+      "weight": "500",
+      "lh": "19.32px"
+    },
+    "chart": {
+      "top": 305.8,
+      "height": 44,
+      "width": 95.7,
+      "font": "14px",
+      "weight": "500",
+      "lh": "19.32px"
+    },
+    "gtt": {
+      "top": 376.8,
+      "height": 44,
+      "width": 100.6,
+      "font": "14px",
+      "weight": "500",
+      "lh": "19.32px"
+    },
+    "depth": {
+      "top": 565.8,
+      "height": 159.2,
+      "width": 298,
+      "font": "12px",
+      "weight": "400",
+      "lh": "16.56px"
+    },
+    "depthRow": {
+      "top": 585,
+      "height": 28,
+      "width": 143,
+      "font": "12px",
+      "weight": "400",
+      "lh": "16.56px"
+    },
+    "depthRow2": {
+      "top": 613,
+      "height": 28,
+      "width": 143,
+      "font": "12px",
+      "weight": "400",
+      "lh": "16.56px"
+    },
+    "day": {
+      "top": 428.8,
+      "height": 96.9,
+      "width": 320,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    }
+  },
+  "portfolio": {
+    "tabs": {
+      "top": 257.7,
+      "height": 36,
+      "width": 334,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "tab": {
+      "top": 257.7,
+      "height": 35,
+      "width": 101.8,
+      "font": "13px",
+      "weight": "500",
+      "lh": "17.94px"
+    },
+    "row": {
+      "top": 362.5,
+      "height": 168.5,
+      "width": 336,
+      "font": "16px",
+      "weight": "400",
+      "lh": "22.08px"
+    },
+    "cardLabel": null,
+    "title": {
+      "top": 62.6,
+      "height": 24.8,
+      "width": 75.3,
+      "font": "18px",
+      "weight": "500",
+      "lh": "24.84px"
+    }
+  },
+  "orders": {
+    "tabs": null,
+    "tab": null,
+    "row": null,
+    "title": {
+      "top": 53,
+      "height": 24.8,
+      "width": 336,
+      "font": "18px",
+      "weight": "500",
+      "lh": "24.84px"
+    }
+  }
+}

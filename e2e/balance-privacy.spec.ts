@@ -3,7 +3,7 @@ import { account, openApp, phone } from "./action-helpers";
 import { gotoHydrated } from "./hydrate";
 
 /**
- * The balance is not in the phone's top bar (it keeps the market status); it is on Portfolio and Account, and in the order screens' funds line.
+ * The balance is not in the phone's top bar (it keeps the market status), and not on Portfolio any more either: it is on Account (under Virtual funds), and in the order screens' funds line. Portfolio has one summary line of what the holdings cost and are worth.
  * The eye hides the balance and the profit and loss as **** and ***, is remembered on the device, and is the same on every page.
  */
 const held = account({ cash: 987_165.1, holdings: { RELIANCE: { qty: 10, avgPrice: 1400 } } });
@@ -22,9 +22,13 @@ test.describe("on a phone", () => {
     await expect(page.getByText(/₹9,87,165/).filter({ visible: true })).toHaveCount(0);
   });
 
-  test("the balance is on Portfolio and on Account, and in the order screen's funds line", async ({ page }) => {
+  test("the balance is on Account (Virtual funds) and in the order screen's funds line, and Portfolio has its summary line instead of the four tiles", async ({ page }) => {
     await openApp(page, "/app/portfolio", held);
-    await expect(page.getByTestId("pf-cash")).toHaveText("₹9,87,165.10");
+    for (const id of ["pf-cash", "pf-total", "pf-holdings-value"]) await expect(page.getByTestId(id)).toHaveCount(0); // the four big tiles are gone
+    await expect(page.getByText(/₹9,87,165/).filter({ visible: true })).toHaveCount(0); // and the cash is not on Portfolio at all
+    await expect(page.getByTestId("pf-invested")).toHaveText("₹14,000.00"); // 10 x 1,400
+    await expect(page.getByTestId("pf-current")).toHaveText("₹15,000.00"); // 10 x 1,500
+    await expect(page.getByTestId("pf-sum-pnl")).toHaveText("+₹1,000.00 (+7.14%)");
     await gotoHydrated(page, "/app/account");
     await expect(page.getByTestId("acct-cash")).toHaveText("₹9,87,165.10");
     await expect(page.getByTestId("acct-total")).toHaveText("₹10,02,165.10"); // cash + 10 x 1,500
@@ -33,18 +37,18 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("funds-available")).toHaveText("₹9,87,165.10");
   });
 
-  test("the eye on Portfolio hides the balance and the P&L, is remembered, and is the same on Account", async ({ page }) => {
+  test("the eye on Portfolio hides the summary line's values and the P&L, is remembered, and is the same on Account", async ({ page }) => {
     await openApp(page, "/app/portfolio", held);
     const eye = page.getByTestId("privacy-eye");
     expect((await eye.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await expect(eye).toHaveAttribute("aria-pressed", "false");
     await eye.click();
     await expect(eye).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("pf-cash")).toHaveText("****");
-    await expect(page.getByTestId("pf-total")).toHaveText("****");
-    await expect(page.getByTestId("pf-pnl")).toHaveText("***");
+    await expect(page.getByTestId("pf-invested")).toHaveText("****");
+    await expect(page.getByTestId("pf-current")).toHaveText("****");
+    await expect(page.getByTestId("pf-sum-pnl")).toHaveText("***");
     await page.reload();
-    await expect(page.getByTestId("pf-cash")).toHaveText("****"); // remembered on this device
+    await expect(page.getByTestId("pf-current")).toHaveText("****"); // remembered on this device
     // Account follows, and has its own eye
     await gotoHydrated(page, "/app/account");
     for (const [id, mask] of [["acct-cash", "****"], ["acct-total", "****"], ["acct-pnl", "***"]] as const) await expect(page.getByTestId(id)).toHaveText(mask);
@@ -53,7 +57,7 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("acct-cash")).toHaveText("₹9,87,165.10");
     // and back on Portfolio it is shown again
     await gotoHydrated(page, "/app/portfolio");
-    await expect(page.getByTestId("pf-cash")).toHaveText("₹9,87,165.10");
+    await expect(page.getByTestId("pf-current")).toHaveText("₹15,000.00");
   });
 
   test("hidden, the order screen's funds line still shows what you can spend", async ({ page }) => {

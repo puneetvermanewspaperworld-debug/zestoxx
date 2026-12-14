@@ -12,9 +12,13 @@ import { stopLabel } from "@/lib/stops";
 import { maskPnl, maskValue } from "@/lib/privacy";
 import { EQUITY_SETTLEMENT_DAYS, splitHoldings } from "@/lib/settlement";
 import { typeOf } from "@/lib/symbols";
+import { ArrowDownUp, Search } from "lucide-react";
 import PhoneTabs from "./PhoneTabs";
 
 type Tab = "holdings" | "positions";
+type SortBy = "name" | "pnl" | "value";
+const SORTS: SortBy[] = ["name", "pnl", "value"];
+const SORT_NAME: Record<SortBy, string> = { name: "A to Z", pnl: "P&L", value: "Value" };
 const tone = (n: number) => (n > 0 ? "text-emerald-600" : n < 0 ? "text-rose-500" : "text-slate-500");
 const signedINR = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmtINR(Math.abs(n));
 
@@ -24,13 +28,15 @@ const signedINR = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmtINR(Mat
  * ***, here and everywhere else they are shown; the choice is remembered on this device.
  */
 export default function PhonePortfolio() {
-  const { cash, holdings, orderLog, live, openOrders } = useZestoxx();
+  const { holdings, orderLog, live, openOrders } = useZestoxx();
   const { openAction } = useAction();
   const [none, setNone] = useState<string | null>(null);
   const { hidden } = usePrivacy();
   // a link from an action screen's result can name the tab (?tab=positions): shares bought today are Positions until they settle
   const named = useSearchParams().get("tab");
   const [tab, setTab] = useState<Tab>(named === "positions" ? "positions" : "holdings");
+  const [find, setFind] = useState("");
+  const [sort, setSort] = useState<SortBy>("name");
   const today = istClock().date;
   const split = useMemo(() => splitHoldings(holdings, orderLog, today), [holdings, orderLog, today]);
   // An option contract with no mark yet (feed still loading) counts at cost, not NaN.
@@ -38,11 +44,15 @@ export default function PhonePortfolio() {
   const rows = (items: { id: string; qty: number; avgPrice: number }[]) => items.map((h) => ({ ...h, last: mark(h.id, h.avgPrice), value: h.qty * mark(h.id, h.avgPrice), pnl: (mark(h.id, h.avgPrice) - h.avgPrice) * h.qty }));
   const held = rows(Object.entries(split.holdings).map(([id, h]) => ({ id, ...h })));
   const pos = rows(split.positions);
-  const all = [...held, ...pos];
-  const holdingsValue = all.reduce((s, r) => s + r.value, 0);
-  const totalPnl = all.reduce((s, r) => s + r.pnl, 0);
+  // the line above the list: what the settled holdings cost, what they are worth now, and the difference (the virtual cash and the total are under Account → Virtual funds)
+  const invested = held.reduce((s, r) => s + r.qty * r.avgPrice, 0);
+  const current = held.reduce((s, r) => s + r.value, 0);
+  const heldPnl = held.reduce((s, r) => s + r.pnl, 0);
+  const heldPct = invested > 0 ? (heldPnl / invested) * 100 : null;
 
-  const shown = tab === "holdings" ? held : pos;
+  const tabRows = tab === "holdings" ? held : pos;
+  const term = find.trim().toLowerCase();
+  const shown = [...tabRows.filter((r) => !term || displayName(r.id).toLowerCase().includes(term))].sort((a, b) => (sort === "pnl" ? b.pnl - a.pnl : sort === "value" ? b.value - a.value : displayName(a.id).localeCompare(displayName(b.id))));
 
   // Exit sells everything held of that symbol or contract; Add buys more. Both open the same screen as Buy and Sell, filled in.
   const trade = (id: string, side: "buy" | "sell") => {
@@ -67,16 +77,40 @@ export default function PhonePortfolio() {
         <PrivacyEye />
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Stat label="Total value" testId="pf-total" value={maskValue(fmtINR(cash + holdingsValue), hidden)} />
-        <Stat label="Virtual cash" testId="pf-cash" value={maskValue(fmtINR(cash), hidden)} />
-        <Stat label="Holdings value" testId="pf-holdings-value" value={maskValue(fmtINR(holdingsValue), hidden)} />
-        <Stat label="Unrealised P&L" testId="pf-pnl" value={maskPnl(signedINR(totalPnl), hidden)} cls={hidden ? "text-slate-500" : tone(totalPnl)} />
-      </div>
-
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
         <PhoneTabs label="Portfolio sections" testId="pf-tab" value={tab} onChange={setTab} tabs={[{ id: "holdings", label: "Holdings", count: held.length }, { id: "positions", label: "Positions", count: pos.length }]} />
       </div>
+
+      {tab === "holdings" && held.length > 0 && (
+        <dl data-testid="pf-summary" className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-surface px-3 py-2">
+          <div>
+            <dt className="text-[12px] text-slate-500">Invested</dt>
+            <dd data-testid="pf-invested" className="font-mono text-[13px] font-semibold text-slate-900">{maskValue(fmtINR(invested), hidden)}</dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-slate-500">Current value</dt>
+            <dd data-testid="pf-current" className="font-mono text-[13px] font-semibold text-slate-900">{maskValue(fmtINR(current), hidden)}</dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-slate-500">P&amp;L</dt>
+            <dd data-testid="pf-sum-pnl" className={"font-mono text-[13px] font-semibold " + (hidden ? "text-slate-500" : tone(heldPnl))}>
+              {maskPnl(signedINR(heldPnl) + (heldPct == null ? "" : ` (${heldPct > 0 ? "+" : heldPct < 0 ? "−" : ""}${Math.abs(heldPct).toFixed(2)}%)`), hidden)}
+            </dd>
+          </div>
+        </dl>
+      )}
+
+      {tabRows.length > 1 && (
+        <div data-testid="pf-tools" className="flex items-center gap-2">
+          <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-surface px-3">
+            <Search size={16} className="shrink-0 text-slate-400" aria-hidden />
+            <input aria-label="Search your holdings" data-testid="pf-search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-h-[44px] w-full bg-transparent text-slate-900 placeholder-slate-400 outline-none" />
+          </div>
+          <button type="button" data-testid="pf-sort" onClick={() => setSort(SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length])} aria-label={`Sorted by ${SORT_NAME[sort]}. Change the order`} className="flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-surface px-3 text-[13px] font-medium text-slate-700">
+            <ArrowDownUp size={14} aria-hidden /> {SORT_NAME[sort]}
+          </button>
+        </div>
+      )}
 
       <p data-testid="settlement-note" className="px-1 text-[11.5px] leading-relaxed text-slate-500">
         {tab === "holdings"
@@ -90,7 +124,11 @@ export default function PhonePortfolio() {
         </p>
       )}
 
-      {shown.length === 0 ? (
+      {shown.length === 0 && tabRows.length > 0 ? (
+        <p data-testid="pf-no-match" className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
+          Nothing matches “{find.trim()}”.
+        </p>
+      ) : shown.length === 0 ? (
         <p data-testid={`pf-empty-${tab}`} className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
           {tab === "holdings" ? "No settled holdings. Shares you buy appear here once they settle." : "No positions. Trades you make today appear here."}
         </p>
@@ -154,17 +192,6 @@ export default function PhonePortfolio() {
           })}
         </ul>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value, testId, cls = "text-slate-900" }: { label: string; value: string; testId: string; cls?: string }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-surface p-3">
-      <div className="text-[10.5px] uppercase tracking-wide text-slate-400">{label}</div>
-      <div data-testid={testId} className={"mt-1 font-mono text-[16px] font-semibold " + cls}>
-        {value}
-      </div>
     </div>
   );
 }

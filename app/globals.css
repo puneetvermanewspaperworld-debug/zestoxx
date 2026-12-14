@@ -26,22 +26,24 @@
    were written with onto them, so no page has a size of its own. Desktop (768px and up) is not touched by any of it.
    ------------------------------------------------------------------------------------------------ */
 @theme static {
-  --text-caption: 11px; /* labels, units, fine print: never smaller than this */
-  --text-secondary: 12px; /* secondary text: names under a symbol, helper lines */
-  --text-body: 13px; /* running text, table cells, most buttons */
-  --text-row: 14px; /* row titles (the symbol in a list), primary buttons such as Buy and Sell */
-  --text-price: 15px; /* prices and amounts */
-  --text-title: 18px; /* page titles, the big number in a card */
-  --text-display: 20px; /* the largest figure on a page */
-  --text-input: 16px; /* form fields: smaller makes a phone zoom the page when one is focused */
+  /* In rem, so a phone's text-size setting still works (1rem is 16px unless the reader changed it). Measured against a leading phone trading app at the
+     same 360px width: its watchlist symbol and price are about 13px and its row 61px, ours were 15px and 66px (7 to 15% larger). */
+  --text-caption: 0.75rem; /* 12px: labels, units, fine print: never smaller than this */
+  --text-secondary: 0.75rem; /* 12px: secondary text: names under a symbol, helper lines */
+  --text-body: 0.8125rem; /* 13px: running text, table cells, most buttons */
+  --text-row: 0.8125rem; /* 13px: row titles (the symbol in a list), primary buttons such as Buy and Sell */
+  --text-price: 0.875rem; /* 14px: prices and amounts */
+  --text-title: 1.0625rem; /* 17px: page titles, the big number in a card */
+  --text-display: 1.1875rem; /* 19px: the largest figure on a page */
+  --text-input: 1rem; /* 16px: form fields: smaller makes a phone zoom the page when one is focused */
   --row-pad-y: 9px; /* vertical padding of a table row */
-  --row-min: 65px; /* a list row you tap (a watchlist symbol, an order): 66px with its hairline */
+  --row-min: 3.75rem; /* 60px: a list row you tap (a watchlist symbol, an order): 61px with its hairline */
   --card-pad: 12px; /* the padding of a card */
   --tab-strip: 36px; /* a strip of tabs or list chips */
   --chip-h: 28px; /* a chip inside it: its tap area is still 44px */
   --search-h: 50px; /* the search box */
   --control-row: 32px; /* a row of small text controls (the count and Edit) */
-  --text-sheet-title: 19px; /* the symbol at the top of a stock sheet */
+  --text-sheet-title: 1.125rem; /* 18px: the symbol at the top of a stock sheet */
   --text-licence: 9px; /* the chart library's licence notice, the one line below the floor: it must be whole and on one line (see .zx-licence) */
   --text-licence-wide: 10px; /* the same from 380px wide */
   --btn-primary-h: 49.5px; /* Buy and Sell */

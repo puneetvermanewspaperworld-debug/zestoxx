@@ -115,13 +115,13 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       }
     });
 
-    test("the strike labels are readable: rotated, at least 11 px, none on top of another, none outside the chart", async ({ page }) => {
+    test("the strike labels are readable: rotated, at least 12 px, none on top of another, none outside the chart", async ({ page }) => {
       await open(page);
       const labels = await page.locator('[data-testid^="oi-axis-"] text').evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent, x: b.x, y: b.y, w: b.width, h: b.height, fs: parseFloat(getComputedStyle(e).fontSize) }; }));
       expect(labels.length).toBeGreaterThanOrEqual(8);
       const svg = (await page.getByTestId("oi-svg").boundingBox())!;
       for (const l of labels) {
-        expect(l.fs, `${l.t} font size`).toBeGreaterThanOrEqual(11);
+        expect(l.fs, `${l.t} font size`).toBeGreaterThanOrEqual(12);
         expect(l.h, `${l.t} is rotated (taller than wide)`).toBeGreaterThan(l.w);
         expect(l.x).toBeGreaterThanOrEqual(svg.x - 0.5);
         expect(l.x + l.w).toBeLessThanOrEqual(svg.x + svg.width + 0.5);

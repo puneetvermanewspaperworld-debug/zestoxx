@@ -188,7 +188,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         expect(hit.h, id).toBeGreaterThanOrEqual(43.5);
       }
       const sizes = await page.getByTestId("chain-statbar").evaluate((e) => [...e.querySelectorAll("span")].filter((s) => !s.querySelector("span")).map((s) => getComputedStyle(s).fontSize));
-      for (const s of sizes) expect(["11px", "12px", "13px", "14px"]).toContain(s);
+      for (const s of sizes) expect(["12px", "13px", "14px"]).toContain(s);
     });
   });
 }

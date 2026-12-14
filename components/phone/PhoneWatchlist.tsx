@@ -137,14 +137,14 @@ export default function PhoneWatchlist() {
               <li key={s} data-testid={`wl-row-${s}`} className="flex items-center border-b border-slate-200 last:border-b-0">
                 <button type="button" onClick={() => !editing && setOpened(s)} data-testid={`wl-open-${s}`} disabled={editing} className="flex min-h-[var(--row-min)] min-w-0 flex-1 items-center justify-between gap-3 px-4 text-left disabled:cursor-default">
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-normal leading-tight text-slate-900">{s.replace(/^IDX /, "")}</span>
+                    <span className="block truncate text-[13px] font-normal leading-tight text-slate-900">{s.replace(/^IDX /, "")}</span>
                     <span className="mt-1 block truncate text-[12px] leading-tight text-slate-500">{q.name}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span data-testid={`wl-price-${s}`} data-stale={q.asOf != null ? "" : undefined} className={"block font-mono text-[15px] font-normal leading-tight " + (q.asOf != null ? "text-slate-500" : tone(q.changePct))}>
+                    <span data-testid={`wl-price-${s}`} data-stale={q.asOf != null ? "" : undefined} className={"block font-mono text-[13px] font-normal leading-tight " + (q.asOf != null ? "text-slate-500" : tone(q.changePct))}>
                       {q.price == null ? "--" : fmtFor(s, q.price, q.type)}
                     </span>
-                    <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono leading-tight " + (q.asOf != null ? "text-[12px] text-slate-500" : "text-[13px] " + tone(q.changePct))}>
+                    <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono leading-tight " + (q.asOf != null ? "text-[12px] text-slate-500" : "text-[12px] " + tone(q.changePct))}>
                       {q.stamp != null ? q.stamp : q.changePct == null ? "--" : fmtSigned(q.changePct, 2, "%")}
                     </span>
                   </span>

@@ -241,7 +241,7 @@ export default function TradeChart(p: TradeChartProps) {
     if (!el) return;
     const chart = createChart(el, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: THEMES.light.muted, fontSize: 11, attributionLogo: false },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: THEMES.light.muted, fontSize: 12, attributionLogo: false },
       grid: { vertLines: { color: THEMES.light.grid }, horzLines: { color: THEMES.light.grid } },
       // on a phone the axis is at least 44 px wide, so there is a finger's width to drag, even when its labels are narrower
       rightPriceScale: { borderColor: THEMES.light.border, scaleMargins: { top: 0.08, bottom: 0.08 }, ...(phoneLayout ? { minimumWidth: 44 } : {}) },

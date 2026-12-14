@@ -17,25 +17,30 @@ const phone = css.slice(css.indexOf("@media (max-width: 767px) {"), css.indexOf(
 
 describe("the tokens", () => {
   it("hold the agreed sizes", () => {
-    assert.equal(token("text-caption"), "11px");
-    assert.equal(token("text-secondary"), "12px");
-    assert.equal(token("text-body"), "13px");
-    assert.equal(token("text-row"), "14px");
-    assert.equal(token("text-price"), "15px");
-    assert.equal(token("text-title"), "18px");
-    assert.equal(token("text-display"), "20px");
-    assert.equal(token("text-input"), "16px");
+    assert.equal(token("text-caption"), "0.75rem"); // 12px
+    assert.equal(token("text-secondary"), "0.75rem");
+    assert.equal(token("text-body"), "0.8125rem"); // 13px
+    assert.equal(token("text-row"), "0.8125rem");
+    assert.equal(token("text-price"), "0.875rem"); // 14px
+    assert.equal(token("text-title"), "1.0625rem"); // 17px
+    assert.equal(token("text-display"), "1.1875rem"); // 19px
+    assert.equal(token("text-input"), "1rem");
     assert.equal(token("row-pad-y"), "9px");
   });
+  it("are in rem, so the phone's text-size setting still works", () => {
+    for (const n of ["text-caption", "text-secondary", "text-body", "text-row", "text-price", "text-title", "text-display", "text-input", "text-sheet-title", "row-min"]) {
+      assert.match(token(n) ?? "", /^[\d.]+rem$/, `--${n} is not in rem`);
+    }
+  });
   it("are inside the ranges asked for", () => {
-    const px = (n: string) => parseFloat(token(n) ?? "NaN");
-    assert.ok(px("text-caption") >= 11, "nothing below 11px");
-    assert.ok(px("text-secondary") >= 11 && px("text-secondary") <= 12);
+    const px = (n: string) => parseFloat(token(n) ?? "NaN") * 16; // rem to px at the default size
+    assert.ok(px("text-caption") >= 12, "nothing below 12px");
+    assert.ok(px("text-secondary") >= 12 && px("text-secondary") <= 12);
     assert.equal(px("text-body"), 13);
-    assert.equal(px("text-row"), 14);
-    assert.ok(px("text-price") >= 14 && px("text-price") <= 15);
-    assert.ok(px("text-title") >= 18 && px("text-title") <= 20);
-    assert.ok(px("row-pad-y") >= 8 && px("row-pad-y") <= 10);
+    assert.equal(px("text-row"), 13); // a leading phone trading app's symbol and price measure about 13px at the same width
+    assert.ok(px("text-price") >= 13 && px("text-price") <= 14);
+    assert.ok(px("text-title") >= 17 && px("text-title") <= 19);
+    assert.ok(parseFloat(token("row-pad-y") ?? "NaN") >= 8 && parseFloat(token("row-pad-y") ?? "NaN") <= 10);
     assert.ok(px("text-input") >= 16, "an input under 16px makes a phone zoom the page");
   });
 });
@@ -85,9 +90,9 @@ describe("every size a component uses is on the scale", () => {
   });
 });
 
-describe("the density tokens (measured from a phone trading app at 390px: sizes and spacing only)", () => {
+describe("the density tokens (measured from a phone trading app at the same 360px width: sizes and spacing only)", () => {
   it("hold the measured numbers", () => {
-    assert.equal(token("row-min"), "65px"); // a watchlist row is 66px with its hairline
+    assert.equal(token("row-min"), "3.75rem"); // a watchlist row is 61px with its hairline (its reference measures 61px at 360px wide)
     assert.equal(token("tab-strip"), "36px");
     assert.equal(token("chip-h"), "28px");
     assert.equal(token("search-h"), "50px");
@@ -95,7 +100,7 @@ describe("the density tokens (measured from a phone trading app at 390px: sizes 
     assert.equal(token("nav-h"), "47px"); // 48px with the bar's edge
     assert.equal(token("sheet-sub"), "31px");
     assert.equal(token("depth-row"), "28px");
-    assert.equal(token("text-sheet-title"), "19px");
+    assert.equal(token("text-sheet-title"), "1.125rem"); // 18px
     assert.equal(token("weight-strong"), "500"); // font-semibold reads as medium on a phone
     assert.equal(token("weight-heavy"), "600");
   });

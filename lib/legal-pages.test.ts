@@ -82,7 +82,6 @@ describe("the links", () => {
   });
   it("the landing footer and the Account page use them", () => {
     assert.match(read("components/Landing.tsx"), /FOOTER_LEGAL\.map/);
-    assert.match(read("components/LegalLinks.tsx"), /LEGAL_PAGES\.map/);
-    assert.match(read("components/phone/PhoneAccount.tsx"), /<LegalLinks \/>/);
+    assert.match(read("components/phone/PhoneAccount.tsx"), /LEGAL_PAGES\.map/); // Account → Others
   });
 });

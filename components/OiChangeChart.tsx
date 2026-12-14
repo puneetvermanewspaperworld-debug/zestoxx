@@ -56,7 +56,7 @@ function Fig({ label, value, sub, testid }: { label: string; value: string; sub?
 }
 
 // All text in the chart is 11px: the phone type scale (e2e/type-scale.spec.ts) has nothing smaller, and a strike label is the thing to read.
-const FONT = 11;
+const FONT = 12; // nothing below 12px, in the chart's own text too
 const CHAR = 6.7; // the width of a character of it, in the monospace face
 const PAD = { left: 48, right: 6, top: 46, plot: 196, bottom: 48 };
 

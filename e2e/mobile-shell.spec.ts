@@ -531,8 +531,8 @@ test.describe("orders: GTT and stop-loss", () => {
     await expect(row.locator('[data-testid^="simulated-"]')).toContainText("cannot watch prices while it is closed");
     await page.getByTestId("orders-tab-gtt").click();
     await expect(page.locator('[data-testid^="open-order-"]')).toHaveCount(0);
-    await page.getByTestId("nav-portfolio").click();
-    await expect(page.getByTestId("pf-cash")).toHaveText(/9,07,000/); // 900,000 + 5 x 1,400
+    await page.getByTestId("nav-account").click();
+    await expect(page.getByTestId("acct-cash")).toHaveText(/9,07,000/); // 900,000 + 5 x 1,400 (the cash is under Account → Virtual funds)
   });
 
   test("a gap past the trigger fills at that candle's open", async ({ page }) => {
@@ -648,13 +648,13 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
   test("the eye hides the portfolio's value as **** and profit and loss as ***, everywhere, and is remembered", async ({ page }) => {
     await go(page, "/app/portfolio", { portfolio });
     await dismissNotice(page);
-    const shown = await page.getByTestId("pf-total").innerText();
+    const shown = await page.getByTestId("pf-current").innerText();
     expect(shown).toMatch(/₹/);
-    await expect(page.getByTestId("pf-pnl")).toHaveText(/[+−]?₹/);
+    await expect(page.getByTestId("pf-sum-pnl")).toHaveText(/[+−]?₹/);
     expect((await page.getByTestId("privacy-eye").boundingBox())!.width).toBeGreaterThanOrEqual(43.5);
     await page.getByTestId("privacy-eye").click();
-    for (const id of ["pf-total", "pf-cash", "pf-holdings-value"]) await expect(page.getByTestId(id)).toHaveText("****");
-    await expect(page.getByTestId("pf-pnl")).toHaveText("***");
+    for (const id of ["pf-invested", "pf-current"]) await expect(page.getByTestId(id)).toHaveText("****");
+    await expect(page.getByTestId("pf-sum-pnl")).toHaveText("***");
     await expect(page.getByTestId("pf-rows-holdings").getByTestId("pf-row-pnl")).toHaveText("***");
     await expect(page.getByTestId("pf-rows-holdings").getByTestId("pf-row-value")).toHaveText("****");
     // the balance is not in the phone's top bar at all
@@ -671,14 +671,14 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
     await expect(page.getByText("****").filter({ visible: true }).first()).toBeVisible(); // (the phone's top bar no longer carries the balance)
     await gotoHydrated(page, "/app/portfolio");
     await page.getByTestId("app-content").waitFor();
-    await expect(page.getByTestId("pf-total")).toHaveText("****");
+    await expect(page.getByTestId("pf-current")).toHaveText("****");
     await expect(page.getByTestId("privacy-eye")).toHaveAttribute("aria-pressed", "true");
     // and the eye shows them again
     await page.getByTestId("privacy-eye").click();
-    await expect(page.getByTestId("pf-total")).toHaveText(shown);
+    await expect(page.getByTestId("pf-current")).toHaveText(shown);
   });
 
-  test("Account has the same switch, and Reset my paper account and the cookie notice", async ({ page }) => {
+  test("Account has the same switch, Reset my paper account under Virtual funds, and the guest card that says the account is on this device", async ({ page }) => {
     await go(page, "/app/account");
     await dismissNotice(page);
     await expect(page.getByTestId("privacy-switch")).toHaveAttribute("aria-checked", "false");
@@ -686,10 +686,11 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
     await page.getByTestId("privacy-switch").click();
     await expect(page.getByTestId("privacy-switch")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("nav-portfolio").click();
-    await expect(page.getByTestId("pf-total")).toHaveText("****");
+    await expect(page.getByTestId("pf-current")).toHaveText("****");
     await page.getByTestId("nav-account").click();
     await expect(page.getByTestId("reset-account")).toHaveText("Reset my paper account");
-    await expect(page.getByTestId("account-panel")).toContainText("cookie on this device");
+    await expect(page.getByTestId("acct-guest")).toContainText("Guest paper account on this device");
+    await expect(page.getByTestId("acct-guest")).toContainText("A friend who opens Zestoxx on their own phone gets their own account");
   });
 });
 
