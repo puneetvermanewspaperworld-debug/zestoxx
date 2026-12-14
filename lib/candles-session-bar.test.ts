@@ -99,3 +99,18 @@ describe("/api/candles, daily bars, around the close", () => {
     assert.match((await get("TATAMOTORS")).headers.get("cache-control") ?? "", /s-maxage=600,/);
   });
 });
+
+describe("/api/candles, intraday bars, around the close", () => {
+  const getIntraday = () => GET(new Request("http://localhost/api/candles?symbol=RELIANCE&interval=5m&range=1D"));
+  it("an answer given before the last bar is complete is not kept past that moment, nor served stale after it; one given later is kept as usual", async () => {
+    globalThis.fetch = (async () => feedOk([row("2026-11-11T15:25:00+05:30", 1033.5)])) as typeof fetch;
+    clockAt("2026-11-11T15:31:50+05:30");
+    assert.match((await getIntraday()).headers.get("cache-control") ?? "", /s-maxage=10, stale-while-revalidate=0$/);
+    mock.timers.reset();
+    clockAt("2026-11-11T14:00:00+05:30");
+    assert.match((await getIntraday()).headers.get("cache-control") ?? "", /s-maxage=30, stale-while-revalidate=60$/);
+    mock.timers.reset();
+    clockAt("2026-11-11T15:40:00+05:30");
+    assert.match((await getIntraday()).headers.get("cache-control") ?? "", /s-maxage=30, stale-while-revalidate=60$/);
+  });
+});
