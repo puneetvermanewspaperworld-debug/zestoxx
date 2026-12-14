@@ -111,7 +111,8 @@ test.describe("bottom bar and home", () => {
     for (const [id, url, heading] of [["orders", "/app/orders", "Orders"], ["portfolio", "/app/portfolio", "Portfolio"], ["explore", "/app/explore", "Explore"], ["account", "/app/account", "Account"], ["watchlist", "/app/watchlist", "Watchlist"]] as const) {
       await page.getByTestId(`nav-${id}`).click();
       await expect(page).toHaveURL(new RegExp(url + "$"));
-      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      // the page's own title: the level-1 heading (Account also has an "Account" group heading, a level 2, further down)
+      await expect(page.getByRole("heading", { name: heading, exact: true, level: 1 })).toBeVisible();
       await expect(page.getByTestId(`nav-${id}`)).toHaveAttribute("aria-current", "page");
     }
   });
@@ -679,18 +680,50 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
   });
 
   test("Account has the same switch, Reset my paper account under Virtual funds, and the guest card that says the account is on this device", async ({ page }) => {
-    await go(page, "/app/account");
+    // an account with a holding, so the Portfolio's summary line (which only shows when there are holdings) is there to be masked
+    await go(page, "/app/account", { portfolio });
     await dismissNotice(page);
     await expect(page.getByTestId("privacy-switch")).toHaveAttribute("aria-checked", "false");
     expect((await page.getByTestId("privacy-switch").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await page.getByTestId("privacy-switch").click();
     await expect(page.getByTestId("privacy-switch")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("nav-portfolio").click();
+    await expect(page.getByTestId("pf-summary")).toBeVisible();
     await expect(page.getByTestId("pf-current")).toHaveText("****");
     await page.getByTestId("nav-account").click();
     await expect(page.getByTestId("reset-account")).toHaveText("Reset my paper account");
     await expect(page.getByTestId("acct-guest")).toContainText("Guest paper account on this device");
     await expect(page.getByTestId("acct-guest")).toContainText("A friend who opens Zestoxx on their own phone gets their own account");
+  });
+
+  test("privacy mode masks Account > Virtual funds: cash and total value as ****, unrealised P&L as ***, and shows them again when switched off", async ({ page }) => {
+    await go(page, "/app/account", { portfolio });
+    await dismissNotice(page);
+    const funds = page.getByTestId("acct-group-funds");
+    // shown: real figures (cash is the account's ₹9,00,000; the holding has a value and a profit or loss)
+    await expect(funds.getByTestId("acct-cash")).toHaveText("₹9,00,000.00");
+    const total = await funds.getByTestId("acct-total").innerText();
+    const pnl = await funds.getByTestId("acct-pnl").innerText();
+    expect(total).toMatch(/^₹/);
+    expect(pnl).toMatch(/₹/);
+    // hidden
+    await page.getByTestId("privacy-switch").click();
+    await expect(page.getByTestId("privacy-switch")).toHaveAttribute("aria-checked", "true");
+    await expect(funds.getByTestId("acct-cash")).toHaveText("****");
+    await expect(funds.getByTestId("acct-total")).toHaveText("****");
+    await expect(funds.getByTestId("acct-pnl")).toHaveText("***");
+    // none of the real figures is anywhere on the page
+    await expect(page.getByText("₹9,00,000.00").filter({ visible: true })).toHaveCount(0);
+    // remembered on this device
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByTestId("app-content").waitFor();
+    await expect(funds.getByTestId("acct-cash")).toHaveText("****");
+    await expect(funds.getByTestId("acct-pnl")).toHaveText("***");
+    // shown again
+    await page.getByTestId("privacy-switch").click();
+    await expect(funds.getByTestId("acct-cash")).toHaveText("₹9,00,000.00");
+    await expect(funds.getByTestId("acct-total")).toHaveText(total);
+    await expect(funds.getByTestId("acct-pnl")).toHaveText(pnl);
   });
 });
 

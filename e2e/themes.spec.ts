@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { THEME_KEY } from "../lib/theme/prefs";
 import { account, openApp, phone } from "./action-helpers";
-import { EXPIRIES, SCREENS, rgbOf, setMode, withTheme } from "./theme-helpers";
+import { EXPIRIES, SCREENS, openLook, rgbOf, setMode, withTheme } from "./theme-helpers";
 import { legacyLook } from "./legacy-look";
 import { simulateChain } from "../lib/options";
 import { gotoHydrated } from "./hydrate";
@@ -21,6 +21,7 @@ const link = '[data-testid="appearance-preview"] > span:nth-child(3)';
 
 async function account390(page: Page) {
   await openApp(page, "/app/account", account());
+  await openLook(page); // Appearance is a collapsed row on a phone
   await expect(page.getByTestId("appearance")).toBeVisible();
 }
 
@@ -55,6 +56,7 @@ test("Dark changes the whole page at once, and is still there after a reload", a
   expect(JSON.parse((await stored(page))!).mode).toBe("dark");
   await page.reload();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
+  await openLook(page);
   await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "true");
 });
 
@@ -108,6 +110,7 @@ test("the theme is in place before the first paint: no flash of the light page f
     new MutationObserver(note).observe(document, { childList: true, subtree: true });
   });
   await page.goto("/app/account", { waitUntil: "commit" }); // raw goto: this test reads the page before it hydrates, on purpose
+  await openLook(page);
   await expect(page.getByTestId("appearance")).toBeVisible();
   const first = await page.evaluate(() => (window as unknown as { __first?: { theme: string | null; accent: string } }).__first);
   expect(first?.theme).toBe("dark");
@@ -127,6 +130,7 @@ test("an accent changes buttons, links and the selected swatch, and leaves up an
     expect(await rgbOf(page, link), `${id}: link`).not.toBe(before.link);
   }
   await page.reload();
+  await openLook(page);
   await expect(page.getByTestId("accent-blue")).toHaveAttribute("aria-checked", "true");
   // dark mode keeps the accent too
   await setMode(page, "dark");
@@ -169,6 +173,7 @@ test("Colour-blind friendly turns up blue and down wine, and survives a reload",
   expect(cb.down, "and not the brand orange #FF6B1A").not.toBe("255,107,26");
   await page.reload();
   await expect(html(page)).toHaveAttribute("data-cb", "1");
+  await openLook(page);
   expect(await rgbOf(page, up)).toBe(cb.up);
 });
 
