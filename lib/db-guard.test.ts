@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { assertDatabaseAllowed, checkDatabase, hostsOfList, hostsOfUrl, unguardedNotice } from "./db-guard";
+import { assertDatabaseAllowed, checkDatabase, fingerprintLine, fingerprintNotes, fingerprintOfUrl, fingerprintsOfList, hostsOfList, hostsOfUrl, unguardedNotice } from "./db-guard";
 
 /**
  * The guard that keeps a preview away from the production database (and production off the preview database). Fake URLs only: nothing here
@@ -135,6 +135,7 @@ describe("the notice and the throw", () => {
   it("a preview build without PRODUCTION_DB_HOST gets a one-line notice; nothing else does", () => {
     assert.match(unguardedNotice({ VERCEL_ENV: "preview" }) ?? "", /PRODUCTION_DB_HOST is not set/);
     assert.equal(unguardedNotice({ VERCEL_ENV: "preview", PRODUCTION_DB_HOST: "db.prod.example.com" }), null);
+    assert.equal(unguardedNotice({ VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: "0b48cedf9e" }), null);
     assert.equal(unguardedNotice({ VERCEL_ENV: "production" }), null);
     assert.equal(unguardedNotice({}), null);
   });
@@ -197,5 +198,201 @@ describe("where the guard is wired in", () => {
     const unguarded = run({ VERCEL_ENV: "preview", DATABASE_URL: PROD });
     assert.equal(unguarded.status, 0);
     assert.match(unguarded.stdout, /PRODUCTION_DB_HOST is not set/);
+  });
+});
+
+/**
+ * Prisma Postgres gives every database the same two host names, so two different databases can share a host. Fake values only. What tells these
+ * two apart is the user name and password, which is exactly what the fingerprint is made of.
+ */
+const PRISMA_PROD_POOLED = "postgresql://prod_user:prod-secret-1@pooled.db.prisma.io:5432/postgres?sslmode=require";
+const PRISMA_PROD_DIRECT = "postgresql://prod_user:prod-secret-1@db.prisma.io:5432/postgres?sslmode=require";
+const PRISMA_PREV_POOLED = "postgresql://prev_user:prev-secret-2@pooled.db.prisma.io:5432/postgres?sslmode=require";
+const PRISMA_PREV_DIRECT = "postgresql://prev_user:prev-secret-2@db.prisma.io:5432/postgres?sslmode=require";
+const SECRETS = ["prod-secret-1", "prev-secret-2", "prod_user", "prev_user", "postgresql://", "sslmode", "hunter2", "zx_user"];
+const fp = (url: string): string => fingerprintOfUrl(url) ?? "";
+
+describe("the fingerprint of a database URL", () => {
+  it("is 10 hex characters, the same every time, and these exact values (the PowerShell setup block computes the same ones)", () => {
+    assert.equal(fingerprintOfUrl("postgresql://zx_user:hunter2@pooled.db.prisma.io:5432/postgres?sslmode=require"), "0b48cedf9e");
+    assert.equal(fingerprintOfUrl("postgresql://zx_user:hunter2@db.prisma.io:5432/postgres"), "41cc58e6a1");
+    assert.equal(fingerprintOfUrl("postgres://u:p%40ss%2Fword%23@DB.Example.COM./x"), "e173da5d2b");
+    assert.match(fp(PROD), /^[0-9a-f]{10}$/);
+    assert.equal(fp(PROD), fp(PROD));
+  });
+  it("tells two databases on the same host apart by user name, password or database name", () => {
+    const base = "postgresql://u1:pw1@pooled.db.prisma.io/db1";
+    const prints = new Set([fp(base), fp("postgresql://u2:pw1@pooled.db.prisma.io/db1"), fp("postgresql://u1:pw2@pooled.db.prisma.io/db1"), fp("postgresql://u1:pw1@pooled.db.prisma.io/db2")]);
+    assert.equal(prints.size, 4);
+    assert.notEqual(fp(PRISMA_PROD_POOLED), fp(PRISMA_PREV_POOLED));
+    assert.notEqual(fp(PRISMA_PROD_DIRECT), fp(PRISMA_PREV_DIRECT));
+  });
+  it("gives the pooled and the direct URL of one database different fingerprints (the host is part of it)", () => {
+    assert.notEqual(fp(PRISMA_PROD_POOLED), fp(PRISMA_PROD_DIRECT));
+  });
+  it("ignores what does not identify the database: port, query parameters, the case of the host, a percent-encoded character", () => {
+    assert.equal(fp("postgresql://u:p@DB.example.com:5432/x?sslmode=require&pgbouncer=true"), fp("postgres://u:p@db.example.com:6543/x?schema=public"));
+    assert.equal(fp("postgresql://u:p%40q@db.example.com/x"), fp("postgresql://u:p@q@db.example.com/x"));
+  });
+  it("answers null for a URL that cannot be read, without guessing", () => {
+    assert.equal(fingerprintOfUrl("not a url"), null);
+    assert.equal(fingerprintOfUrl(""), null);
+    assert.equal(fingerprintOfUrl("postgresql://u:pa/ss@db.example.com/x"), null);
+  });
+  it("reads a list of fingerprints: commas, spaces, upper case; counts what is not one", () => {
+    assert.deepEqual(fingerprintsOfList(" 0B48CEDF9E , 41cc58e6a1;e173da5d2b"), { prints: ["0b48cedf9e", "41cc58e6a1", "e173da5d2b"], bad: 0 });
+    assert.deepEqual(fingerprintsOfList(undefined), { prints: [], bad: 0 });
+    assert.deepEqual(fingerprintsOfList("  "), { prints: [], bad: 0 });
+    assert.deepEqual(fingerprintsOfList("0b48cedf9e, nothex1234, short, db.example.com"), { prints: ["0b48cedf9e"], bad: 3 });
+  });
+  it("is the build-log line, with the fingerprints of both variables and nothing else", () => {
+    assert.equal(fingerprintLine({ DATABASE_URL: "postgresql://zx_user:hunter2@pooled.db.prisma.io:5432/postgres?sslmode=require", DIRECT_URL: "postgresql://zx_user:hunter2@db.prisma.io:5432/postgres" }), "Database fingerprint (DATABASE_URL): 0b48cedf9e; (DIRECT_URL): 41cc58e6a1");
+    assert.equal(fingerprintLine({}), "Database fingerprint (DATABASE_URL): not set; (DIRECT_URL): not set");
+    assert.equal(fingerprintLine({ DATABASE_URL: "  ", DIRECT_URL: "garbage" }), "Database fingerprint (DATABASE_URL): not set; (DIRECT_URL): unreadable");
+    for (const secret of SECRETS) assert.ok(!fingerprintLine({ DATABASE_URL: PRISMA_PROD_POOLED, DIRECT_URL: PRISMA_PROD_DIRECT }).includes(secret), `the line must not contain ${secret}`);
+  });
+  it("warns when a URL has no user name or password, so that its fingerprint is weak", () => {
+    assert.deepEqual(fingerprintNotes({ DATABASE_URL: PROD, DIRECT_URL: PROD }), []);
+    assert.deepEqual(fingerprintNotes({}), []);
+    const notes = fingerprintNotes({ DATABASE_URL: "prisma+postgres://accelerate.example.net/?api_key=hunter2", DIRECT_URL: PROD });
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /^DATABASE_URL has no user name or password/);
+    assert.ok(!notes[0].includes("hunter2"));
+  });
+});
+
+describe("two databases that share a host (Prisma Postgres)", () => {
+  const sharedHosts = "pooled.db.prisma.io,db.prisma.io";
+
+  it("the host list alone cannot tell the preview database from production, which is why a fingerprint is needed", () => {
+    // the production host list refuses a preview that is on the (correct) preview database too: same hosts
+    assert.equal(checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_HOST: sharedHosts, DATABASE_URL: PRISMA_PREV_POOLED }).ok, false);
+  });
+  it("a preview on its own database passes the fingerprint check even though the hosts are the same as production's", () => {
+    const env = { VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: `${fp(PRISMA_PROD_POOLED)},${fp(PRISMA_PROD_DIRECT)}`, DATABASE_URL: PRISMA_PREV_POOLED, DIRECT_URL: PRISMA_PREV_DIRECT };
+    assert.deepEqual(checkDatabase(env), { ok: true });
+  });
+  it("a preview on the production database is refused by fingerprint, for DATABASE_URL and for DIRECT_URL, naming only the variable and the fingerprint", () => {
+    const list = `${fp(PRISMA_PROD_POOLED)},${fp(PRISMA_PROD_DIRECT)}`;
+    const a = checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PROD_POOLED, DIRECT_URL: PRISMA_PREV_DIRECT });
+    assert.equal(a.ok, false);
+    assert.match(msg(a), new RegExp(`not a production deployment, but DATABASE_URL has fingerprint ${fp(PRISMA_PROD_POOLED)}, which PRODUCTION_DB_FINGERPRINT lists as the production database`));
+    const b = checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PREV_POOLED, DIRECT_URL: PRISMA_PROD_DIRECT });
+    assert.equal(b.ok, false);
+    assert.match(msg(b), new RegExp(`DIRECT_URL has fingerprint ${fp(PRISMA_PROD_DIRECT)}, which PRODUCTION_DB_FINGERPRINT`));
+    for (const v of [a, b]) {
+      for (const secret of SECRETS) assert.ok(!msg(v).includes(secret), `the message must not contain ${secret}`);
+      assert.ok(!msg(v).includes("prisma.io"), "the message names the variable and the fingerprint, not the host");
+    }
+  });
+  it("production on the preview database is refused by PREVIEW_DB_FINGERPRINT; production on its own database passes", () => {
+    const list = `${fp(PRISMA_PREV_POOLED)},${fp(PRISMA_PREV_DIRECT)}`;
+    const refused = checkDatabase({ VERCEL_ENV: "production", PREVIEW_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PROD_POOLED, DIRECT_URL: PRISMA_PREV_DIRECT });
+    assert.equal(refused.ok, false);
+    assert.match(msg(refused), new RegExp(`This is a production deployment, but DIRECT_URL has fingerprint ${fp(PRISMA_PREV_DIRECT)}, which PREVIEW_DB_FINGERPRINT lists as the preview database`));
+    for (const secret of SECRETS) assert.ok(!msg(refused).includes(secret));
+    assert.deepEqual(checkDatabase({ VERCEL_ENV: "production", PREVIEW_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PROD_POOLED, DIRECT_URL: PRISMA_PROD_DIRECT }), { ok: true });
+  });
+  it("each side uses its own variable: PRODUCTION_DB_FINGERPRINT does nothing on production, PREVIEW_DB_FINGERPRINT nothing on a preview", () => {
+    assert.deepEqual(checkDatabase({ VERCEL_ENV: "production", PRODUCTION_DB_FINGERPRINT: fp(PRISMA_PROD_POOLED), DATABASE_URL: PRISMA_PROD_POOLED }), { ok: true });
+    assert.deepEqual(checkDatabase({ VERCEL_ENV: "preview", PREVIEW_DB_FINGERPRINT: fp(PRISMA_PREV_POOLED), DATABASE_URL: PRISMA_PREV_POOLED }), { ok: true });
+  });
+  it("is refused for development and for no VERCEL_ENV at all, like the host check", () => {
+    const list = fp(PRISMA_PROD_POOLED);
+    assert.equal(checkDatabase({ VERCEL_ENV: "development", PRODUCTION_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PROD_POOLED }).ok, false);
+    assert.equal(checkDatabase({ PRODUCTION_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PROD_POOLED }).ok, false);
+    assert.deepEqual(checkDatabase({ PRODUCTION_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PREV_POOLED }), { ok: true });
+  });
+  it("the host variables keep working next to the fingerprints: a host hit is still refused, and either one alone is enough", () => {
+    const both = { VERCEL_ENV: "preview", PRODUCTION_DB_HOST: "db.prod.example.com", PRODUCTION_DB_FINGERPRINT: fp(PRISMA_PROD_POOLED) };
+    assert.equal(checkDatabase({ ...both, DATABASE_URL: PROD }).ok, false); // host hit
+    assert.equal(checkDatabase({ ...both, DATABASE_URL: PRISMA_PROD_POOLED }).ok, false); // fingerprint hit
+    assert.deepEqual(checkDatabase({ ...both, DATABASE_URL: PRISMA_PREV_POOLED, DIRECT_URL: PRISMA_PREV_DIRECT }), { ok: true });
+  });
+  it("does nothing when no fingerprint is set (empty, spaces or missing): the setup before behaves as it did", () => {
+    for (const value of [undefined, "", "   "]) assert.deepEqual(checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: value, DATABASE_URL: PRISMA_PROD_POOLED }), { ok: true });
+  });
+  it("is refused when the fingerprint list itself is wrong (a pasted URL, a typo), without printing it", () => {
+    const v = checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: PRISMA_PROD_POOLED, DATABASE_URL: PRISMA_PREV_POOLED });
+    assert.equal(v.ok, false);
+    assert.match(msg(v), /PRODUCTION_DB_FINGERPRINT has 1 entry that is not a fingerprint/);
+    for (const secret of SECRETS) assert.ok(!msg(v).includes(secret));
+  });
+  it("is refused when a URL cannot be read, so it cannot be fingerprinted, without printing any of it", () => {
+    const v = checkDatabase({ VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: fp(PRISMA_PROD_POOLED), DATABASE_URL: "postgresql://u:pa/ss@db.prisma.io/x" });
+    assert.equal(v.ok, false);
+    assert.match(msg(v), /DATABASE_URL is set, but no host name could be read from it/);
+    assert.ok(!msg(v).includes("pa/ss"));
+  });
+  it("assertDatabaseAllowed (the first database use) throws on a fingerprint hit and logs only the plain message", () => {
+    const logged: string[] = [];
+    const keep = console.error;
+    console.error = (...a: unknown[]) => void logged.push(a.join(" "));
+    try {
+      const env = { VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: fp(PRISMA_PROD_POOLED), DATABASE_URL: PRISMA_PROD_POOLED };
+      assert.throws(() => assertDatabaseAllowed(env), new RegExp(`db-guard: This is not a production deployment, but DATABASE_URL has fingerprint ${fp(PRISMA_PROD_POOLED)}`));
+      assert.equal(logged.length, 1);
+      for (const secret of SECRETS) assert.ok(!logged[0].includes(secret));
+      assertDatabaseAllowed({ ...env, DATABASE_URL: PRISMA_PREV_POOLED });
+      assert.equal(logged.length, 1);
+    } finally {
+      console.error = keep;
+    }
+  });
+});
+
+describe("the build step prints the fingerprint line and enforces the fingerprints, run for real against fake URLs", () => {
+  const tsx = path.join(__dirname, "..", "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx");
+  const run = (env: Record<string, string>) =>
+    spawnSync(tsx, ["--tsconfig", "tsconfig.json", "scripts/check-db-guard.ts"], {
+      cwd: path.join(__dirname, ".."),
+      env: { PATH: process.env.PATH ?? "", SystemRoot: process.env.SystemRoot ?? "", ...env } as unknown as NodeJS.ProcessEnv,
+      encoding: "utf8",
+      shell: process.platform === "win32",
+    });
+  const line = (a: string, b: string) => `Database fingerprint (DATABASE_URL): ${fp(a)}; (DIRECT_URL): ${fp(b)}`;
+
+  it("prints one line with both fingerprints on a Production build, and on a preview build, whatever else is set", () => {
+    const prod = run({ VERCEL_ENV: "production", DATABASE_URL: PRISMA_PROD_POOLED, DIRECT_URL: PRISMA_PROD_DIRECT });
+    assert.equal(prod.status, 0);
+    assert.ok(prod.stdout.split(/\r?\n/).includes(line(PRISMA_PROD_POOLED, PRISMA_PROD_DIRECT)), prod.stdout);
+    assert.equal(prod.stdout.split(/\r?\n/).filter((l) => l.startsWith("Database fingerprint")).length, 1);
+    const preview = run({ VERCEL_ENV: "preview", DATABASE_URL: PRISMA_PREV_POOLED, DIRECT_URL: PRISMA_PREV_DIRECT });
+    assert.equal(preview.status, 0);
+    assert.ok(preview.stdout.split(/\r?\n/).includes(line(PRISMA_PREV_POOLED, PRISMA_PREV_DIRECT)), preview.stdout);
+    for (const r of [prod, preview]) for (const secret of SECRETS) assert.ok(!(r.stdout + r.stderr).includes(secret), `the build log must not contain ${secret}`);
+  });
+  it("a preview on the production database (same hosts as the preview database) fails the build; on its own database it builds", () => {
+    const list = `${fp(PRISMA_PROD_POOLED)},${fp(PRISMA_PROD_DIRECT)}`;
+    const refused = run({ VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PROD_POOLED, DIRECT_URL: PRISMA_PROD_DIRECT });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, new RegExp(`\\[db-guard\\] This is not a production deployment, but DATABASE_URL has fingerprint ${fp(PRISMA_PROD_POOLED)}, which PRODUCTION_DB_FINGERPRINT lists as the production database`));
+    assert.ok(refused.stdout.includes(line(PRISMA_PROD_POOLED, PRISMA_PROD_DIRECT)), "the line is printed even when the build is refused");
+    for (const secret of SECRETS) assert.ok(!(refused.stdout + refused.stderr).includes(secret));
+    const fine = run({ VERCEL_ENV: "preview", PRODUCTION_DB_FINGERPRINT: list, DATABASE_URL: PRISMA_PREV_POOLED, DIRECT_URL: PRISMA_PREV_DIRECT });
+    assert.equal(fine.status, 0);
+    assert.match(fine.stdout, /\[db-guard\] ok/);
+  });
+  it("production on the preview database fails the build", () => {
+    const refused = run({ VERCEL_ENV: "production", PREVIEW_DB_FINGERPRINT: `${fp(PRISMA_PREV_POOLED)},${fp(PRISMA_PREV_DIRECT)}`, DATABASE_URL: PRISMA_PROD_POOLED, DIRECT_URL: PRISMA_PREV_DIRECT });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, new RegExp(`This is a production deployment, but DIRECT_URL has fingerprint ${fp(PRISMA_PREV_DIRECT)}, which PREVIEW_DB_FINGERPRINT`));
+  });
+  it("a preview with neither variable set still only gets the one-line notice", () => {
+    const r = run({ VERCEL_ENV: "preview", DATABASE_URL: PRISMA_PROD_POOLED });
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /PRODUCTION_DB_HOST is not set \(and neither is PRODUCTION_DB_FINGERPRINT\)/);
+  });
+});
+
+describe("the fingerprint variables are documented", () => {
+  const read = (f: string) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  it("README and .env.example name both variables and the build-log line", () => {
+    for (const f of ["README.md", ".env.example"]) {
+      const text = read(f);
+      assert.match(text, /PRODUCTION_DB_FINGERPRINT/, f);
+      assert.match(text, /PREVIEW_DB_FINGERPRINT/, f);
+    }
+    assert.match(read("README.md"), /Database fingerprint \(DATABASE_URL\)/);
   });
 });

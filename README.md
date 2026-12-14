@@ -169,6 +169,35 @@ a password or a whole URL. A preview build with `PRODUCTION_DB_HOST` unset print
 Unset (as in a local `.env`) the guard does nothing. It relies on Vercel's `VERCEL_ENV`, so keep "Automatically expose
 System Environment Variables" on.
 
+**Two ways to tell the databases apart.** The host variables above work when the production and the preview database are on
+different hosts. Some providers give every database the same host names (Prisma Postgres uses `pooled.db.prisma.io` and
+`db.prisma.io` for all of them), so a host cannot tell production from the preview database. For those, use fingerprints
+instead. They can be set next to the host variables; either one alone is enough to refuse a build.
+
+| Variable | Set for | Value |
+|---|---|---|
+| `PRODUCTION_DB_FINGERPRINT` | **Preview** only | the fingerprint(s) of the production database's URLs, separated by commas |
+| `PREVIEW_DB_FINGERPRINT` | **Production** only | the fingerprint(s) of the preview database's URLs |
+
+The fingerprint of a database URL is the first 10 characters of the SHA-256 of its host, user name, database name and
+password (each percent-decoded, in that order, separated by a NUL character; the port and query parameters are not part
+of it). It cannot be turned back into any of the four, and it is all this guard ever prints of them. Because the host
+may be shared, the user name and password are what tell two databases apart.
+
+**Every build prints one line**, for Preview and Production alike:
+
+```
+Database fingerprint (DATABASE_URL): abcdef1234; (DIRECT_URL): 0123456789
+```
+
+To set it up, open the build log of a **Production** deployment in Vercel, copy the two fingerprints from that line and set
+them as `PRODUCTION_DB_FINGERPRINT` (for Preview): both, separated by a comma, because the pooled and the direct URL have
+different fingerprints (host is part of it). Do the same the other way round with the build log of a Preview deployment and
+`PREVIEW_DB_FINGERPRINT` (for Production). A deployment whose `DATABASE_URL` or `DIRECT_URL` has a listed fingerprint
+fails its build and, if it ever got past that, refuses at the first database use. The message names only the variable and the
+fingerprint. A URL with no user name or password (some `api_key` style URLs) cannot be told apart this way, and the build
+log says so.
+
 ## Live market data
 
 Nothing is generated for a price or a chart: a symbol has a price and candles only once a
