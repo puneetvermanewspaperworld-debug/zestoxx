@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { account, openApp, openSheet, phone } from "./action-helpers";
+import { gotoHydrated } from "./hydrate";
 import { rgbOf, withTheme } from "./theme-helpers";
 import type { ThemePrefs } from "../lib/theme/prefs";
 
@@ -167,11 +168,12 @@ for (const width of [360, 390]) {
       const { mode, attempts } = await open(page);
       mode.put = "error";
       // a device alert, made while the server would refuse every save: it asks the server for nothing, so there is no notice
+      // (the one way to make an alert is the sheet's alert button; a price level is saved with the account now, so a device-only type is used: a price move)
       await openSheet(page, "RELIANCE");
-      await page.getByTestId("sheet-more-alerts").click();
-      await page.getByTestId("alert-opt-level").click();
-      await page.getByTestId("alert-side-above").click();
-      await page.getByTestId("alert-level").fill("1600");
+      await page.getByTestId("sheet-alert").click();
+      await page.getByTestId("alert-opt-move").click();
+      await expect(page.getByTestId("alert-setup-storage")).toHaveText("This device only");
+      await page.getByTestId("alert-pct").fill("2");
       await page.getByTestId("alert-create").click();
       await expect(page.getByTestId("alert-setup")).toHaveCount(0);
       await page.getByTestId("sheet-close").click();
@@ -183,12 +185,25 @@ for (const width of [360, 390]) {
       // the device alert is still there, listed, and the browser holds exactly it
       const stored = await page.evaluate((k) => JSON.parse(window.localStorage.getItem(k) ?? "[]") as { symbol?: string }[], KEY);
       expect(stored).toHaveLength(1);
+      expect(stored[0]).toMatchObject({ symbol: "RELIANCE", status: "active", spec: { kind: "move", pct: 2 } });
       await page.getByTestId("save-notice-dismiss").click();
       await page.getByTestId("nav-explore").click();
       await page.getByTestId("explore-my-alerts").click();
       await expect(page).toHaveURL(/\/app\/my-alerts$/);
       await expect(page.getByTestId("my-alerts")).toContainText("RELIANCE");
-      await expect(page.getByTestId("my-alerts")).toContainText("1,600");
+      await expect(page.getByTestId("my-alerts")).toContainText("2%");
+      // it is listed as a device alert: "This device only", and it is not an account alert
+      await expect(page.locator('[data-source="device"][data-status]')).toHaveCount(1);
+      await expect(page.locator('[data-source="account"][data-status]')).toHaveCount(0);
+      await expect(page.locator('[data-testid^="my-alert-source-dev-"]')).toHaveText("This device only");
+      // and it survives a reload, still listed, still exactly one in the browser
+      await gotoHydrated(page, "/app/my-alerts");
+      await expect(page.getByTestId("my-alerts")).toContainText("RELIANCE");
+      await expect(page.getByTestId("my-alerts")).toContainText("2%");
+      await expect(page.locator('[data-source="device"][data-status]')).toHaveCount(1);
+      await expect(page.locator('[data-testid^="my-alert-source-dev-"]')).toHaveText("This device only");
+      const afterReload = await page.evaluate((k) => JSON.parse(window.localStorage.getItem(k) ?? "[]") as { symbol?: string }[], KEY);
+      expect(afterReload).toHaveLength(1);
     });
   });
 }
