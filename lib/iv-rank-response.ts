@@ -5,7 +5,7 @@ import { ivStatsFor, type IvHistoryReader } from "./iv-rank";
  * is none. "ok" only once at least 20 days are stored (after the days close to expiry are left out); until then the screen shows nothing.
  */
 export type IvRankResponse =
-  | { status: "ok"; percentile: number; rank: number; days: number; date: string; current: number }
+  | { status: "ok"; percentile: number; rank: number; days: number; date: string; current: number; low: number; high: number }
   | { status: "not-enough-data"; days: number; needed: number }
   | { status: "unavailable" };
 
@@ -17,7 +17,7 @@ export async function ivRankResponse(store: IvHistoryReader, underlying: string 
   try {
     const s = await ivStatsFor(store, ivSymbolOf(underlying));
     if (s.status !== "ok") return { status: "not-enough-data", days: s.days, needed: s.needed };
-    return { status: "ok", percentile: s.percentile, rank: s.rank, days: s.days, date: s.date, current: s.current };
+    return { status: "ok", percentile: s.percentile, rank: s.rank, days: s.days, date: s.date, current: s.current, low: s.low, high: s.high };
   } catch {
     return { status: "unavailable" };
   }
