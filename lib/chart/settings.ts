@@ -1,12 +1,13 @@
 import { isChartType, type ChartType } from "./charttypes";
 import { TOOLS } from "./drawings";
 import { isThemeId, type ThemeId } from "./theme";
+import { DEFAULT_PIVOTS, parsePivots, type PivotSetting } from "./pivot-points";
 import { INSTANCE_COLORS, STUDY_MAP, checkParams, defaultParams, type StudyInstance } from "./studies";
 
 /**
  * What the Trade page chart remembers on this device: the chart type, the Renko brick size chosen for each symbol, the studies and their
  * parameters, the price scale (and whether it is inverted), grid, crosshair, the theme, the starred drawing tools and studies, and the interval and
- * range last used. Kept in this browser only. Whatever is read back is
+ * range last used, and the pivot points (on or off, type, period). Kept in this browser only. Whatever is read back is
  * checked, and anything that does not make sense is replaced by its default, so a damaged or old entry can never break the chart.
  */
 export type ScaleMode = "normal" | "log" | "percent";
@@ -30,6 +31,8 @@ export interface ChartSettings {
   favTools: string[];
   /** the studies starred to the top of the studies list */
   favStudies: string[];
+  /** pivot points: on or off, how they are worked out and from which period (off until switched on; a save from before they existed has none) */
+  pivots: PivotSetting;
 }
 
 export const SETTINGS_KEY = "zestoxx:chart-settings:v1";
@@ -45,7 +48,7 @@ export const DEFAULT_STUDIES: StudyInstance[] = [
 /** The theme a device starts with when it has not chosen one: dark on the phone chart page, light everywhere else (desktop is as it was). */
 export const defaultTheme = (phone: boolean): ThemeId => (phone ? "dark" : "light");
 
-export const DEFAULT_SETTINGS: ChartSettings = { type: "candle", renko: {}, studies: DEFAULT_STUDIES, scale: "normal", grid: true, magnet: false, interval: null, range: null, invert: false, theme: "light", favTools: [], favStudies: [] };
+export const DEFAULT_SETTINGS: ChartSettings = { type: "candle", renko: {}, studies: DEFAULT_STUDIES, scale: "normal", grid: true, magnet: false, interval: null, range: null, invert: false, theme: "light", favTools: [], favStudies: [], pivots: DEFAULT_PIVOTS };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -62,7 +65,7 @@ function idList(raw: unknown, known: readonly string[]): string[] {
 
 /** Settings from whatever was stored: valid parts are kept, the rest fall back to the defaults (`phone`: the phone's, which differ only in the theme). */
 export function parseSettings(raw: unknown, phone = false): ChartSettings {
-  const base: ChartSettings = { ...DEFAULT_SETTINGS, theme: defaultTheme(phone), renko: {}, favTools: [], favStudies: [], studies: DEFAULT_STUDIES.map((s) => ({ ...s, params: { ...s.params } })) };
+  const base: ChartSettings = { ...DEFAULT_SETTINGS, theme: defaultTheme(phone), renko: {}, favTools: [], favStudies: [], pivots: { ...DEFAULT_PIVOTS }, studies: DEFAULT_STUDIES.map((s) => ({ ...s, params: { ...s.params } })) };
   if (!isObj(raw)) return base;
   const out = { ...base };
   if (isChartType(raw.type)) out.type = raw.type;
@@ -93,6 +96,7 @@ export function parseSettings(raw: unknown, phone = false): ChartSettings {
   if (isThemeId(raw.theme)) out.theme = raw.theme;
   out.favTools = idList(raw.favTools, FAVOURITE_TOOL_IDS);
   out.favStudies = idList(raw.favStudies, Object.keys(STUDY_MAP));
+  out.pivots = parsePivots(raw.pivots);
   return out;
 }
 
