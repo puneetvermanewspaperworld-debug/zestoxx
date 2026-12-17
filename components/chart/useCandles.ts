@@ -30,7 +30,8 @@ export async function load(symbol: string, sel: Selection, fresh: boolean): Prom
   const hit = cache.get(key);
   const ttl = isIntraday(sel.interval) ? TTL_INTRADAY : TTL_HISTORY;
   // (daily candles read before the day's bar was due are read once more when it is: see lib/chart/sessionBar.ts)
-  const behind = !isIntraday(sel.interval) && !!hit && readBeforeFinal(hit.at, Date.now());
+  // (and so are intraday candles read before the last bar was complete: see INTRADAY_FINAL_AFTER_MIN)
+  const behind = !!hit && readBeforeFinal(hit.at, Date.now(), isIntraday(sel.interval));
   if (hit && !fresh && !behind && Date.now() - hit.at < ttl) return hit.rows;
   const running = inflight.get(key);
   if (running) return running;
@@ -72,7 +73,13 @@ export function useCandles(opts: { enabled: boolean; symbol: string; selection: 
       );
     void fetchNow(attempt > 0);
     // an intraday chart during the session: the real candles again every minute, over the ones built from ticks
-    const refresh = isIntraday(interval) ? setInterval(() => isMarketOpen(new Date()) && void fetchNow(true), TTL_INTRADAY) : null;
+    // and once more after the close, when the candles held were read before the last bar was complete (the check is the cache's, so it is one request, not a loop)
+    const refresh = isIntraday(interval)
+      ? setInterval(() => {
+          const held = candlesReadAt(symbol, { interval, range } as Selection);
+          if (isMarketOpen(new Date()) || (held !== null && readBeforeFinal(held, Date.now(), true))) void fetchNow(true);
+        }, TTL_INTRADAY)
+      : null;
     // the live price moves the last candle
     const tick = setInterval(() => {
       const p = priceRef.current;

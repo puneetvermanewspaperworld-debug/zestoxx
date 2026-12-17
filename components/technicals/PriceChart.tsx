@@ -245,6 +245,7 @@ export default function PriceChart({ analysis, frame, symbol, show }: { analysis
         data-colour-blind={colourBlind ? "true" : "false"}
         data-drawn={drawnNames(show).join(",")}
         data-bars={model.candles.length}
+        data-last-close={model.candles.length ? model.candles[model.candles.length - 1].close : undefined}
         data-vert-touch-drag="false"
         style={{ height: HEIGHT }}
         className="w-full overflow-hidden"

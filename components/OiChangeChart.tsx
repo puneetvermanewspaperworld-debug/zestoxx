@@ -4,8 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import DataBadge from "@/components/DataBadge";
 import { BADGE_BG, BADGE_TEXT, tintRgb } from "@/components/buildup-style";
 import { fmtOiChange } from "@/lib/helpers";
-import { LEVELS_NOTE, distanceText } from "@/lib/oi-levels";
-import { fmtAxisOi, niceScale, oiChangeChart, stateTotal, type OiBar, type OiStrike } from "@/lib/oi-change";
+import { LEVELS_NOTE, NO_LEVEL_REASON, distanceText, windowText as levelsWindowText, type OiLevelRead } from "@/lib/oi-levels";
+import { BAND, fmtAxisOi, niceScale, oiChangeChart, stateTotal, type LevelRule, type OiBar, type OiStrike } from "@/lib/oi-change";
 import { BUILDUP_META, BUILDUP_ORDER, type ChainRow } from "@/lib/options";
 
 const spotText = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -45,15 +45,22 @@ function readoutText(s: OiStrike | undefined, side: Side): string {
   return `${head} · OI ${fmtOiChange(b.oiChange)} · ${prem} · ${state}`;
 }
 
-function Fig({ label, value, sub, testid }: { label: string; value: string; sub?: string; testid: string }) {
+function Fig({ label, value, sub, sub2, tag, testid }: { label: string; value: string; sub?: string; sub2?: string; tag?: string; testid: string }) {
   return (
     <div data-testid={testid} className="rounded-lg border border-slate-200 bg-surface px-3 py-2.5">
-      <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="flex flex-wrap items-center justify-between gap-x-1">
+        <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{label}</span>
+        {tag && <span data-testid={`${testid}-tag`} className="rounded bg-slate-100 px-1 py-px text-[11px] font-bold uppercase tracking-wide text-slate-600">{tag}</span>}
+      </div>
       <div className="mt-1 font-mono text-[16px] font-semibold leading-none text-slate-900">{value}</div>
       <div className="mt-1.5 min-h-[14px] break-words font-mono text-[10.5px] leading-tight text-slate-500">{sub}</div>
+      {sub2 && <div className="mt-0.5 break-words font-mono text-[10.5px] leading-tight text-slate-500">{sub2}</div>}
     </div>
   );
 }
+
+/** "OI 12.3L · 0.9% above": the same line the Options page's Levels show under a strike */
+const levelRead = (l: OiLevelRead): string => `OI ${fmtOiChange(l.oi).replace(/^\+/, "")} · ${distanceText(l.pct)}`;
 
 // All text in the chart is 11px: the phone type scale (e2e/type-scale.spec.ts) has nothing smaller, and a strike label is the thing to read.
 const FONT = 12; // nothing below 12px, in the chart's own text too
@@ -76,6 +83,8 @@ export default function OiChangeChart({
   endText,
   loading,
   partial,
+  levelRule,
+  sourceTag,
 }: {
   /** the rows of the strikes near the money, for the window shown */
   rows: ChainRow[];
@@ -91,8 +100,12 @@ export default function OiChangeChart({
   loading: boolean;
   /** Upstox limited how much minute data could be read: strikes farthest from the money are missing */
   partial: boolean;
+  /** how the highest call and put OI are read: the rule the Options page's Levels use (the ATM IV and the days to expiry, and the rows to read them from) */
+  levelRule: LevelRule;
+  /** where the figures come from (Live, Simulated, Market closed): the same pill the Options page's Levels carry */
+  sourceTag: string | null;
 }) {
-  const data = useMemo(() => oiChangeChart(rows, spot), [rows, spot]);
+  const data = useMemo(() => oiChangeChart(rows, spot, BAND, levelRule), [rows, spot, levelRule]);
   const [wrap, width] = useWidth<HTMLDivElement>();
   const [sel, setSel] = useState<Sel | null>(null);
   if (!data) return null;
@@ -353,8 +366,8 @@ export default function OiChangeChart({
         </ul>
         <p className="text-[11px] leading-snug text-slate-400">
           Left bar of a strike is its call, right bar its put. A bar goes up where open interest was added and down where it was shed over the window. C and P
-          label the strikes with the highest call and put open interest among these strikes at {endText}. {LEVELS_NOTE} (The Highest call OI and Highest put OI cards
-          read the whole chain, now, within the usual range of the spot.) The spot line is the spot now. A contract that has hardly traded, or whose price or open interest did not move,
+          label the strikes with the highest call and put open interest at {endText}, read the way the Options page&apos;s Levels read them (a C or P is left off when its strike is not among those drawn). {LEVELS_NOTE}{" "}
+          {ov.levels ? levelsWindowText(ov.levels.window) : ""} The spot line is the spot now. A contract that has hardly traded, or whose price or open interest did not move,
           has no state.
         </p>
       </div>
@@ -365,8 +378,8 @@ export default function OiChangeChart({
           <Fig testid="oi-net-put" label="Net put OI change" value={ov.netPutOiChange == null ? "--" : fmtOiChange(ov.netPutOiChange)} sub={ov.putStrikes ? `${ov.putStrikes} strikes` : undefined} />
           <Fig testid="oi-spot-fig" label="Spot" value={spotText(ov.spot)} sub="now" />
           <Fig testid="oi-atm-fig" label="ATM strike" value={String(ov.atmStrike)} />
-          <Fig testid="oi-highest-call" label="Highest call OI" value={ov.mostCallOi ? String(ov.mostCallOi.strike) : "--"} sub={ov.mostCallOi ? `OI ${fmtOiChange(ov.mostCallOi.oi).replace(/^\+/, "")} · ${distanceText(((ov.mostCallOi.strike - ov.spot) / ov.spot) * 100)}` : undefined} />
-          <Fig testid="oi-highest-put" label="Highest put OI" value={ov.mostPutOi ? String(ov.mostPutOi.strike) : "--"} sub={ov.mostPutOi ? `OI ${fmtOiChange(ov.mostPutOi.oi).replace(/^\+/, "")} · ${distanceText(((ov.mostPutOi.strike - ov.spot) / ov.spot) * 100)}` : undefined} />
+          <Fig testid="oi-highest-call" label="Highest call OI" value={ov.levels?.call.top ? String(ov.levels.call.top.strike) : "--"} sub={ov.levels?.call.top ? levelRead(ov.levels.call.top) : NO_LEVEL_REASON} sub2={ov.levels?.call.second ? `Next ${ov.levels.call.second.strike} · ${levelRead(ov.levels.call.second)}` : undefined} tag={sourceTag ?? undefined} />
+          <Fig testid="oi-highest-put" label="Highest put OI" value={ov.levels?.put.top ? String(ov.levels.put.top.strike) : "--"} sub={ov.levels?.put.top ? levelRead(ov.levels.put.top) : NO_LEVEL_REASON} sub2={ov.levels?.put.second ? `Next ${ov.levels.put.second.strike} · ${levelRead(ov.levels.put.second)}` : undefined} tag={sourceTag ?? undefined} />
         </div>
 
         <div data-testid="oi-states" className="overflow-hidden rounded-lg border border-slate-200 bg-surface">

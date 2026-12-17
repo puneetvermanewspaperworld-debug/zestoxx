@@ -364,7 +364,8 @@ export default function TechnicalsView({ symbol }: { symbol: string }) {
   const [now, setNow] = useState<number>(() => Date.now());
 
   // the daily candles, once more when the session's own bar is due and they were read before it: one request, after which readAt is later than that moment
-  const lateRead = frame.barSeconds === null && state.key === key && state.status === "ready" && state.readAt !== null && readBeforeFinal(state.readAt, now);
+  // (the same for a time frame of intraday bars: the last bar was still filling in if they were read before the close and the bar is complete now)
+  const lateRead = state.key === key && state.status === "ready" && state.readAt !== null && readBeforeFinal(state.readAt, now, frame.barSeconds !== null);
 
   useEffect(() => {
     let cancelled = false;

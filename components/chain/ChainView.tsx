@@ -10,7 +10,10 @@ import { COL_META, DEFAULT_COLS, TAB_COLS, availableCols, hasGreeks, oiShare, sh
 import { fmtOi, fmtOiChange } from "@/lib/helpers";
 import { chainSourceTag } from "@/lib/chain-source";
 import { LEVELS_NOTE, NO_LEVEL_REASON, daysToExpiryAt, distanceText, levelsLine as levelsLineText, oiLevels, windowText, type OiLevelRead, type OiSide } from "@/lib/oi-levels";
-import { useIvPercentile, type IvPercentile } from "@/lib/useIvRank";
+import { useIvRankAnswer, type IvPercentile } from "@/lib/useIvRank";
+import { NO_IMPLIED_MOVE, SIMULATED_NO_FIGURE, impliedMove, impliedMoveBasis, impliedMoveFigure } from "@/lib/implied-move";
+import { ivRankView } from "@/lib/iv-rank-text";
+import { fmtIsoDate } from "@/lib/helpers";
 import { unavailableNote } from "@/lib/closed-notes";
 import PhoneChainTable, { type ChainTableHandle } from "./PhoneChainTable";
 
@@ -92,9 +95,13 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
   const splitText = split ? `Open interest: calls ${Math.round(split.call * 100)}%, puts ${Math.round(split.put * 100)}%` : "";
   // the closed Summary line: who holds the open interest, and the VIX (PCR, Max Pain and ATM IV are in the bar at the bottom)
   const oneLine = stats && chain ? `${split ? `OI calls ${Math.round(split.call * 100)}% · puts ${Math.round(split.put * 100)}% · ` : ""}VIX ${chain.vix != null ? chain.vix.toFixed(2) : "--"}` : "";
+  // the opened Summary scrolls inside itself: up to 48% of the screen, and up to 34% when Levels is open too (upright), so the bar at the bottom stays on screen
   const levelsLine = levels ? levelsLineText(levels) : "";
   // the IV percentile, from the stored history: only when it is really there (20 days or more), never for a simulated chain
-  const ivPct = useIvPercentile(chain?.underlying ?? null, !!chain && chain.source !== "simulated");
+  const ivAnswer = useIvRankAnswer(chain?.underlying ?? null, !!chain && chain.source !== "simulated");
+  const ivPct: IvPercentile | null = ivAnswer && ivAnswer.status === "ok" ? ivAnswer : null;
+  // the implied move (the at-the-money straddle of the chosen expiry) and the IV rank: in the opened Summary, each with its basis
+  const move = useMemo(() => (chain && chain.source !== "simulated" ? impliedMove(chain.rows, chain.spot) : null), [chain]);
   // a change in the chart's amounts or per cent matters only while a column of changes is showing
   const changeShown = tab === "oi" && (cols.includes("oiChg") || cols.includes("ltpChg"));
   const fold = "relative flex h-9 items-center gap-3 text-left";
@@ -201,8 +208,8 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
             )}
           </button>
           {summaryOpen && (
-            <div className={"max-h-[48dvh] w-full overflow-y-auto " + (landscape ? "order-3" : "order-2")}>
-              <Summary chain={chain} stats={stats} open={open} splitText={splitText} />
+            <div className={(levelsOpen && !landscape ? "max-h-[34dvh]" : "max-h-[48dvh]") + " w-full overflow-y-auto " + (landscape ? "order-3" : "order-2")}>
+              <Summary chain={chain} stats={stats} open={open} splitText={splitText} move={move} ivAnswer={ivAnswer} />
               <TopStrikes tops={tops} note={buildupAny ? buildupNote(chain.source, open) : "No strike has both a change in open interest and a change in premium to tag yet."} onGo={(strike) => table.current?.goToStrike(strike)} />
             </div>
           )}
@@ -284,8 +291,12 @@ function StatBar({ chain, stats, open, ivPct, landscape }: { chain: OptionChain;
 }
 
 /** India VIX and the open-interest split: the Summary's opened view (PCR, Max Pain and ATM IV are in the bar at the bottom). */
-function Summary({ chain, stats, open, splitText }: { chain: OptionChain; stats: NonNullable<ReturnType<typeof chainStats>>; open: boolean | null; splitText: string }) {
+function Summary({ chain, stats, open, splitText, move, ivAnswer }: { chain: OptionChain; stats: NonNullable<ReturnType<typeof chainStats>>; open: boolean | null; splitText: string; move: ReturnType<typeof impliedMove>; ivAnswer: ReturnType<typeof useIvRankAnswer> }) {
   void stats;
+  const [info, setInfo] = useState(false);
+  const simulated = chain.source === "simulated";
+  const rank = ivRankView(ivAnswer, simulated);
+  const moveNote = move ? impliedMoveBasis(move, fmtIsoDate(chain.expiry)) : simulated ? SIMULATED_NO_FIGURE : (unavailableNote(open, null) ?? NO_IMPLIED_MOVE);
   const vix = { value: chain.vix != null ? chain.vix.toFixed(2) : "--", note: chain.source === "simulated" ? "simulated" : unavailableNote(open, chain.vix) };
   return (
     <div data-testid="chain-summary" className="pb-2 pt-1">
@@ -295,6 +306,34 @@ function Summary({ chain, stats, open, splitText }: { chain: OptionChain; stats:
           {vix.value}
         </span>
       </div>
+      {/* the implied move and the IV rank, on one line (it wraps on a narrow screen); what each is worked out from is behind the info button, so the opened Summary stays short */}
+      <div data-testid="chain-move-rank" className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
+        <span title={moveNote} className="flex items-baseline gap-2">
+          <span className="text-[11px] text-chain-quiet">Implied move</span>
+          <span data-testid="chain-implied-move" className="text-[14px] font-medium tabular-nums text-slate-900">
+            {move ? impliedMoveFigure(move) : "--"}
+          </span>
+        </span>
+        <span title={rank.basis} className="flex items-baseline gap-2">
+          <span className="text-[11px] text-chain-quiet">IV rank</span>
+          <span data-testid="chain-iv-rank" data-state={rank.state} className={"font-medium tabular-nums text-slate-900 " + (rank.state === "building" ? "text-[12px]" : "text-[14px]")}>
+            {rank.value}
+          </span>
+        </span>
+        <button type="button" data-compact data-testid="chain-move-info-toggle" aria-expanded={info} aria-controls="chain-move-info" aria-label="How the implied move and the IV rank are worked out" onClick={() => setInfo((v) => !v)} className="-my-1.5 flex h-11 w-11 shrink-0 items-center justify-center self-center rounded text-chain-quiet focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          <Info size={16} aria-hidden />
+        </button>
+      </div>
+      {info && (
+        <div id="chain-move-info" data-testid="chain-move-info" className="space-y-1.5 pb-1">
+          <p data-testid="chain-implied-move-note" className="text-[11px] leading-[15px] text-chain-quiet">
+            {moveNote}
+          </p>
+          <p data-testid="chain-iv-rank-note" className="text-[11px] leading-[15px] text-chain-quiet">
+            {rank.basis}
+          </p>
+        </div>
+      )}
       {splitText && (
         <p data-testid="chain-split-text" className="mt-1.5 text-[11px] text-chain-quiet">
           {splitText} (the bar under the Summary line)

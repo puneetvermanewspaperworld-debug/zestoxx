@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { BAND, fmtAxisOi, niceScale, nearMoney, oiChangeChart, stateTotal } from "./oi-change";
+import { oiLevels } from "./oi-levels";
 import { latestSessionDate } from "./market-calendar";
 import { simulateChain, type ChainRow, type OptionLeg } from "./options";
 
@@ -9,6 +10,8 @@ import { simulateChain, type ChainRow, type OptionLeg } from "./options";
 const leg = (ltp: number, oi: number, o: Partial<OptionLeg> = {}): OptionLeg => ({ ltp, prevClose: 100, oi, prevOi: 1000, volume: 500, iv: 15, ...o });
 const row = (strike: number, call: OptionLeg, put: OptionLeg): ChainRow => ({ strike, call, put });
 const flat = leg(100, 1000);
+/** the rule Options Levels use: a wide window (the 8% cap) so the strikes 10 apart in these small tables are read ±1 either side of the spot */
+const RULE = { atmIv: 60, days: 365 };
 /** nine strikes 100..180 step 10, every leg unchanged except what a test sets */
 const base = (): ChainRow[] => [100, 110, 120, 130, 140, 150, 160, 170, 180].map((k) => row(k, flat, flat));
 
@@ -30,7 +33,7 @@ test("one bar per strike and side: the change in open interest, the premium chan
   const rows = base();
   rows[4] = row(140, leg(110, 1500), leg(90, 1300)); // call long buildup +500, premium +10%; put short buildup +300, premium −10%
   rows[3] = row(130, leg(90, 400), leg(110, 600)); // call long unwinding -600; put short covering -400
-  const c = oiChangeChart(rows, 140, 2)!;
+  const c = oiChangeChart(rows, 140, 2, RULE)!;
   assert.deepEqual(c.strikes.map((s) => s.strike), [120, 130, 140, 150, 160]);
   const at = (k: number) => c.strikes.find((s) => s.strike === k)!;
   assert.deepEqual(at(140).call, { oiChange: 500, oi: 1500, priceChangePct: 10, kind: "long-buildup" });
@@ -47,13 +50,13 @@ test("no figure is made up: a leg without both open-interest figures has no bar;
   const rows = base();
   rows[4] = row(140, leg(110, 1500, { prevOi: 0 }), leg(110, 0));
   rows[3] = row(130, leg(110, 1500, { volume: 0 }), leg(0, 1500));
-  const c = oiChangeChart(rows, 140, 2)!;
+  const c = oiChangeChart(rows, 140, 2, RULE)!;
   const at = (k: number) => c.strikes.find((s) => s.strike === k)!;
   assert.equal(at(140).call, null); // no starting open interest
   assert.equal(at(140).put, null); // no open interest
   assert.deepEqual(at(130).call, { oiChange: 500, oi: 1500, priceChangePct: 10, kind: null }); // the change is the feed's; with no volume it is not given a state
   assert.equal(at(130).put!.priceChangePct, null); // no price: no premium change
-  assert.equal(oiChangeChart([], 100), null);
+  assert.equal(oiChangeChart([], 100, BAND, RULE), null);
 });
 
 test("the overview adds up the strikes drawn, and only those: the same numbers as the bars", () => {
@@ -62,7 +65,7 @@ test("the overview adds up the strikes drawn, and only those: the same numbers a
   rows[3] = row(130, leg(90, 400), leg(110, 600)); // call -600 (LU); put -400 (SC)
   rows[4] = row(140, leg(110, 1500), leg(90, 1300)); // call +500 (LB); put +300 (SB)
   rows[5] = row(150, leg(110, 1200, { prevOi: 0 }), leg(110, 700)); // call has no starting OI: not counted; put -300 (SC)
-  const c = oiChangeChart(rows, 140, 1)!;
+  const c = oiChangeChart(rows, 140, 1, RULE)!;
   assert.equal(c.strikes.length, 3);
   const o = c.overview;
   assert.equal(o.netCallOiChange, -600 + 500);
@@ -83,42 +86,61 @@ test("the overview adds up the strikes drawn, and only those: the same numbers a
   assert.equal(o.netPutOiChange, sum("put"));
 });
 
-test("the strikes with the most call and put open interest among those drawn are tagged; one outside the band is not", () => {
+test("the highest call and put OI are the strikes Options Levels name: calls at or above the spot, puts at or below it, inside the window; the nearer strike on a tie", () => {
   const rows = base();
-  rows[6] = row(160, leg(100, 9000), flat); // most call OI
-  rows[1] = row(110, flat, leg(100, 8000)); // most put OI of the chain, but outside the band
-  rows[3] = row(130, flat, leg(100, 3000)); // most put OI inside it
-  const c = oiChangeChart(rows, 140, 2)!;
-  assert.equal(c.strikes.find((s) => s.strike === 160)!.mostCallOi, true);
+  rows[5] = row(150, leg(100, 9000), flat); // most call OI above the spot, inside the window
+  rows[6] = row(160, leg(100, 20_000), flat); // more call OI, but 14% above the spot: outside the 8% window, so never named
+  rows[2] = row(120, leg(100, 30_000), flat); // a lot of call OI BELOW the spot: a call level is never below it (the earlier reading named it)
+  rows[3] = row(130, flat, leg(100, 3000)); // most put OI at or below the spot, inside the window
+  rows[1] = row(110, flat, leg(100, 8000)); // more put OI, but outside the window
+  const c = oiChangeChart(rows, 140, 4, RULE)!;
+  assert.equal(c.strikes.find((s) => s.strike === 150)!.mostCallOi, true);
   assert.equal(c.strikes.find((s) => s.strike === 130)!.mostPutOi, true);
+  assert.equal(c.strikes.filter((s) => s.mostCallOi).length, 1);
   assert.equal(c.strikes.filter((s) => s.mostPutOi).length, 1);
-  assert.deepEqual(c.overview.mostCallOi, { strike: 160, oi: 9000 });
+  assert.deepEqual(c.overview.mostCallOi, { strike: 150, oi: 9000 });
   assert.deepEqual(c.overview.mostPutOi, { strike: 130, oi: 3000 });
-  // a tie goes to the lower strike
+  assert.equal(c.overview.levels!.window.pct, 8);
+  // a tie goes to the strike nearer the spot (not the lower one)
   const tie = base();
-  tie[2] = row(120, leg(100, 5000), flat);
-  tie[6] = row(160, leg(100, 5000), flat);
-  assert.equal(oiChangeChart(tie, 140, 4)!.overview.mostCallOi!.strike, 120);
+  tie[4] = row(140, leg(100, 5000), flat);
+  tie[5] = row(150, leg(100, 5000), flat);
+  assert.equal(oiChangeChart(tie, 140, 4, RULE)!.overview.mostCallOi!.strike, 140);
+  // nothing inside the window: "--" on the screen, never a far-away strike in its place
+  const none = base().map((r) => row(r.strike, leg(100, 0), leg(100, 0)));
+  assert.equal(oiChangeChart(none, 140, 4, RULE)!.overview.mostCallOi, null);
+});
+
+test("Buildup and Options Levels name the same strikes for the same chain, IV and days (and so do a narrow window, the fallback window and a one-sided chain)", () => {
+  const chain = simulateChain("NIFTY", 24800, "2026-12-31", new Date("2026-12-07T05:00:00Z"));
+  for (const [atmIv, days] of [[13.26, 5.06], [9, 30], [null, 12], [45, 0.3], [20, 0]] as const) {
+    const lv = oiLevels(chain.rows, chain.spot, atmIv, days)!;
+    // the chart is handed the whole chain to read levels from, as the Buildup page does for "since the previous close"
+    const c = oiChangeChart(nearMoney(chain.rows, chain.spot), chain.spot, BAND, { atmIv, days, rows: chain.rows })!;
+    assert.deepEqual(c.overview.mostCallOi, lv.call.top ? { strike: lv.call.top.strike, oi: lv.call.top.oi } : null, `call, IV ${atmIv}, ${days} days`);
+    assert.deepEqual(c.overview.mostPutOi, lv.put.top ? { strike: lv.put.top.strike, oi: lv.put.top.oi } : null, `put, IV ${atmIv}, ${days} days`);
+    assert.deepEqual(c.overview.levels, lv); // and the same window, for the sentence that says how it was read
+  }
 });
 
 test("the spot is placed on the strike axis, in strikes from the first one drawn", () => {
   const rows = base();
-  assert.equal(oiChangeChart(rows, 140, 3)!.spotIndex, 3); // on a strike: the strikes are 110..170, 140 is the fourth
-  assert.equal(oiChangeChart(rows, 144, 3)!.spotIndex, 3.4);
-  const c146 = oiChangeChart(rows, 146, 3)!; // the nearest strike, 150, is the ATM and the middle of the strikes drawn (120..180); the spot still sits between 140 and 150
+  assert.equal(oiChangeChart(rows, 140, 3, RULE)!.spotIndex, 3); // on a strike: the strikes are 110..170, 140 is the fourth
+  assert.equal(oiChangeChart(rows, 144, 3, RULE)!.spotIndex, 3.4);
+  const c146 = oiChangeChart(rows, 146, 3, RULE)!; // the nearest strike, 150, is the ATM and the middle of the strikes drawn (120..180); the spot still sits between 140 and 150
   assert.equal(c146.strikes.find((s) => s.isAtm)!.strike, 150);
   assert.ok(Math.abs(c146.spotIndex! - 2.6) < 1e-9);
-  assert.equal(oiChangeChart(rows, 90, 1)!.spotIndex, null); // below every strike drawn
-  assert.equal(oiChangeChart(rows, 500, 1)!.spotIndex, null); // above
+  assert.equal(oiChangeChart(rows, 90, 1, RULE)!.spotIndex, null); // below every strike drawn
+  assert.equal(oiChangeChart(rows, 500, 1, RULE)!.spotIndex, null); // above
 });
 
 test("a chain with nothing moved has no bar size to scale by, and none of the figures is invented", () => {
-  const c = oiChangeChart(base(), 140, 2)!;
+  const c = oiChangeChart(base(), 140, 2, RULE)!;
   assert.equal(c.maxAbs, 0);
   assert.equal(c.overview.netCallOiChange, 0);
   assert.equal(stateTotal(c.overview.calls), 0);
   const empty = base().map((r) => row(r.strike, leg(100, 0), leg(100, 0)));
-  const e = oiChangeChart(empty, 140, 2)!;
+  const e = oiChangeChart(empty, 140, 2, RULE)!;
   assert.equal(e.overview.netCallOiChange, null);
   assert.equal(e.overview.mostCallOi, null);
   assert.equal(e.strikes.every((s) => s.call === null && s.put === null), true);
@@ -126,7 +148,7 @@ test("a chain with nothing moved has no bar size to scale by, and none of the fi
 
 test("it works on the simulated chain the app falls back to", () => {
   const chain = simulateChain("NIFTY", 24800, "2026-12-31", new Date("2026-12-07T05:00:00Z"));
-  const c = oiChangeChart(chain.rows, chain.spot)!;
+  const c = oiChangeChart(chain.rows, chain.spot, BAND, { atmIv: null, days: 19 })!;
   assert.equal(c.strikes.length, 25);
   assert.equal(c.overview.callStrikes > 0, true);
 });

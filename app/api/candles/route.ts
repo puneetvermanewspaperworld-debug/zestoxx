@@ -4,7 +4,7 @@ import { fetchChartToday, fetchChartWindow, upstoxToken } from "@/lib/upstox";
 import { equityKey } from "@/lib/upstox-quotes";
 import { isContractKey } from "@/lib/chart/contract";
 import { clientIp } from "@/lib/guest";
-import { dailyMaxAge, rowDate, sessionBarDue } from "@/lib/chart/sessionBar";
+import { INTRADAY_FINAL_AFTER_MIN, dailyMaxAge, finalAt, rowDate, sessionBarDue } from "@/lib/chart/sessionBar";
 import { makeLimiter } from "@/lib/rateLimit";
 
 /**
@@ -109,7 +109,11 @@ export async function GET(request: Request) {
       bars = keep.map((x) => x.b);
     }
     if (bars.length === 0) return unavailable("no candles");
-    return NextResponse.json({ source: "live", symbol, interval, range, bars }, { headers: { "Cache-Control": `public, s-maxage=${info.intraday ? 30 : dailyMaxAge(now)}, stale-while-revalidate=60` } });
+    // an intraday answer given before the session's last bar is complete is not kept past that moment, and not served stale after it (the page asks again then)
+    const finalIntraday = finalAt(today, INTRADAY_FINAL_AFTER_MIN);
+    const beforeFinal = info.intraday && finalIntraday !== null && now < finalIntraday && now >= finalIntraday - 31 * 60_000;
+    const maxAge = info.intraday ? dailyMaxAge(now, 30, INTRADAY_FINAL_AFTER_MIN, 1) : dailyMaxAge(now);
+    return NextResponse.json({ source: "live", symbol, interval, range, bars }, { headers: { "Cache-Control": `public, s-maxage=${maxAge}, stale-while-revalidate=${beforeFinal ? 0 : 60}` } });
   } catch (err) {
     console.error(`[/api/candles] ${symbol} ${interval} ${range} failed:`, err);
     return unavailable("feed error", 502);
