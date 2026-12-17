@@ -78,7 +78,7 @@ function Strip() {
                     {q.price == null ? "--" : level(s, q.price, q.type)}
                   </span>
                 </span>
-                <span data-testid={`strip-chg-${s}`} className={"flex items-center justify-end gap-1 font-mono text-[12px] " + (pts == null ? "text-slate-500" : t)}>
+                <span data-testid={`strip-chg-${s}`} className={"flex items-center justify-end gap-1 whitespace-nowrap font-mono text-[12px] " + (pts == null ? "text-slate-500" : t)}>
                   {pts == null ? (
                     "--"
                   ) : (
@@ -97,7 +97,7 @@ function Strip() {
               </>
             );
             return (
-              <li key={s} data-testid={`strip-item-${s}`} aria-label={canOpen ? undefined : spoken} className="flex min-w-[9.25rem] flex-1 border-r border-slate-100 leading-[1.15]">
+              <li key={s} data-testid={`strip-item-${s}`} aria-label={canOpen ? undefined : spoken} className="flex min-w-[9.75rem] flex-[1_0_0] border-r border-slate-100 leading-[1.15]">
                 {canOpen ? (
                   <button
                     type="button"
@@ -105,12 +105,12 @@ function Strip() {
                     aria-label={`${openChartLabel(s)}. ${spoken}`}
                     disabled={open}
                     onClick={() => (setSelected(s), router.push(stripChartPath(s)))}
-                    className="flex min-h-11 w-full flex-col justify-center px-3 text-left leading-[1.15] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-700 disabled:cursor-default"
+                    className="flex min-h-11 w-full flex-col justify-center px-2 text-left leading-[1.15] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-700 disabled:cursor-default"
                   >
                     {cell}
                   </button>
                 ) : (
-                  <div className="flex w-full flex-col justify-center px-3">{cell}</div>
+                  <div className="flex w-full flex-col justify-center px-2">{cell}</div>
                 )}
               </li>
             );

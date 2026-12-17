@@ -249,6 +249,46 @@ test.describe("colour looks", () => {
 });
 
 /**
+ * The change line ("-135.00 (-0.25%)", a sign, an arrow, points and per cent) is one line in every cell, however many indices the strip holds and however long the
+ * number: every cell is the same width and never narrower than 9.75rem, which holds a change line of up to 17 characters ("-2750.00 (-9.82%)") beside its arrow, so a price that ticks moves nothing, and a strip that is wider than the screen scrolls inside itself.
+ */
+test.describe("the change line never wraps", () => {
+  for (const [w, h] of [[360, 800], [390, 844]] as const) {
+    test(`four indices with long moves at ${w}px: every change line is one line, the strip stays 48px tall and the page does not scroll sideways`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await openApp(page, "/app/watchlist", seen, async (p) => {
+        await p.route("**/api/market-data?asset=equity", (r) =>
+          r.fulfill({ json: { RELIANCE: { price: 1500, prevClose: 1490 }, TCS: { price: 4200, prevClose: 4100 }, NIFTY50: { price: 25250, prevClose: 28000 }, BANKNIFTY: { price: 54000, prevClose: 54135 }, SENSEX: { price: 82000, prevClose: 73000 } } })
+        );
+        await p.route("**/api/watchlist-search**", (r) => r.fulfill({ json: { results: search } }));
+        await stripWith(["NIFTY50", "BANKNIFTY", "SENSEX", "SBIN"])(p); // (addInitScript is queued, so the page below sees it)
+      });
+      const list = page.getByTestId("index-strip-list");
+      await expect(list.locator("li")).toHaveCount(4);
+      await expect(page.getByTestId("strip-chg-NIFTY50")).toHaveText("-2750.00 (-9.82%)");
+      await expect(page.getByTestId("strip-chg-BANKNIFTY")).toHaveText("-135.00 (-0.25%)");
+      const lines = await list.locator('[data-testid^="strip-chg-"]').evaluateAll((els) =>
+        els.map((e) => {
+          const r = document.createRange();
+          r.selectNodeContents(e);
+          const rects = [...r.getClientRects()].filter((q) => q.width > 0);
+          const tops = new Set(rects.map((q) => Math.round(q.top / 4)));
+          return { id: (e as HTMLElement).dataset.testid, lineTops: tops.size, h: e.getBoundingClientRect().height, textW: Math.max(...rects.map((q) => q.right)) - Math.min(...rects.map((q) => q.left)), boxW: e.getBoundingClientRect().width };
+        })
+      );
+      expect(lines.length).toBeGreaterThanOrEqual(3);
+      for (const l of lines) {
+        expect(l.lineTops, `${l.id} is on one line`).toBe(1);
+        expect(l.h, `${l.id} is one line tall`).toBeLessThanOrEqual(16);
+        expect(l.textW, `${l.id}: its text fits in its box`).toBeLessThanOrEqual(l.boxW + 0.5);
+      }
+      expect((await page.getByTestId("index-strip").boundingBox())!.height).toBeLessThanOrEqual(48.5);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+});
+
+/**
  * Tapping a cell of the strip opens that symbol's chart: the page the watchlist sheet's View chart opens, with Back returning to where you were. The whole
  * cell is the target (44 px tall at least, named "Open <name> chart", Enter and Space work). While the panel is open, a tap does not navigate.
  */
