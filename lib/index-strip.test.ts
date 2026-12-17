@@ -1,7 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { DEFAULT_STRIP, MAX_STRIP, STRIP_KEY, addToStrip, changePoints, moveInStrip, parseStrip, removeFromStrip, stripLabel } from "./index-strip";
+import { DEFAULT_STRIP, MAX_STRIP, STRIP_KEY, addToStrip, changePoints, moveInStrip, openChartLabel, parseStrip, removeFromStrip, stripChartPath, stripLabel } from "./index-strip";
+import { isChartableId } from "./dynamic-symbols";
 import { APP_VERSION, SHARE_URL, SUPPORT_EMAIL, supportHref } from "./account-links";
 
 describe("the index strip's list", () => {
@@ -75,6 +76,36 @@ describe("the strip makes no requests of its own beyond the app's", () => {
     assert.equal(STRIP_KEY, "zestoxx:index-strip:v1");
     assert.ok(!/index-strip|indexStrip|STRIP/i.test(fs.readFileSync("app/api/portfolio/route.ts", "utf8")));
     assert.ok(!/stripSymbols|indexStrip/i.test(fs.readFileSync("prisma/schema.prisma", "utf8")));
+  });
+});
+
+describe("tapping a strip cell opens that symbol's chart", () => {
+  it("goes to the chart page the watchlist sheet's View chart opens, with an index id's spaces encoded", () => {
+    assert.equal(stripChartPath("NIFTY50"), "/app/trade/NIFTY50");
+    assert.equal(stripChartPath("BANKNIFTY"), "/app/trade/BANKNIFTY");
+    assert.equal(stripChartPath("IDX NIFTY IT"), "/app/trade/IDX%20NIFTY%20IT");
+    // the sheet pushes the symbol as it is; the browser reads that as the same address
+    const sheet = fs.readFileSync("components/phone/SymbolSheet.tsx", "utf8");
+    assert.match(sheet, /router\.push\(`\/app\/trade\/\$\{symbol\}`\)/);
+    for (const id of ["NIFTY50", "BANKNIFTY", "IDX NIFTY IT", "SBIN"]) assert.equal(new URL(`/app/trade/${id}`, "http://x").pathname, stripChartPath(id));
+  });
+  it("has the accessible name 'Open <name> chart'", () => {
+    assert.equal(openChartLabel("NIFTY50"), "Open Nifty 50 chart");
+    assert.equal(openChartLabel("BANKNIFTY"), "Open Bank Nifty chart");
+    assert.equal(openChartLabel("IDX NIFTY IT"), "Open NIFTY IT chart");
+    assert.equal(openChartLabel("SBIN"), "Open SBIN chart");
+  });
+  it("every symbol the strip starts with has a chart; a made-up id has none", () => {
+    for (const s of DEFAULT_STRIP) assert.equal(isChartableId(s), true);
+    assert.equal(isChartableId("IDX NIFTY IT"), true);
+    assert.equal(isChartableId("not a symbol!"), false);
+  });
+  it("the cell is one real button, off while the panel is open, that only pushes the chart address (no request of its own)", () => {
+    const src = fs.readFileSync("components/IndexStrip.tsx", "utf8");
+    assert.match(src, /aria-label=\{openChartLabel\(s\)\}/);
+    assert.match(src, /disabled=\{open\}/);
+    assert.match(src, /router\.push\(stripChartPath\(s\)\)/);
+    assert.match(src, /min-h-11 w-full/); // the whole cell, at least 44 px tall
   });
 });
 

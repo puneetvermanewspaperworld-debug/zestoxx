@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useEffect, useId, useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Search, X } from "lucide-react";
 import { useRowQuotes } from "@/components/phone/useRowQuotes";
+import { useZestoxx } from "@/components/ZestoxxProvider";
+import { isChartableId } from "@/lib/dynamic-symbols";
+import { SYMBOL_MAP } from "@/lib/symbols";
 import { fmtFor, fmtSigned } from "@/lib/helpers";
 import type { AssetType } from "@/lib/types";
-import { MAX_STRIP, STRIP_DEVICE_LABEL, changePoints, resetStrip, setStripAdd, setStripMove, setStripRemove, stripLabel } from "@/lib/index-strip";
+import { MAX_STRIP, STRIP_DEVICE_LABEL, changePoints, openChartLabel, resetStrip, setStripAdd, setStripMove, setStripRemove, stripChartPath, stripLabel } from "@/lib/index-strip";
 import { useScreenMode } from "@/lib/useScreenMode";
 import { useIndexStrip } from "@/lib/useIndexStrip";
 import { useMarketStatus } from "@/lib/useMarketStatus";
@@ -25,6 +28,10 @@ const tone = (n: number | null) => (n == null || n === 0 ? "text-slate-500" : n 
  * default (Nifty 50 and Bank Nifty). It reads the prices the app already holds, and asks for no more: the two defaults come from the app's own feed,
  * and any other symbol is priced by the same shared read as the watchlist. The chevron opens a panel to change it (up to six), saved on this device.
  * 48 px tall whatever the prices are doing (a figure has a fixed width), so nothing moves when they change.
+ *
+ * Tapping a whole cell opens that symbol's chart: the page the watchlist sheet's "View chart" opens (/app/trade/<symbol>), pushed on the history so Back
+ * returns to the page you were on. The tap asks for nothing itself (the chart page loads its own data, as when it is opened from the watchlist). While the
+ * panel is open (adding, removing, reordering) the cells do not navigate. A symbol with no chart, or one the feed does not know, is a plain cell.
  */
 export default function IndexStrip() {
   const pathname = usePathname();
@@ -40,6 +47,8 @@ function Strip() {
   const market = useMarketStatus();
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const router = useRouter();
+  const { setSelected, quoteStateOf } = useZestoxx();
   const closed = market != null && !market.open;
   return (
     <div data-testid="index-strip" className="border-b border-slate-200 bg-surface">
@@ -59,8 +68,11 @@ function Strip() {
             const up = (q.changePct ?? 0) > 0;
             const down = (q.changePct ?? 0) < 0;
             const spoken = q.price == null ? `${stripLabel(s)}, no price yet` : `${stripLabel(s)} ${level(s, q.price, q.type)}, ${up ? "up" : down ? "down" : "unchanged"} ${fmtSigned(pts, 2).replace(/^[+-]/, "")}, ${fmtSigned(q.changePct, 2).replace(/^[+-]/, "")} per cent${note ? `, ${note}` : ""}`;
-            return (
-              <li key={s} data-testid={`strip-item-${s}`} aria-label={spoken} className="flex min-w-[9.25rem] flex-1 flex-col justify-center border-r border-slate-100 px-3 leading-[1.15]">
+            // the watchlist sheet's "View chart" is off for a symbol with no chart and for one the feed does not know; so is this
+            const canOpen = isChartableId(s) && (!!SYMBOL_MAP[s] || quoteStateOf(s) !== "unknown");
+            const descId = `${panelId}-${s.replace(/[^A-Za-z0-9]/g, "_")}`;
+            const cell = (
+              <>
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-[12px] text-slate-600">{stripLabel(s)}</span>
                   <span data-testid={`strip-price-${s}`} className="font-mono text-[13px] font-semibold text-slate-900">
@@ -82,6 +94,30 @@ function Strip() {
                   <span data-testid={`strip-asof-${s}`} className="truncate text-right text-[12px] text-slate-500">
                     {note}
                   </span>
+                )}
+              </>
+            );
+            return (
+              <li key={s} data-testid={`strip-item-${s}`} aria-label={canOpen ? undefined : spoken} className="flex min-w-[9.25rem] flex-1 border-r border-slate-100 leading-[1.15]">
+                {canOpen ? (
+                  <>
+                    <button
+                      type="button"
+                      data-testid={`strip-open-${s}`}
+                      aria-label={openChartLabel(s)}
+                      aria-describedby={descId}
+                      disabled={open}
+                      onClick={() => (setSelected(s), router.push(stripChartPath(s)))}
+                      className="flex min-h-11 w-full flex-col justify-center px-3 text-left leading-[1.15] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-700 disabled:cursor-default"
+                    >
+                      {cell}
+                    </button>
+                    <span id={descId} className="sr-only">
+                      {spoken}
+                    </span>
+                  </>
+                ) : (
+                  <div className="flex w-full flex-col justify-center px-3">{cell}</div>
                 )}
               </li>
             );

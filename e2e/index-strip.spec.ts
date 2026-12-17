@@ -247,3 +247,117 @@ test.describe("colour looks", () => {
     });
   }
 });
+
+/**
+ * Tapping a cell of the strip opens that symbol's chart: the page the watchlist sheet's View chart opens, with Back returning to where you were. The whole
+ * cell is the target (44 px tall at least, named "Open <name> chart", Enter and Space work). While the panel is open, a tap does not navigate.
+ */
+const themeInit = (look: "light" | "dark" | "colour-blind") => (p: Page) =>
+  p.addInitScript((l) => localStorage.setItem("zestoxx:theme:v1", JSON.stringify(l === "dark" ? { mode: "dark" } : l === "colour-blind" ? { mode: "light", cb: true } : { mode: "light" })), look);
+const stripWith = (list: string[]) => (p: Page) => p.addInitScript((l) => localStorage.setItem("zestoxx:index-strip:v1", JSON.stringify(l)), list);
+
+for (const [w, h] of [[360, 800], [390, 844]] as const) {
+  test.describe(`a tap on a cell opens its chart, at ${w}px`, () => {
+    test.use(phone(w, h));
+    for (const look of ["light", "dark", "colour-blind"] as const) {
+      test(`${look}: the cell is one 44px-tall button named "Open … chart"; Enter and Space open the chart and Back returns`, async ({ page }, testInfo) => {
+        await openApp(page, "/app/watchlist", seen, async (p) => {
+          await withIndices(p);
+          await themeInit(look)(p);
+          await stripWith(["NIFTY50", "BANKNIFTY", "IDX NIFTY IT"])(p);
+        });
+        for (const [id, name] of [["NIFTY50", "Nifty 50"], ["BANKNIFTY", "Bank Nifty"], ["IDX NIFTY IT", "NIFTY IT"]] as const) {
+          const cell = page.getByTestId(`strip-item-${id}`);
+          await expect(cell).toBeVisible();
+          const btn = page.getByRole("button", { name: `Open ${name} chart`, exact: true });
+          await expect(btn).toHaveCount(1);
+          await expect(btn).toHaveAttribute("data-testid", `strip-open-${id}`);
+          // the whole cell: the button fills the list item, and is at least 44px tall
+          const [c, b] = [(await cell.boundingBox())!, (await btn.boundingBox())!];
+          expect(b.height).toBeGreaterThanOrEqual(44);
+          expect(Math.abs(b.width - c.width)).toBeLessThanOrEqual(1.5);
+          expect(Math.abs(b.height - c.height)).toBeLessThanOrEqual(1.5);
+          // the figures are still the cell's text
+          await expect(btn).toContainText(name);
+        }
+        await page.screenshot({ path: testInfo.outputPath(`strip-${look}-${w}.png`) });
+        // a tap on the Nifty 50 cell: the chart page, and Back returns to the watchlist
+        await page.getByTestId("strip-open-NIFTY50").click();
+        await expect(page).toHaveURL(/\/app\/trade\/NIFTY50$/);
+        await expect(page.getByTestId("trade-screen")).toBeVisible();
+        await page.getByTestId("trade-back").click();
+        await expect(page).toHaveURL(/\/app\/watchlist$/);
+        // the keyboard: Enter on Bank Nifty
+        await page.getByTestId("strip-open-BANKNIFTY").focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/\/app\/trade\/BANKNIFTY$/);
+        await expect(page.getByTestId("trade-screen")).toBeVisible();
+        await page.goBack();
+        await expect(page).toHaveURL(/\/app\/watchlist$/);
+        // Space on an index that is not one of the app's own two (its id has spaces in it)
+        await page.getByTestId("strip-open-IDX NIFTY IT").focus();
+        await page.keyboard.press("Space");
+        await expect(page).toHaveURL(/\/app\/trade\/IDX%20NIFTY%20IT$/);
+        await expect(page.getByTestId("trade-screen")).toBeVisible();
+        await page.getByTestId("trade-back").click();
+        await expect(page).toHaveURL(/\/app\/watchlist$/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      });
+    }
+  });
+}
+
+test.describe("a tap on a cell and the panel", () => {
+  test.use(phone(390, 844));
+
+  test("while the panel is open (adding, removing, reordering) a tap on a cell does not navigate; the panel keeps working; closed again, the tap opens the chart", async ({ page }) => {
+    await openApp(page, "/app/watchlist", seen, withIndices);
+    await page.getByTestId("index-strip-toggle").click();
+    await expect(page.getByTestId("index-strip-panel")).toBeVisible();
+    const cell = page.getByTestId("strip-open-NIFTY50");
+    await expect(cell).toBeDisabled();
+    await cell.dispatchEvent("click"); // (a real tap on a disabled button does nothing; the event is sent so that a missing guard would show)
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(/\/app\/watchlist$/);
+    // the panel still edits: add, move, remove
+    await page.getByTestId("strip-search-input").fill("sb");
+    await page.getByTestId("strip-result-SBIN").click();
+    await expect(page.getByTestId("strip-item-SBIN")).toBeVisible();
+    await page.getByTestId("strip-up-SBIN").click();
+    await page.getByTestId("strip-remove-BANKNIFTY").click();
+    await expect(page.getByTestId("strip-item-BANKNIFTY")).toHaveCount(0);
+    await page.getByTestId("strip-open-SBIN").dispatchEvent("click");
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(/\/app\/watchlist$/);
+    // closed: a tap opens the chart
+    await page.getByTestId("index-strip-toggle").click();
+    await expect(page.getByTestId("index-strip-panel")).toHaveCount(0);
+    await expect(page.getByTestId("strip-open-NIFTY50")).toBeEnabled();
+    await page.getByTestId("strip-open-NIFTY50").click();
+    await expect(page).toHaveURL(/\/app\/trade\/NIFTY50$/);
+  });
+
+  test("the chart a cell opens is the one the watchlist opens for that index, and Back returns to the page you were on (not always the watchlist)", async ({ page }) => {
+    await openApp(page, "/app/watchlist", account({ watchlist: ["NIFTY50", "RELIANCE"] }), withIndices);
+    await page.getByTestId("wl-open-NIFTY50").click();
+    await page.getByTestId("sheet-chart").click();
+    await expect(page).toHaveURL(/\/app\/trade\/NIFTY50$/);
+    const fromWatchlist = new URL(page.url()).pathname;
+    await expect(page.getByTestId("trade-screen")).toBeVisible();
+    await page.getByTestId("trade-back").click();
+    await expect(page).toHaveURL(/\/app\/watchlist$/);
+    // from the strip, on the Watchlist and then on the Account page
+    await page.getByTestId("strip-open-NIFTY50").click();
+    await expect(page).toHaveURL(/\/app\/trade\/NIFTY50$/);
+    expect(new URL(page.url()).pathname).toBe(fromWatchlist);
+    await expect(page.getByTestId("trade-screen")).toBeVisible();
+    await page.getByTestId("trade-back").click();
+    await page.goto("/app/account");
+    await page.getByTestId("index-strip").waitFor();
+    await page.getByTestId("strip-open-BANKNIFTY").click();
+    await expect(page).toHaveURL(/\/app\/trade\/BANKNIFTY$/);
+    await expect(page.getByTestId("trade-screen")).toBeVisible();
+    await page.getByTestId("trade-back").click();
+    await expect(page).toHaveURL(/\/app\/account$/);
+  });
+});

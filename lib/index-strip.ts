@@ -16,6 +16,11 @@ export const STRIP_DEVICE_LABEL = "This device";
 const SHORT_NAMES: Readonly<Record<string, string>> = { NIFTY50: "Nifty 50", BANKNIFTY: "Bank Nifty", SENSEX: "Sensex" };
 export const stripLabel = (symbol: string): string => SHORT_NAMES[symbol] ?? symbol.replace(/^IDX /, "");
 
+/** The page a tap on a strip cell opens: the symbol's chart, the same page the watchlist sheet's "View chart" opens (an index id has spaces in it, so it is encoded). */
+export const stripChartPath = (symbol: string): string => `/app/trade/${encodeURIComponent(symbol)}`;
+/** What a screen reader hears for a strip cell's button. */
+export const openChartLabel = (symbol: string): string => `Open ${stripLabel(symbol)} chart`;
+
 /** A symbol worth keeping: letters, digits, spaces and a few marks, 1 to 40 characters (a hand-edited or older value never breaks the page). */
 const validSymbol = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 40 && /^[A-Za-z0-9 &_.\-]+$/.test(s);
 
