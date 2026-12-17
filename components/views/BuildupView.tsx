@@ -11,7 +11,11 @@ import TimeRangeBar from "@/components/TimeRangeBar";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmtIsoDate, fmtOiChange, fmtWeekdayDate } from "@/lib/helpers";
 import { latestSessionDate } from "@/lib/market-calendar";
-import { nearMoney } from "@/lib/oi-change";
+import { nearMoney, type LevelRule } from "@/lib/oi-change";
+import { daysToExpiryAt } from "@/lib/oi-levels";
+import { chainSourceTag } from "@/lib/chain-source";
+import { chainStats } from "@/lib/options";
+import { useMarketStatus } from "@/lib/useMarketStatus";
 import { toHHMM } from "@/lib/buildup-window";
 import { useBuildupWindow, type RangeSel } from "@/lib/useBuildupWindow";
 import { useOptionChain } from "@/lib/useOptionChain";
@@ -327,6 +331,12 @@ export default function BuildupView() {
   const [range, setRange] = useState<RangeSel>({ kind: "prev" });
 
   const { chain } = useOptionChain(index, expiryFor[index] ?? null, fallbackSpot(index, live));
+  // The highest call and put open interest are read the way the Options page's Levels read them (lib/oi-levels.ts): the ATM IV and the days to the expiry's
+  // close give the window around the spot. One moment is shared by the page's Levels and the chart, so they cannot differ by a few seconds of expiry.
+  const [readAt] = useState(() => Date.now());
+  const marketOpen = useMarketStatus()?.open ?? null;
+  const atmIv = useMemo(() => (chain ? chainStats(chain.rows, chain.spot)?.atmIv ?? null : null), [chain]);
+  const sourceTag = chain ? chainSourceTag(chain.source, marketOpen, chain.rows.find((r) => r.strike === chainStats(chain.rows, chain.spot)?.atmStrike))?.text ?? null : null;
 
   // Minute-level windows need real exchange data; a simulated chain only has "since prev close".
   const windowsAvailable = chain?.source === "live";
@@ -341,6 +351,9 @@ export default function BuildupView() {
   // Every figure on the page (the chart, its overview, the summary and the table) is computed from one set of rows: the strikes within 12 of the money,
   // either as the option chain has them ("since the previous close") or as the per-minute candles give them over the chosen window.
   const windowed = activeRange.kind !== "prev";
+  // "since the previous close" reads the levels from the whole chain, as the Options page does; a time window has minute data for the band only, so it reads those rows
+  const levelRows = !windowed ? chain?.rows : undefined;
+  const levelRule = useMemo<LevelRule>(() => ({ atmIv, days: chain ? daysToExpiryAt(chain.expiry, readAt) : 0, rows: levelRows }), [atmIv, chain, readAt, levelRows]);
   const liveWin = win?.source === "live" ? win : null;
   const chainView = useMemo<View | null>(() => {
     if (!chain) return null;
@@ -454,7 +467,7 @@ export default function BuildupView() {
           <div className="m-4 h-[320px] animate-pulse rounded-lg bg-slate-50" aria-busy="true" />
         ) : (
           <div className="space-y-6 p-4">
-            <OptionsStatsStrip chain={chain} />
+            <OptionsStatsStrip chain={chain} readAt={readAt} />
 
             {shown && !(windowed && win?.source === "unavailable") && (
               <OiChangeChart
@@ -466,6 +479,8 @@ export default function BuildupView() {
                 endText={shown.endText}
                 loading={dimmed}
                 partial={shown.partial}
+                levelRule={levelRule}
+                sourceTag={sourceTag}
               />
             )}
 

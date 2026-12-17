@@ -65,11 +65,12 @@ function Stat({
   );
 }
 
-export default function OptionsStatsStrip({ chain }: { chain: OptionChain }) {
+export default function OptionsStatsStrip({ chain, readAt: readAtProp }: { chain: OptionChain; /** the moment the days to expiry are counted from; the Buildup page gives its chart the same one */ readAt?: number }) {
   const stats = useMemo(() => chainStats(chain.rows, chain.spot), [chain.rows, chain.spot]);
   const open = useMarketStatus()?.open ?? null;
   // the strikes with the most open interest each side of the spot, within the usual range (lib/oi-levels.ts); read at the moment the chain was opened
-  const [readAt] = useState(() => Date.now());
+  const [ownReadAt] = useState(() => Date.now());
+  const readAt = readAtProp ?? ownReadAt;
   const levels = useMemo(() => (stats ? oiLevels(chain.rows, chain.spot, stats.atmIv, daysToExpiryAt(chain.expiry, readAt)) : null), [chain.rows, chain.spot, chain.expiry, stats, readAt]);
   if (!stats) return null;
 

@@ -1,4 +1,5 @@
 import { BUILDUP_ORDER, atmRow, legBuildup, type Buildup, type ChainRow, type OptionLeg } from "@/lib/options";
+import { oiLevels, type OiLevels } from "@/lib/oi-levels";
 
 /**
  * The numbers behind the open-interest change chart on the Buildup page: one pair of bars per strike near the money, an overview of the same
@@ -47,6 +48,19 @@ export interface OiOverview {
   /** the strike with the most open interest on each side at the end of the window, and how much; null when none has any */
   mostCallOi: { strike: number; oi: number } | null;
   mostPutOi: { strike: number; oi: number } | null;
+  /** the same strikes read by the rule the Options page's Levels use (lib/oi-levels.ts), with the window they were read in and the next strike on each side */
+  levels: OiLevels | null;
+}
+
+/**
+ * The rule that names the "highest call OI" and "highest put OI" strikes: the one Options Levels use, so the two screens agree. `atmIv` is in per cent and `days`
+ * runs to the expiry's close. `rows` is what the levels are read from: the whole chain for "since the previous close" (the chart itself draws only the band
+ * around the money), and the chart's own rows for a time window (the minute data covers only the band).
+ */
+export interface LevelRule {
+  atmIv: number | null | undefined;
+  days: number;
+  rows?: readonly ChainRow[];
 }
 
 export interface OiChart {
@@ -80,23 +94,17 @@ function bar(leg: OptionLeg): OiBar | null {
   };
 }
 
-/** The most open interest on a side among `rows`, the lower strike on a tie; null when no row has any. */
-function most(rows: ChainRow[], pick: (r: ChainRow) => number): { strike: number; oi: number } | null {
-  let best: { strike: number; oi: number } | null = null;
-  for (const r of rows) {
-    const oi = pick(r);
-    if (oi > 0 && (!best || oi > best.oi)) best = { strike: r.strike, oi };
-  }
-  return best;
-}
-
 /** `each` strikes either side of the money (the band). Null for no rows. Rows already cut to the band pass through unchanged. */
-export function oiChangeChart(rows: ChainRow[], spot: number, each = BAND): OiChart | null {
+export function oiChangeChart(rows: ChainRow[], spot: number, each: number, rule: LevelRule): OiChart | null {
   const band = nearMoney(rows, spot, each);
   const atm = atmRow(band, spot);
   if (!atm) return null;
-  const mostCall = most(band, (r) => r.call.oi);
-  const mostPut = most(band, (r) => r.put.oi);
+  // The strikes are the ones Options Levels name (calls at or above the spot, puts at or below it, inside the window around it, the nearer strike on a tie).
+  // They used to be the most open interest among the strikes drawn on either side of the money, which could name a different strike on the same page.
+  const levels = oiLevels(rule.rows ?? band, spot, rule.atmIv, rule.days);
+  const pickTop = (t: { strike: number; oi: number } | null | undefined) => (t ? { strike: t.strike, oi: t.oi } : null);
+  const mostCall = pickTop(levels?.call.top);
+  const mostPut = pickTop(levels?.put.top);
 
   const strikes: OiStrike[] = band.map((r) => ({
     strike: r.strike,
@@ -149,6 +157,7 @@ export function oiChangeChart(rows: ChainRow[], spot: number, each = BAND): OiCh
       puts,
       mostCallOi: mostCall,
       mostPutOi: mostPut,
+      levels,
     },
   };
 }

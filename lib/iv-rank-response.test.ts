@@ -48,3 +48,14 @@ test("a bad symbol, or a store that fails, is unavailable and never an error", a
   const broken: IvHistoryReader = { history: async () => Promise.reject(new Error("no database")) };
   assert.deepEqual(await ivRankResponse(broken, "NIFTY"), { status: "unavailable" });
 });
+
+test("an ok answer carries the rank and the low and high it is placed between", async () => {
+  const r = await ivRankResponse(store(days(25)), "NIFTY");
+  assert.equal(r.status, "ok");
+  if (r.status === "ok") {
+    assert.equal(r.rank, 100); // the latest is the highest
+    assert.ok(Math.abs(r.low - 10) < 1e-9);
+    assert.ok(Math.abs(r.high - 12.4) < 1e-9);
+    assert.ok(Math.abs(r.current - 12.4) < 1e-9);
+  }
+});
