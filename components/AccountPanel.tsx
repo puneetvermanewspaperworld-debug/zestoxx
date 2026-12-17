@@ -5,17 +5,21 @@ import { useZestoxx } from "@/components/ZestoxxProvider";
 import { GUEST_COOKIE_NOTICE } from "@/components/GuestNotice";
 
 /** "Reset my paper account", with the cookie notice. Resetting asks first, then clears this guest's account (and only this guest's). */
-export default function AccountPanel() {
+export default function AccountPanel({ bare = false }: { bare?: boolean } = {}) {
   const { resetPaperAccount } = useZestoxx();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <div className="rounded-xl border border-slate-200 bg-surface p-4" data-testid="account-panel">
-      <h3 className="mb-1 font-display text-[13px] font-semibold text-slate-900">Paper account</h3>
-      <p className="text-[12px] leading-relaxed text-slate-500">{GUEST_COOKIE_NOTICE}</p>
+    <div className={bare ? "" : "rounded-xl border border-slate-200 bg-surface p-4"} data-testid="account-panel">
+      {!bare && (
+        <>
+          <h3 className="mb-1 font-display text-[13px] font-semibold text-slate-900">Paper account</h3>
+          <p className="text-[12px] leading-relaxed text-slate-500">{GUEST_COOKIE_NOTICE}</p>
+        </>
+      )}
       {!asking ? (
-        <button type="button" onClick={() => setAsking(true)} data-testid="reset-account" className="mt-3 min-h-[44px] rounded-lg border border-slate-200 px-4 text-[13px] font-medium text-slate-700 hover:text-rose-600">
+        <button type="button" onClick={() => setAsking(true)} data-testid="reset-account" className={(bare ? "" : "mt-3 ") + "min-h-[44px] rounded-lg border border-slate-200 px-4 text-[13px] font-medium text-slate-700 hover:text-rose-600"}>
           Reset my paper account
         </button>
       ) : (

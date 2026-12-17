@@ -4,6 +4,7 @@ import { STARTER_WATCHLIST } from "../lib/watchlists";
 import { mockMarket } from "./chart-helpers";
 import { account, openApp, phone, type PortfolioBlob } from "./action-helpers";
 import { gotoHydrated, hydrated } from "./hydrate";
+import { openLook } from "./theme-helpers";
 
 /**
  * What a new visitor gets: the light theme with the chart following it, no running price ticker, the phone opening on the Watchlist, and the
@@ -50,6 +51,7 @@ test.describe("the look, on a phone", () => {
 
   test("Account shows Light and Match app chosen, and a choice made there is kept", async ({ page }) => {
     await open(page, "/app/account");
+    await openLook(page); // Appearance is a collapsed row on a phone
     await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "false");
     await expect(page.getByTestId("mode-device")).toHaveAttribute("aria-checked", "false");
@@ -59,6 +61,7 @@ test.describe("the look, on a phone", () => {
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await page.reload();
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
+    await openLook(page);
     await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "true");
   });
 
@@ -69,6 +72,7 @@ test.describe("the look, on a phone", () => {
       const page = await ctx.newPage();
       await open(page, "/app/account");
       await expect(html(page)).toHaveAttribute("data-theme", "light");
+      await openLook(page);
       await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
       expect(await page.evaluate((k) => window.localStorage.getItem(k), THEME_KEY), "nothing is stored until a choice is made").toBeNull();
       // choosing Dark is kept through a reload, from the first paint: no frame of Light on the way
@@ -81,6 +85,7 @@ test.describe("the look, on a phone", () => {
       });
       await page.reload();
       await expect(html(page)).toHaveAttribute("data-theme", "dark");
+      await openLook(page);
       await expect(page.getByTestId("mode-dark")).toHaveAttribute("aria-checked", "true");
       expect(seen.filter((v) => v !== "dark"), "data-theme only ever took the value dark").toEqual([]);
     } finally {
@@ -94,6 +99,7 @@ test.describe("the look, on a phone", () => {
       await page.addInitScript(([k, v]) => window.localStorage.setItem(k, v), [THEME_KEY, serialize({ ...DEFAULT_PREFS, mode })] as const);
       await open(page, "/app/account");
       await expect(html(page)).toHaveAttribute("data-theme", mode === "dark" ? "dark" : "light"); // device on a light system is light
+      await openLook(page);
       await expect(page.getByTestId(`mode-${mode}`)).toHaveAttribute("aria-checked", "true");
     });
   }
@@ -104,6 +110,7 @@ test.describe("the look, on a phone", () => {
     await open(page, "/app/account");
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).not.toHaveAttribute("data-chart", /.+/);
+    await openLook(page);
     await expect(page.getByTestId("chart-pref-note")).toContainText("Not chosen yet");
     expect(await page.evaluate((k) => window.localStorage.getItem(k), THEME_KEY)).toBe(old);
   });

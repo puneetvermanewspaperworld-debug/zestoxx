@@ -160,6 +160,18 @@ SCREENS.push({
   },
 });
 
+/**
+ * Account on a phone keeps Appearance in a collapsed row (it opens on tap, and is collapsed again after every load). Open it, if it is not open: the page may
+ * not have hydrated when this is first called, so the tap is repeated until the settings are there. A screen that shows them already (a wide one) is left alone.
+ */
+export async function openLook(page: Page): Promise<void> {
+  const row = page.getByTestId("acct-appearance");
+  await expect(async () => {
+    if ((await row.count()) > 0 && (await row.getAttribute("aria-expanded")) !== "true") await row.click();
+    await expect(page.getByTestId("appearance")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
+}
+
 export async function setMode(page: Page, mode: "light" | "dark" | "device"): Promise<void> {
   await page.getByTestId(`mode-${mode}`).click();
   await expect(page.getByTestId(`mode-${mode}`)).toHaveAttribute("aria-checked", "true");

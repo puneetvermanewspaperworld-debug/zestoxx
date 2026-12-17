@@ -36,8 +36,11 @@ function textOf(c: ColId, leg: OptionLeg, mode: ChangeMode, ivOfStrike: number |
   const v = cellFor(c, leg, mode, ivOfStrike);
   return { text: v.text === "--" ? "" : v.text, tone: c === "ltpChg" ? v.tone : "flat" };
 }
-/** the font size of a column's figures: the Buildup view's changes are a size down so the tag, the OI change and the price change fit beside the pinned centre */
-const sizeOf = (c: ColId) => (c === "buOi" || c === "buPx" ? 11 : 12);
+/**
+ * The font size of a column's figures, and of its heading. 12px is the phone type scale's floor (app/globals.css maps anything smaller up to it), so this is
+ * the size the browser really draws them at: measuring them at 11 left every Buildup column a little too narrow and the figures stuck out of their cells.
+ */
+const FIG = 12;
 const dir = (n: number): Tone => (n > 0 ? "up" : n < 0 ? "down" : "flat");
 
 /**
@@ -62,8 +65,8 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const figureW = useMemo(() => {
     const w = {} as Record<ColId, number>;
     for (const c of cols) {
-      let m = c === "buPx" ? textWidth("Price", 11) : textWidth(COL_META[c].label, 11);
-      for (const r of rows) for (const leg of [r.call, r.put]) m = Math.max(m, textWidth(textOf(c, leg, mode, strikeIv(r, atm)).text, sizeOf(c)));
+      let m = c === "buPx" ? textWidth("Price", FIG) : textWidth(COL_META[c].label, FIG);
+      for (const r of rows) for (const leg of [r.call, r.put]) m = Math.max(m, textWidth(textOf(c, leg, mode, strikeIv(r, atm)).text, FIG));
       w[c] = m;
     }
     return w;
@@ -170,7 +173,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   // left and right together hold a cell at one x wherever the table is scrolled to: left stops it going left of it, right stops it staying to its right
   const pinStyle = (i: 0 | 1 | 2): React.CSSProperties => ({ position: "sticky", left: pinLeft[i], right: Math.max(0, cw - pinLeft[i] - pinWidth[i]) });
 
-  const head = "sticky top-0 z-20 flex tabular-nums h-[var(--chain-head)] items-center justify-end border-b border-slate-200 bg-surface text-right text-[11px] font-medium leading-[12px] text-chain-quiet";
+  const head = "sticky top-0 z-20 flex tabular-nums h-[var(--chain-head)] items-center justify-end border-b border-slate-200 bg-surface text-right text-[12px] font-medium leading-[12px] text-chain-quiet";
   const cell = "relative flex tabular-nums h-[var(--chain-row)] items-center justify-end border-b border-slate-100 bg-surface text-right";
 
   const px = { paddingInline: pad / 2 };
@@ -273,7 +276,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
               }
               if (c === "buOi" || c === "buPx") {
                 return (
-                  <div key={`${side}-${c}`} {...common} className={cell + " text-[11px] " + TONE[v.tone]} style={px}>
+                  <div key={`${side}-${c}`} {...common} className={cell + " text-[12px] " + TONE[v.tone]} style={px}>
                     <span data-testid={`${c === "buOi" ? "bu-oi" : "bu-px"}-${r.strike}-${type}`} aria-label={c === "buPx" && v.text ? v.text + " per cent" : undefined} className="whitespace-nowrap">
                       {v.text}
                     </span>

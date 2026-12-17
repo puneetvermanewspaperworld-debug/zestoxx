@@ -47,12 +47,14 @@ test("a short notice says the app uses a cookie to keep a guest's paper account;
   await expect(page.getByTestId("guest-notice")).toHaveCount(0);
 });
 
-test("the Account page has a Paper account panel with the notice and Reset my paper account, which asks first", async ({ page }) => {
+test("the Account page says the account is a guest one on this device, and has Reset my paper account (under Virtual funds), which asks first", async ({ page }) => {
   const seen = await mock(page);
   await gotoHydrated(page, "/app/account"); // on a phone the reset is under Account
-  const panel = page.getByTestId("account-panel");
-  await expect(panel).toBeVisible();
-  await expect(panel).toContainText("cookie on this device");
+  const card = page.getByTestId("acct-guest");
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Guest paper account on this device");
+  await expect(card).toContainText("cookie on this device");
+  await expect(page.getByTestId("acct-group-funds").getByTestId("account-panel")).toBeVisible();
   const reset = page.getByTestId("reset-account");
   await expect(reset).toHaveText("Reset my paper account");
   expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);

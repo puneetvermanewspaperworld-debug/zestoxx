@@ -64,7 +64,7 @@ for (const [w, h] of SIZES) {
 
     test("Account links to each legal page, and a link opens it", async ({ page }) => {
       await openApp(page, "/app/account");
-      const box = page.getByTestId("account-legal");
+      const box = page.getByTestId("acct-group-others"); // Account → Others
       await box.scrollIntoViewIfNeeded();
       for (const l of LEGAL_PAGES) await expect(box.getByRole("link", { name: l.title })).toHaveAttribute("href", l.href);
       await box.getByRole("link", { name: "Privacy" }).click();

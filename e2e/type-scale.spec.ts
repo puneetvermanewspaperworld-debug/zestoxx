@@ -4,11 +4,11 @@ import { ROUTES } from "../scripts/mobile-audit";
 import { gotoHydrated } from "./hydrate";
 
 /**
- * The phone type scale (app/globals.css: the --text-* tokens). On a phone every page uses only these sizes, nothing is smaller than 11px, fields
+ * The phone type scale (app/globals.css: the --text-* tokens). On a phone every page uses only these sizes, nothing is smaller than 12px, fields
  * are 16px (a smaller one makes an iPhone zoom the page), table rows are 8 to 10px above and below, and nothing scrolls sideways. A wide screen
  * (1000px and up) keeps the sizes it has always had.
  */
-const SCALE = new Set([11, 12, 13, 14, 15, 18, 19, 20]);
+const SCALE = new Set([12, 13, 14, 17, 18, 19]); // the --text-* tokens in rem at the default 16px: caption and secondary 12, body and row 13, price 14, title 17, sheet title 18, display 19
 
 interface Report {
   smallest: number;
@@ -58,7 +58,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         if (r.ready) await page.waitForSelector(r.ready, { timeout: 30_000 }).catch(() => {});
         await page.waitForTimeout(2500);
         const rep = await page.evaluate(report, [...SCALE]);
-        expect(rep.smallest, "the smallest text on the page").toBeGreaterThanOrEqual(11);
+        expect(rep.smallest, "the smallest text on the page").toBeGreaterThanOrEqual(12);
         expect(rep.strays, "text in a size that is not on the scale").toEqual([]);
         expect(rep.inputs.under16, "fields under 16px").toBe(0);
         expect(rep.inputs.under44, "fields under 44px tall").toBe(0);

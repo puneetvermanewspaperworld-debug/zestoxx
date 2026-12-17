@@ -111,7 +111,8 @@ test.describe("bottom bar and home", () => {
     for (const [id, url, heading] of [["orders", "/app/orders", "Orders"], ["portfolio", "/app/portfolio", "Portfolio"], ["explore", "/app/explore", "Explore"], ["account", "/app/account", "Account"], ["watchlist", "/app/watchlist", "Watchlist"]] as const) {
       await page.getByTestId(`nav-${id}`).click();
       await expect(page).toHaveURL(new RegExp(url + "$"));
-      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      // the page's own title: the level-1 heading (Account also has an "Account" group heading, a level 2, further down)
+      await expect(page.getByRole("heading", { name: heading, exact: true, level: 1 })).toBeVisible();
       await expect(page.getByTestId(`nav-${id}`)).toHaveAttribute("aria-current", "page");
     }
   });
@@ -531,8 +532,8 @@ test.describe("orders: GTT and stop-loss", () => {
     await expect(row.locator('[data-testid^="simulated-"]')).toContainText("cannot watch prices while it is closed");
     await page.getByTestId("orders-tab-gtt").click();
     await expect(page.locator('[data-testid^="open-order-"]')).toHaveCount(0);
-    await page.getByTestId("nav-portfolio").click();
-    await expect(page.getByTestId("pf-cash")).toHaveText(/9,07,000/); // 900,000 + 5 x 1,400
+    await page.getByTestId("nav-account").click();
+    await expect(page.getByTestId("acct-cash")).toHaveText(/9,07,000/); // 900,000 + 5 x 1,400 (the cash is under Account → Virtual funds)
   });
 
   test("a gap past the trigger fills at that candle's open", async ({ page }) => {
@@ -648,13 +649,13 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
   test("the eye hides the portfolio's value as **** and profit and loss as ***, everywhere, and is remembered", async ({ page }) => {
     await go(page, "/app/portfolio", { portfolio });
     await dismissNotice(page);
-    const shown = await page.getByTestId("pf-total").innerText();
+    const shown = await page.getByTestId("pf-current").innerText();
     expect(shown).toMatch(/₹/);
-    await expect(page.getByTestId("pf-pnl")).toHaveText(/[+−]?₹/);
+    await expect(page.getByTestId("pf-sum-pnl")).toHaveText(/[+−]?₹/);
     expect((await page.getByTestId("privacy-eye").boundingBox())!.width).toBeGreaterThanOrEqual(43.5);
     await page.getByTestId("privacy-eye").click();
-    for (const id of ["pf-total", "pf-cash", "pf-holdings-value"]) await expect(page.getByTestId(id)).toHaveText("****");
-    await expect(page.getByTestId("pf-pnl")).toHaveText("***");
+    for (const id of ["pf-invested", "pf-current"]) await expect(page.getByTestId(id)).toHaveText("****");
+    await expect(page.getByTestId("pf-sum-pnl")).toHaveText("***");
     await expect(page.getByTestId("pf-rows-holdings").getByTestId("pf-row-pnl")).toHaveText("***");
     await expect(page.getByTestId("pf-rows-holdings").getByTestId("pf-row-value")).toHaveText("****");
     // the balance is not in the phone's top bar at all
@@ -671,25 +672,58 @@ test.describe("portfolio: Holdings, Positions and privacy", () => {
     await expect(page.getByText("****").filter({ visible: true }).first()).toBeVisible(); // (the phone's top bar no longer carries the balance)
     await gotoHydrated(page, "/app/portfolio");
     await page.getByTestId("app-content").waitFor();
-    await expect(page.getByTestId("pf-total")).toHaveText("****");
+    await expect(page.getByTestId("pf-current")).toHaveText("****");
     await expect(page.getByTestId("privacy-eye")).toHaveAttribute("aria-pressed", "true");
     // and the eye shows them again
     await page.getByTestId("privacy-eye").click();
-    await expect(page.getByTestId("pf-total")).toHaveText(shown);
+    await expect(page.getByTestId("pf-current")).toHaveText(shown);
   });
 
-  test("Account has the same switch, and Reset my paper account and the cookie notice", async ({ page }) => {
-    await go(page, "/app/account");
+  test("Account has the same switch, Reset my paper account under Virtual funds, and the guest card that says the account is on this device", async ({ page }) => {
+    // an account with a holding, so the Portfolio's summary line (which only shows when there are holdings) is there to be masked
+    await go(page, "/app/account", { portfolio });
     await dismissNotice(page);
     await expect(page.getByTestId("privacy-switch")).toHaveAttribute("aria-checked", "false");
     expect((await page.getByTestId("privacy-switch").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await page.getByTestId("privacy-switch").click();
     await expect(page.getByTestId("privacy-switch")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("nav-portfolio").click();
-    await expect(page.getByTestId("pf-total")).toHaveText("****");
+    await expect(page.getByTestId("pf-summary")).toBeVisible();
+    await expect(page.getByTestId("pf-current")).toHaveText("****");
     await page.getByTestId("nav-account").click();
     await expect(page.getByTestId("reset-account")).toHaveText("Reset my paper account");
-    await expect(page.getByTestId("account-panel")).toContainText("cookie on this device");
+    await expect(page.getByTestId("acct-guest")).toContainText("Guest paper account on this device");
+    await expect(page.getByTestId("acct-guest")).toContainText("A friend who opens Zestoxx on their own phone gets their own account");
+  });
+
+  test("privacy mode masks Account > Virtual funds: cash and total value as ****, unrealised P&L as ***, and shows them again when switched off", async ({ page }) => {
+    await go(page, "/app/account", { portfolio });
+    await dismissNotice(page);
+    const funds = page.getByTestId("acct-group-funds");
+    // shown: real figures (cash is the account's ₹9,00,000; the holding has a value and a profit or loss)
+    await expect(funds.getByTestId("acct-cash")).toHaveText("₹9,00,000.00");
+    const total = await funds.getByTestId("acct-total").innerText();
+    const pnl = await funds.getByTestId("acct-pnl").innerText();
+    expect(total).toMatch(/^₹/);
+    expect(pnl).toMatch(/₹/);
+    // hidden
+    await page.getByTestId("privacy-switch").click();
+    await expect(page.getByTestId("privacy-switch")).toHaveAttribute("aria-checked", "true");
+    await expect(funds.getByTestId("acct-cash")).toHaveText("****");
+    await expect(funds.getByTestId("acct-total")).toHaveText("****");
+    await expect(funds.getByTestId("acct-pnl")).toHaveText("***");
+    // none of the real figures is anywhere on the page
+    await expect(page.getByText("₹9,00,000.00").filter({ visible: true })).toHaveCount(0);
+    // remembered on this device
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByTestId("app-content").waitFor();
+    await expect(funds.getByTestId("acct-cash")).toHaveText("****");
+    await expect(funds.getByTestId("acct-pnl")).toHaveText("***");
+    // shown again
+    await page.getByTestId("privacy-switch").click();
+    await expect(funds.getByTestId("acct-cash")).toHaveText("₹9,00,000.00");
+    await expect(funds.getByTestId("acct-total")).toHaveText(total);
+    await expect(funds.getByTestId("acct-pnl")).toHaveText(pnl);
   });
 });
 

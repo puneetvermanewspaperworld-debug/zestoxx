@@ -466,7 +466,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
             {s.rect && <rect x={s.rect.x} y={s.rect.y} width={s.rect.w} height={s.rect.h} fill={d.color} fillOpacity={0.14} stroke={d.color} strokeWidth={d.width} strokeDasharray={dashArray(d.dash, d.width)} />}
             {s.midline && <line x1={s.midline[0].x} y1={s.midline[0].y} x2={s.midline[1].x} y2={s.midline[1].y} stroke={d.color} strokeWidth={1} strokeDasharray="5 4" />}
             {s.rect && (
-              <text x={s.rect.x + 5} y={s.rect.y + 14} fontSize={11} fill={d.color} fontFamily="ui-monospace, monospace" fontWeight={600} data-testid="rect-label">
+              <text x={s.rect.x + 5} y={s.rect.y + 14} fontSize={12} fill={d.color} fontFamily="ui-monospace, monospace" fontWeight={600} data-testid="rect-label">
                 {rangeLabel(d.a, d.b)}
               </text>
             )}
@@ -479,7 +479,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
             {s.levels?.map((l, i) => (
               <g key={l.ratio}>
                 <line x1={s.segments[i][0].x} y1={l.y} x2={s.segments[i][1].x} y2={l.y} {...stroke} strokeOpacity={l.ratio === 0 || l.ratio === 1 ? 1 : 0.8} />
-                <text x={s.segments[i][0].x + 4} y={l.y - 3} fontSize={10.5} fill={d.color} fontFamily="ui-monospace, monospace" fontWeight={600} data-testid="fib-label">
+                <text x={s.segments[i][0].x + 4} y={l.y - 3} fontSize={12} fill={d.color} fontFamily="ui-monospace, monospace" fontWeight={600} data-testid="fib-label">
                   {fibLabel(l.ratio)} ({fmtPrice(l.price, p.assetType)})
                 </text>
               </g>
@@ -563,7 +563,7 @@ export default function DrawingLayer(p: DrawingLayerProps) {
                 <circle cx={B.x} cy={B.y} r={4} fill={col} />
                 <rect x={bx} y={by} width={bw} height={bh} rx={5} fill="var(--color-ink)" fillOpacity={0.92} />
                 {lines.map((l, i) => (
-                  <text key={i} x={bx + 6} y={by + 15 + i * 15} fontSize={11} fill="var(--color-paper)" fontFamily="ui-monospace, monospace" data-testid={`measure-line-${i}`}>
+                  <text key={i} x={bx + 6} y={by + 15 + i * 15} fontSize={12} fill="var(--color-paper)" fontFamily="ui-monospace, monospace" data-testid={`measure-line-${i}`}>
                     {l}
                   </text>
                 ))}

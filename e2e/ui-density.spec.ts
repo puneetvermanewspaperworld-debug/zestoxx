@@ -7,7 +7,9 @@ import { legacyLook } from "./legacy-look";
  * The phone layout's density, held to numbers measured from a phone trading app's screenshots (sizes and spacing only: nothing else was taken
  * from it). The screenshots are 1080px wide; every number here is that measurement scaled to a 390px-wide screen, and each test allows 1px.
  *
- *   watchlist row 66.1  ·  symbol 14.9, regular  ·  name 12.0  ·  price 14.9, regular  ·  change 12.9  ·  search box 50.6  ·  tab strip 36.1
+ *   Row and text sizes, measured at the SAME 360px width as the reference (its screenshots are 3x, 1080px wide): watchlist row 61 (183px / 3), symbol cap
+ *   height 10px = about 13px type, price about 13px, regular weight; ours are 13 / 13 (the smallest text, a name or a change, is 12: nothing is below 12).
+ *   The rest were measured at 390px and are unchanged: search box 50.6  ·  tab strip 36.1
  *   tab bar 48.4  ·  Buy and Sell 49.5 tall, 164.7 wide, 20.6 apart  ·  sheet top to Buy 99.3  ·  link rows 70.8 apart  ·  depth rows 27.8
  *
  * Desktop (1000px and up) is not measured against any of it: it keeps its sizes (see type-scale.spec.ts).
@@ -36,19 +38,19 @@ const box = async (page: Page, id: string) => (await page.getByTestId(id).boundi
 const style = (page: Page, id: string) => page.getByTestId(id).evaluate((e) => ({ size: parseFloat(getComputedStyle(e).fontSize), weight: Number(getComputedStyle(e).fontWeight) }));
 
 test.describe("the watchlist", () => {
-  test("rows are 66px with the sizes and weights of a trading list: symbol 15, name 12, price 15, change 13, regular weight", async ({ page }) => {
+  test("rows are 61px with the sizes and weights of a trading list: symbol 13, name 12, price 13, change 12, regular weight", async ({ page }) => {
     await open(page);
-    near((await box(page, "wl-row-RELIANCE")).height, 66.1);
-    near((await box(page, "wl-row-TCS")).y - (await box(page, "wl-row-RELIANCE")).y, 66.1); // the pitch: rows share a hairline, no gap
+    near((await box(page, "wl-row-RELIANCE")).height, 61);
+    near((await box(page, "wl-row-TCS")).y - (await box(page, "wl-row-RELIANCE")).y, 61); // the pitch: rows share a hairline, no gap
     const sym = await page.getByTestId("wl-open-RELIANCE").locator(".truncate").first().evaluate((e) => ({ size: parseFloat(getComputedStyle(e).fontSize), weight: Number(getComputedStyle(e).fontWeight) }));
-    near(sym.size, 14.9);
+    near(sym.size, 13, 0.5);
     expect(sym.weight).toBe(400);
     const name = await page.getByTestId("wl-open-RELIANCE").locator(".truncate").nth(1).evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     near(name, 12.0);
     const price = await style(page, "wl-price-RELIANCE");
-    near(price.size, 14.9);
+    near(price.size, 13, 0.5);
     expect(price.weight).toBe(400);
-    near((await style(page, "wl-chg-RELIANCE")).size, 12.9);
+    near((await style(page, "wl-chg-RELIANCE")).size, 12, 0.5);
   });
 
   test("the list is flat and edge to edge: hairlines, no card, no gap between rows", async ({ page }) => {
@@ -157,11 +159,11 @@ test.describe("the row sheet", () => {
     near(rows[2] - rows[1], 27.8);
   });
 
-  test("the links are text at 14px, each 44px tall", async ({ page }) => {
+  test("the links are text at 13px, each 44px tall", async ({ page }) => {
     await open(page);
     await page.getByTestId("wl-open-RELIANCE").click();
     for (const id of ["sheet-chart", "sheet-chain", "sheet-alert", "sheet-notes", "sheet-gtt"]) {
-      near((await style(page, id)).size, 14.2, 0.5);
+      near((await style(page, id)).size, 13, 0.5);
       expect((await box(page, id)).height).toBeGreaterThanOrEqual(43.5);
     }
   });
@@ -214,7 +216,7 @@ test.describe("the screens for any NSE symbol (not only the twelve built in)", (
   }
   const noSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-  test("a live symbol: Buy and Sell keep their size, and the five links are all there, enabled, 14px, 44px tall", async ({ page }) => {
+  test("a live symbol: Buy and Sell keep their size, and the five links are all there, enabled, 13px, 44px tall", async ({ page }) => {
     await openAny(page, "ITC");
     await expect(page.getByTestId("sheet-price")).toHaveText("₹400.00");
     near((await box(page, "sheet-buy")).height, 49.5);
@@ -222,7 +224,7 @@ test.describe("the screens for any NSE symbol (not only the twelve built in)", (
     for (const id of ["sheet-chart", "sheet-alert", "sheet-gtt", "sheet-notes"]) {
       await expect(page.getByTestId(id), id).toBeEnabled();
       expect((await box(page, id)).height).toBeGreaterThanOrEqual(43.5);
-      near((await style(page, id)).size, 14.2, 0.5);
+      near((await style(page, id)).size, 13, 0.5);
     }
     expect(await noSideways(page)).toBe(true);
   });
@@ -244,7 +246,7 @@ test.describe("the screens for any NSE symbol (not only the twelve built in)", (
     expect(await noSideways(page)).toBe(true);
   });
 
-  test("adding a symbol outside the twelve to My Watchlist from the search: the panel closes, the row is 66px, the count goes up", async ({ page }) => {
+  test("adding a symbol outside the twelve to My Watchlist from the search: the panel closes, the row is 61px, the count goes up", async ({ page }) => {
     await openAny(page, "ITC");
     await page.getByTestId("sheet-close").click();
     await page.getByTestId("wl-tab-My Watchlist").click();
@@ -256,7 +258,7 @@ test.describe("the screens for any NSE symbol (not only the twelve built in)", (
     await page.getByTestId("wl-result-ITC").click();
     await expect(results).toHaveCount(0);
     await expect(page.getByTestId("wl-count")).toHaveText("6/250");
-    near((await box(page, "wl-row-ITC")).y - (await box(page, "wl-row-NIFTY50")).y, 66.1); // row to row (the last row has no hairline under it)
+    near((await box(page, "wl-row-ITC")).y - (await box(page, "wl-row-NIFTY50")).y, 61); // row to row (the last row has no hairline under it)
     expect(await noSideways(page)).toBe(true);
   });
 });
