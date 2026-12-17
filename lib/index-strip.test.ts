@@ -102,7 +102,8 @@ describe("tapping a strip cell opens that symbol's chart", () => {
   });
   it("the cell is one real button, off while the panel is open, that only pushes the chart address (no request of its own)", () => {
     const src = fs.readFileSync("components/IndexStrip.tsx", "utf8");
-    assert.match(src, /aria-label=\{openChartLabel\(s\)\}/);
+    assert.match(src, /aria-label=\{`\$\{openChartLabel\(s\)\}\. \$\{spoken\}`\}/); // the name starts with "Open <name> chart", then the spoken price
+    assert.ok(!/sr-only/.test(src.slice(0, src.indexOf("function Panel"))), "no hidden text is added to a cell");
     assert.match(src, /disabled=\{open\}/);
     assert.match(src, /router\.push\(stripChartPath\(s\)\)/);
     assert.match(src, /min-h-11 w-full/); // the whole cell, at least 44 px tall

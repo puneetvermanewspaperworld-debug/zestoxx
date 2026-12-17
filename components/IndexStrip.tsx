@@ -70,7 +70,6 @@ function Strip() {
             const spoken = q.price == null ? `${stripLabel(s)}, no price yet` : `${stripLabel(s)} ${level(s, q.price, q.type)}, ${up ? "up" : down ? "down" : "unchanged"} ${fmtSigned(pts, 2).replace(/^[+-]/, "")}, ${fmtSigned(q.changePct, 2).replace(/^[+-]/, "")} per cent${note ? `, ${note}` : ""}`;
             // the watchlist sheet's "View chart" is off for a symbol with no chart and for one the feed does not know; so is this
             const canOpen = isChartableId(s) && (!!SYMBOL_MAP[s] || quoteStateOf(s) !== "unknown");
-            const descId = `${panelId}-${s.replace(/[^A-Za-z0-9]/g, "_")}`;
             const cell = (
               <>
                 <span className="flex items-baseline justify-between gap-2">
@@ -100,22 +99,16 @@ function Strip() {
             return (
               <li key={s} data-testid={`strip-item-${s}`} aria-label={canOpen ? undefined : spoken} className="flex min-w-[9.25rem] flex-1 border-r border-slate-100 leading-[1.15]">
                 {canOpen ? (
-                  <>
-                    <button
-                      type="button"
-                      data-testid={`strip-open-${s}`}
-                      aria-label={openChartLabel(s)}
-                      aria-describedby={descId}
-                      disabled={open}
-                      onClick={() => (setSelected(s), router.push(stripChartPath(s)))}
-                      className="flex min-h-11 w-full flex-col justify-center px-3 text-left leading-[1.15] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-700 disabled:cursor-default"
-                    >
-                      {cell}
-                    </button>
-                    <span id={descId} className="sr-only">
-                      {spoken}
-                    </span>
-                  </>
+                  <button
+                    type="button"
+                    data-testid={`strip-open-${s}`}
+                    aria-label={`${openChartLabel(s)}. ${spoken}`}
+                    disabled={open}
+                    onClick={() => (setSelected(s), router.push(stripChartPath(s)))}
+                    className="flex min-h-11 w-full flex-col justify-center px-3 text-left leading-[1.15] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-700 disabled:cursor-default"
+                  >
+                    {cell}
+                  </button>
                 ) : (
                   <div className="flex w-full flex-col justify-center px-3">{cell}</div>
                 )}

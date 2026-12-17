@@ -269,7 +269,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         for (const [id, name] of [["NIFTY50", "Nifty 50"], ["BANKNIFTY", "Bank Nifty"], ["IDX NIFTY IT", "NIFTY IT"]] as const) {
           const cell = page.getByTestId(`strip-item-${id}`);
           await expect(cell).toBeVisible();
-          const btn = page.getByRole("button", { name: `Open ${name} chart`, exact: true });
+          const btn = page.getByRole("button", { name: new RegExp(`^Open ${name} chart\\. ${name}`) });
           await expect(btn).toHaveCount(1);
           await expect(btn).toHaveAttribute("data-testid", `strip-open-${id}`);
           // the whole cell: the button fills the list item, and is at least 44px tall
@@ -352,7 +352,7 @@ test.describe("a tap on a cell and the panel", () => {
     expect(new URL(page.url()).pathname).toBe(fromWatchlist);
     await expect(page.getByTestId("trade-screen")).toBeVisible();
     await page.getByTestId("trade-back").click();
-    await page.goto("/app/account");
+    await gotoHydrated(page, "/app/account");
     await page.getByTestId("index-strip").waitFor();
     await page.getByTestId("strip-open-BANKNIFTY").click();
     await expect(page).toHaveURL(/\/app\/trade\/BANKNIFTY$/);
