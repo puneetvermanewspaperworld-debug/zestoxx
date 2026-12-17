@@ -168,14 +168,14 @@ export function trimToSessions<T extends { t: number }>(bars: readonly T[], n: n
 
 /* ----------------------------------------------------------------------------------- the data -- */
 
-/** What the server sends: [epoch ms, open, high, low, close, volume], oldest first. */
-export type BarRow = [number, number, number, number, number, number];
+/** What the server sends: [epoch ms, open, high, low, close, volume], oldest first; a contract's rows also carry its open interest as a seventh number. */
+export type BarRow = [number, number, number, number, number, number, number?];
 
 /**
  * Candle rows from the feed (newest first, [ISO time, o, h, l, c, volume, oi]) as BarRow, oldest first. A row that is not a real bar
  * (a missing or non-positive price, a high below the low, an unparseable time) is dropped, never repaired; repeated times keep the later row.
  */
-export function parseUpstoxRows(rows: unknown): BarRow[] {
+export function parseUpstoxRows(rows: unknown, withOi = false): BarRow[] {
   if (!Array.isArray(rows)) return [];
   const byTime = new Map<number, BarRow>();
   for (const r of rows) {
@@ -184,13 +184,15 @@ export function parseUpstoxRows(rows: unknown): BarRow[] {
     const [o, h, l, c] = [Number(r[1]), Number(r[2]), Number(r[3]), Number(r[4])];
     const v = Number(r[5]);
     if (!Number.isFinite(ms) || ![o, h, l, c].every((x) => Number.isFinite(x) && x > 0) || h < l) continue;
-    byTime.set(ms, [ms, o, h, l, c, Number.isFinite(v) && v > 0 ? v : 0]);
+    const oi = Number(r[6]);
+    // open interest is kept only for a contract (withOi) and only when the feed sent a real number: a missing one is left out, never made 0
+    byTime.set(ms, withOi && r[6] != null && Number.isFinite(oi) && oi >= 0 ? [ms, o, h, l, c, Number.isFinite(v) && v > 0 ? v : 0, oi] : [ms, o, h, l, c, Number.isFinite(v) && v > 0 ? v : 0]);
   }
   return [...byTime.values()].sort((a, b) => a[0] - b[0]);
 }
 
 /** Candles for the chart from rows: `t` on the IST-shifted clock. */
-export const rowsToCandles = (rows: readonly BarRow[]): Candle[] => rows.map((r) => ({ t: toChartSeconds(r[0]), open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] }));
+export const rowsToCandles = (rows: readonly BarRow[]): Candle[] => rows.map((r) => ({ t: toChartSeconds(r[0]), open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5], ...(typeof r[6] === "number" ? { oi: r[6] } : {}) }));
 
 /** Two sets of bars as one, in time order; where both have a bar for the same time the second one wins. */
 export function mergeBars<T extends { t: number }>(a: readonly T[], b: readonly T[]): T[] {
@@ -241,15 +243,20 @@ export function applyTick(bars: readonly Candle[], price: number, nowMs: number,
 /* ------------------------------------------------------------------------------ what can be chosen -- */
 
 /** Where a symbol's candles come from: the live feed (all intervals), no feed yet (the daily view only; the name "simulated" is old, nothing is generated), or crypto (daily only). */
-export type DataKind = "live" | "simulated" | "crypto";
+export type DataKind = "live" | "simulated" | "crypto" | "contract";
 
 export const NEEDS_LIVE = "Needs live data";
 export const DAILY_ONLY = "Daily data only";
+/** A contract is listed for weeks or months, so a weekly or monthly bar would hold one or two days of it. */
+export const CONTRACT_NO_LONG = "Too short for a contract";
+/** The ranges offered for a contract: its candles start the day it was listed, which is a few months back at most. */
+export const CONTRACT_RANGES: RangeId[] = ["1D", "5D", "1M", "3M"];
 
 /** Which intervals can be chosen for a kind of data, and for the others why not. */
 export function intervalAvailability(kind: DataKind): { id: IntervalId; reason: string | null }[] {
   return INTERVALS.map((i) => {
     if (kind === "live") return { id: i.id, reason: null };
+    if (kind === "contract") return { id: i.id, reason: i.id === "1W" || i.id === "1M" ? CONTRACT_NO_LONG : null };
     if (kind === "crypto") return { id: i.id, reason: i.id === "1D" ? null : DAILY_ONLY };
     return { id: i.id, reason: i.intraday ? NEEDS_LIVE : null };
   });

@@ -428,7 +428,7 @@ export default function TradeChart(p: TradeChartProps) {
     // the studies: overlays on the price, a native pane (Lightweight Charts' own) for each oscillator
     const hasVolume = volumeAvailable(timed, input.type);
     hasVolumeRef.current = hasVolume;
-    const results = computeStudies(input.studies, timed, { hasVolume, intraday: input.intraday && !rebuilt, bricks: rebuilt });
+    const results = computeStudies(input.studies, timed, { hasVolume, intraday: input.intraday && !rebuilt, bricks: rebuilt, hasOi: timed.some((b) => typeof b.oi === "number") });
     const times = timed.map((b) => b.t as UTCTimestamp);
     const wantKeys = new Set<string>();
     for (const r of results) if (r.availability.ok) r.def.outputs.forEach((o) => wantKeys.add(`${r.instance.uid}:${o.key}`));

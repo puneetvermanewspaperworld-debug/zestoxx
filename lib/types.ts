@@ -17,6 +17,8 @@ export interface Candle {
   low: number;
   close: number;
   volume: number;
+  /** open interest, on the candles of a futures or options contract that the feed gave it for (never on a share's or an index's) */
+  oi?: number;
 }
 
 export interface NewsItem {

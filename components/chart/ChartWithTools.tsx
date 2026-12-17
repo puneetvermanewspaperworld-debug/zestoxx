@@ -65,7 +65,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
   const studiesApi = {
     studies: settings.studies,
     results: studyState.results,
-    context: { hasVolume: studyState.hasVolume, intraday: chartProps.intraday, bricks: !drawable },
+    context: { hasVolume: studyState.hasVolume, intraday: chartProps.intraday, bricks: !drawable, hasOi: realBars.some((b) => typeof b.oi === "number") },
     add: (id: string) =>
       update((prev) => {
         const def = STUDY_MAP[id];

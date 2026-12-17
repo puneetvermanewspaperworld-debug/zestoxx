@@ -163,7 +163,7 @@ export interface StudyDef {
   levels?: number[];
   /** a pane with a fixed scale */
   range?: [number, number];
-  needs?: "volume" | "intraday" | "volume+intraday";
+  needs?: "volume" | "intraday" | "volume+intraday" | "oi";
   experimental?: boolean;
   /** marks on the candles instead of a line (candlestick patterns) */
   marks?: boolean;
@@ -548,6 +548,17 @@ export const STUDIES: StudyDef[] = [
     },
   },
   {
+    id: "oi",
+    short: "OI",
+    name: "Open interest (contracts)",
+    placement: "pane",
+    needs: "oi",
+    note: "The number of open contracts at the end of each candle, as the exchange reports it. Only a futures or options contract has it.",
+    params: [],
+    outputs: [line("oi", "OI", C[3], { width: 2 })],
+    compute: (b) => ({ oi: b.map((x) => (typeof x.oi === "number" ? x.oi : null)) }),
+  },
+  {
     id: "obv",
     short: "OBV",
     name: "On Balance Volume (OBV)",
@@ -625,6 +636,7 @@ export function computeStudy(def: StudyDef, bars: readonly Candle[], params: Rec
 
 export const REQUIRES_VOLUME = "Requires volume";
 export const INTRADAY_ONLY = "Intraday charts only";
+export const REQUIRES_OI = "Futures and options only";
 export const NOT_ON_BRICKS = "Not for Renko or Line Break";
 
 export interface StudyContext {
@@ -634,6 +646,8 @@ export interface StudyContext {
   intraday: boolean;
   /** the chart is made of bricks (Renko, Line Break) */
   bricks?: boolean;
+  /** the feed gave open interest for these bars (a contract's candles do; a share's and an index's never do) */
+  hasOi?: boolean;
 }
 export type Availability = { ok: true } | { ok: false; reason: string };
 
@@ -642,6 +656,7 @@ export function studyAvailability(def: StudyDef, ctx: StudyContext): Availabilit
   const needsVolume = def.needs === "volume" || def.needs === "volume+intraday";
   const needsIntraday = def.needs === "intraday" || def.needs === "volume+intraday";
   if (def.notOnBricks && ctx.bricks) return { ok: false, reason: NOT_ON_BRICKS };
+  if (def.needs === "oi" && !ctx.hasOi) return { ok: false, reason: REQUIRES_OI };
   if (needsVolume && !ctx.hasVolume) return { ok: false, reason: REQUIRES_VOLUME };
   if (needsIntraday && !ctx.intraday) return { ok: false, reason: INTRADAY_ONLY };
   return { ok: true };

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { MAX_REQUESTS, VALID_INTERVALS, intervalInfo, isIntervalId, isRangeId, istDate, parseUpstoxRows, planRequests, rangeInfo, rangeWindow, toChartSeconds, trimToSessions, type BarRow } from "@/lib/chart/intervals";
+import { CONTRACT_RANGES, MAX_REQUESTS, VALID_INTERVALS, intervalInfo, isIntervalId, isRangeId, istDate, parseUpstoxRows, planRequests, rangeInfo, rangeWindow, toChartSeconds, trimToSessions, type BarRow } from "@/lib/chart/intervals";
 import { fetchChartToday, fetchChartWindow, upstoxToken } from "@/lib/upstox";
 import { equityKey } from "@/lib/upstox-quotes";
+import { isContractKey } from "@/lib/chart/contract";
 import { clientIp } from "@/lib/guest";
 import { dailyMaxAge, rowDate, sessionBarDue } from "@/lib/chart/sessionBar";
 import { makeLimiter } from "@/lib/rateLimit";
@@ -11,6 +12,8 @@ import { makeLimiter } from "@/lib/rateLimit";
  *
  * GET /api/candles?symbol=RELIANCE&interval=15m&range=5D   (any NSE equity or ETF on Upstox's instrument list, not only the symbols the app charts)
  * GET /api/candles?symbol=RELIANCE&interval=15m&range=5D  ->  { source: "live", bars: [[epochMs, o, h, l, c, volume], ...] }   oldest first
+ * GET /api/candles?symbol=NSE_FO|58620&interval=5m&range=1D  an option contract, by its instrument key (from the option chain): the same candles, a range of up to
+ *   three months, and each bar carries the contract's open interest as a seventh number. A contract's candles start the day it was listed.
  *
  * The endpoint behind it accepts a limited span per request (a month for 1, 5 and 15 minute bars, a quarter for 30 minute and hourly, ten
  * years for daily), so a range is cut into windows (lib/chart/intervals.ts planRequests) and the windows are joined. For an intraday interval
@@ -57,12 +60,15 @@ export async function GET(request: Request) {
   const range = q.get("range");
   if (!isIntervalId(interval) || !isRangeId(range)) return NextResponse.json({ error: "unknown interval or range" }, { status: 400 });
   if (!VALID_INTERVALS[range].includes(interval)) return NextResponse.json({ error: `${interval} is not offered for ${range}` }, { status: 400 });
+  const contract = isContractKey(symbol);
+  // a contract's candles start the day it was listed: a longer range, or a weekly or monthly bar, has nothing more to show and costs requests
+  if (contract && (!CONTRACT_RANGES.includes(range) || interval === "1W" || interval === "1M")) return NextResponse.json({ error: `${interval} over ${range} is not offered for a contract` }, { status: 400 });
 
   const token = upstoxToken();
   // The app's own symbols have fixed keys; any other NSE equity or ETF is looked up on the exchange's instrument list (cached, refreshed daily).
   let key: string | null;
   try {
-    key = await equityKey(symbol);
+    key = contract ? symbol : await equityKey(symbol);
   } catch {
     return unavailable("instrument list", 502);
   }
@@ -96,7 +102,7 @@ export async function GET(request: Request) {
       const due = sessionBarDue(now);
       if (due && !rows.some((r) => rowDate(r) === due)) rows.push(...(await sessionBarOnce(token, key, due)));
     }
-    let bars: BarRow[] = parseUpstoxRows(rows);
+    let bars: BarRow[] = parseUpstoxRows(rows, contract);
     const sessions = rangeInfo(range).sessions;
     if (sessions) {
       const keep = trimToSessions(bars.map((b) => ({ t: toChartSeconds(b[0]), b })), sessions);

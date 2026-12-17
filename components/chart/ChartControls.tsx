@@ -33,6 +33,10 @@ export interface FeedInfo {
   intervals: { id: IntervalId; reason: string | null }[];
   /** the range buttons are for live Indian data only */
   showRanges: boolean;
+  /** the ranges offered, when not all of them (a contract's candles start the day it was listed) */
+  ranges?: RangeId[];
+  /** what the interval list says about how far back the candles go, in place of the usual line (a contract's start the day it was listed) */
+  intervalNote?: string;
   /** times are on the Indian clock */
   indian: boolean;
   status: "idle" | "loading" | "ready" | "error";
@@ -307,7 +311,7 @@ export function IntervalSheet({ update, feed, onClose }: { update: SettingsUpdat
               );
             })}
           </div>
-          <p className="px-3 pb-2 pt-1 text-[11px] leading-relaxed text-slate-400">Minute and hourly candles go back to January 2022; daily, weekly and monthly back to January 2000. Times are Indian Standard Time.</p>
+          <p className="px-3 pb-2 pt-1 text-[11px] leading-relaxed text-slate-400">{feed.intervalNote ?? "Minute and hourly candles go back to January 2022; daily, weekly and monthly back to January 2000."} Times are Indian Standard Time.</p>
         </Sheet>
       )}
     </>
@@ -317,7 +321,7 @@ export function IntervalSheet({ update, feed, onClose }: { update: SettingsUpdat
 export function RangeRow({ update, feed }: ChartControlsProps) {
   return (
     <div role="group" aria-label="Range" className="flex flex-wrap gap-1" data-testid="range-row">
-      {RANGES.map((r) => {
+      {RANGES.filter((r) => !feed.ranges || feed.ranges.includes(r.id)).map((r) => {
         const on = feed.explicit && feed.selection.range === r.id;
         return (
           <button

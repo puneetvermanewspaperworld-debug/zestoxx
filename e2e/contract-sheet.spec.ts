@@ -20,6 +20,7 @@ async function open(page: Page, w: number, h: number, quote: unknown = { source:
   await openApp(page, "/app/options", account(), async (p) => {
     await p.route("**/api/options-chain**", (r) => r.fulfill({ json: c ?? { source: "unavailable" } }));
     await p.route("**/api/option-quote**", (r) => r.fulfill({ json: quote }));
+    await p.route("**/api/candles**", (r) => r.fulfill({ json: { source: "unavailable", reason: "no candles" } })); // no candles for the contract: its chart is the small line, with a message
     await p.route("**/api/option-candles**", (r) => r.fulfill({ json: { source: "live", candles: Array.from({ length: 30 }, (_, i) => ({ t: `2026-11-11T${String(9 + Math.floor(i / 12)).padStart(2, "0")}:${String((i % 12) * 5).padStart(2, "0")}:00+05:30`, o: 16 + i * 0.05, h: 16.5 + i * 0.05, l: 15.8 + i * 0.05, c: 16.2 + i * 0.07, v: 1000 })) } }));
   });
   await page.getByTestId("chain-spot-row").waitFor();

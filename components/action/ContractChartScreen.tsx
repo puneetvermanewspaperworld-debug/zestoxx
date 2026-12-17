@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
-import { ChartsTab } from "@/components/OptionOrderSheet";
+import ContractChart from "@/components/chart/ContractChart";
 import { contractLabel } from "@/lib/movers";
 import { fmtIsoDate } from "@/lib/helpers";
 import { useContractQuote } from "@/lib/useContractQuote";
@@ -12,8 +12,9 @@ import { FormCard, Notice, PriceStrip } from "./ActionParts";
 import { useAction } from "./useAction";
 
 /**
- * A contract's chart, full screen: today's 5-minute premium line with the previous close dashed (the same chart the order sheet has), under the
- * contract's live premium and change. A simulated contract has no intraday data, and the screen says so rather than drawing one.
+ * A contract's chart, full screen: the full chart the Trade page has (candles, the intervals, Studies, the phone bars) fed with the contract's own candles, under the
+ * contract's live premium and change, with the Buy button below. When the feed has no candles for it, the small line of today's 5-minute closes (previous close dashed,
+ * the same chart the order sheet has) is shown with a plain message. A simulated contract has no candles, and the screen says so rather than drawing any.
  */
 export default function ContractChartScreen({ underlying, expiry, strike, type, onClose }: { underlying: string; expiry: string; strike: number; type: "CE" | "PE"; onClose: () => void }) {
   const { live } = useZestoxx();
@@ -41,10 +42,10 @@ export default function ContractChartScreen({ underlying, expiry, strike, type, 
         <FormCard testId="contract-chart-card">
           <div className="space-y-2 px-3 py-3">
             <p className="text-[12px] text-slate-500">
-              {type === "CE" ? "Call" : "Put"} · expires {fmtIsoDate(expiry)} · today&apos;s premium
+              {type === "CE" ? "Call" : "Put"} · expires {fmtIsoDate(expiry)} · the contract&apos;s premium
             </p>
             <div data-testid="contract-chart-plot">
-              <ChartsTab liveKey={leg.key} prevClose={prev} active />
+              {leg.key ? <ContractChart liveKey={leg.key} ltp={ltp} prevClose={prev} /> : <p role="status" className="text-[12px] text-slate-500">Candles need live exchange data, which a simulated contract does not have.</p>}
             </div>
           </div>
         </FormCard>

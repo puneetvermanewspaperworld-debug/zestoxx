@@ -29,6 +29,8 @@ export interface PhoneExtras {
   pulse: React.ReactNode;
   /** extra rows for the More sheet (the index Call and Put buttons in landscape) */
   more?: React.ReactNode;
+  /** an option contract's chart: no comparing, price alert, custom formula or Pulse (they are for shares and indices), only the view settings */
+  contract?: boolean;
 }
 
 /** The intervals that have a button of their own; the rest are in the dropdown. */
@@ -147,23 +149,25 @@ function CompareButton({ extras }: { extras: PhoneExtras }) {
 function MoreSheet({ p, extras, onClose }: { p: ChartControlsProps; extras: PhoneExtras; onClose: () => void }) {
   return (
     <Sheet title="More" onClose={onClose} testId="more-sheet">
-      <section aria-label="Chart" className="pb-2">
-        <h3 className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Chart</h3>
-        <div className="flex flex-wrap gap-1.5 px-3">
-          <CompareButton extras={extras} />
-          <button type="button" onClick={extras.onAlert} aria-label="Add a price alert" data-testid="alert-button" className={controlBtn()}>
-            <Bell size={18} aria-hidden /> Alert
-          </button>
-        </div>
-      </section>
-      <section aria-label="View" className="border-t border-slate-100 pb-2">
+      {!extras.contract && (
+        <section aria-label="Chart" className="pb-2">
+          <h3 className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Chart</h3>
+          <div className="flex flex-wrap gap-1.5 px-3">
+            <CompareButton extras={extras} />
+            <button type="button" onClick={extras.onAlert} aria-label="Add a price alert" data-testid="alert-button" className={controlBtn()}>
+              <Bell size={18} aria-hidden /> Alert
+            </button>
+          </div>
+        </section>
+      )}
+      <section aria-label="View" className={(extras.contract ? "" : "border-t border-slate-100 ") + "pb-2"}>
         <h3 className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">View</h3>
         <div className="flex flex-wrap gap-1.5 px-3">
           <ViewControls {...p} />
           <SettingsMenu {...p} />
         </div>
       </section>
-      <section aria-label="Custom formula" className="border-t border-slate-100 pb-2">
+      {!extras.contract && <section aria-label="Custom formula" className="border-t border-slate-100 pb-2">
         <h3 className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Custom formula</h3>
         <div className="px-3">
           <input
@@ -183,11 +187,13 @@ function MoreSheet({ p, extras, onClose }: { p: ChartControlsProps; extras: Phon
             </p>
           )}
         </div>
-      </section>
-      <section aria-label="Pulse" className="border-t border-slate-100 px-3 pb-2 pt-2">
-        <h3 className="pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Pulse</h3>
-        {extras.pulse}
-      </section>
+      </section>}
+      {!extras.contract && (
+        <section aria-label="Pulse" className="border-t border-slate-100 px-3 pb-2 pt-2">
+          <h3 className="pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Pulse</h3>
+          {extras.pulse}
+        </section>
+      )}
       {extras.more}
     </Sheet>
   );
@@ -236,7 +242,7 @@ function RangeSheet({ feed, update, onClose }: { feed: ChartControlsProps["feed"
   return (
     <Sheet title="Date Range" onClose={onClose} testId="range-sheet">
       <div role="radiogroup" aria-label="Date Range" data-testid="range-row">
-        {RANGES.map((r) => {
+        {RANGES.filter((r) => !feed.ranges || feed.ranges.includes(r.id)).map((r) => {
           const on = feed.explicit && feed.selection.range === r.id;
           return (
             <button

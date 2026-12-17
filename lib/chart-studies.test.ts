@@ -239,7 +239,7 @@ describe("study parameters are checked, never silently changed", () => {
   it("every study computes on a real-looking series with its defaults and gives one value per bar", () => {
     const series = Array.from({ length: 150 }, (_, i): Candle => {
       const c = 100 + Math.sin(i / 7) * 6;
-      return { t: 86_400 * (100 + Math.floor(i / 5)) + (i % 5) * 900, open: c, high: c + 1, low: c - 1, close: c + 0.3, volume: 500 + i };
+      return { t: 86_400 * (100 + Math.floor(i / 5)) + (i % 5) * 900, open: c, high: c + 1, low: c - 1, close: c + 0.3, volume: 500 + i, oi: 10_000 + i * 7 };
     });
     for (const s of STUDIES) {
       const out = computeStudy(s, series, {});
