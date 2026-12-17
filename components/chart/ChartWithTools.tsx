@@ -25,6 +25,9 @@ import ZoomLayer from "./ZoomLayer";
 import { useIndexLot } from "./useIndexLot";
 import { useLevelAlerts } from "./useLevelAlerts";
 import { useTheme } from "@/lib/theme/store";
+import { PivotChip } from "./PivotPoints";
+import { usePivots } from "./usePivots";
+import type { PivotSetting } from "@/lib/chart/pivot-points";
 
 /**
  * The Trade page's chart with its drawing tools: the chart, the drawing layer over it, and the toolbox. Drawings belong to the symbol
@@ -62,7 +65,10 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
   const prefs = useChartPrefs(settings, update);
   const [studyState, setStudyState] = useState<{ results: StudyResult[]; hasVolume: boolean }>({ results: [], hasVolume: true });
   const [studyRequest, setStudyRequest] = useState<{ uid: number; n: number } | null>(null);
+  const pivotState = usePivots({ setting: settings.pivots, symbol: chartProps.symbol, interval: feed.selection.interval, assetType: chartProps.type, real: feed.showRanges });
+  const pivotLines = pivotState.kind === "ready" ? pivotState.lines : undefined;
   const studiesApi = {
+    pivots: { setting: settings.pivots, state: pivotState, set: (patch: Partial<PivotSetting>) => update((prev) => ({ pivots: { ...prev.pivots, ...patch } })) },
     studies: settings.studies,
     results: studyState.results,
     context: { hasVolume: studyState.hasVolume, intraday: chartProps.intraday, bricks: !drawable, hasOi: realBars.some((b) => typeof b.oi === "number") },
@@ -241,6 +247,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
               onStudies={onStudies}
               chartType={chartType}
               renkoSize={renkoSize}
+              pivots={pivotLines}
               onChart={onChart}
               onBars={onBars}
               onReset={onReset}
@@ -248,9 +255,10 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
               phone
               layer={
                 <>
-                  {hasStudies && (
-                    <div className="pointer-events-none absolute left-1 top-1 z-20 max-w-[58%]">
-                      <LegendCorner results={studyState.results} bars={bars} chart={ctx?.chart ?? null} type={chartProps.type} onOpen={() => setStudyRequest({ uid: studyState.results[0].instance.uid, n: (studyRequest?.n ?? 0) + 1 })} />
+                  {(hasStudies || pivotState.kind === "ready" || pivotState.kind === "hidden") && (
+                    <div className="pointer-events-none absolute left-1 top-1 z-20 flex max-w-[58%] flex-col items-start gap-1">
+                      {hasStudies && <LegendCorner results={studyState.results} bars={bars} chart={ctx?.chart ?? null} type={chartProps.type} onOpen={() => setStudyRequest({ uid: studyState.results[0].instance.uid, n: (studyRequest?.n ?? 0) + 1 })} />}
+                      <PivotChip api={studiesApi.pivots} onOpen={() => setStudyRequest({ uid: 0, n: (studyRequest?.n ?? 0) + 1 })} />
                     </div>
                   )}
                   {ctx ? <CrosshairReadout chart={ctx.chart} series={ctx.series} bars={bars} type={chartProps.type} intraday={chartProps.intraday} left="left-1" /> : null}
@@ -333,6 +341,11 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
       data-theme={settings.theme}
     >
       <ChartControls symbol={chartProps.symbol} fullscreen={fullscreen} settings={settings} update={update} feed={feed} bars={realBars} sizingRequest={sizingRequest} studies={studiesApi} prefs={prefs} studyRequest={studyRequest} onStudyMenuClosed={() => setStudyRequest(null)} />
+      {(pivotState.kind === "ready" || pivotState.kind === "hidden") && (
+        <div className="mb-1.5 flex">
+          <PivotChip api={studiesApi.pivots} onOpen={() => setStudyRequest({ uid: 0, n: (studyRequest?.n ?? 0) + 1 })} />
+        </div>
+      )}
       <StudyLegend results={studyState.results} bars={bars} chart={ctx?.chart ?? null} type={chartProps.type} onEdit={(uid) => setStudyRequest({ uid, n: (studyRequest?.n ?? 0) + 1 })} onRemove={studiesApi.remove} />
       {drawable ? (
         <ChartToolbox api={api} />
@@ -366,6 +379,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
           onStudies={onStudies}
           chartType={chartType}
           renkoSize={renkoSize}
+          pivots={pivotLines}
           onChart={onChart}
           onBars={onBars}
           layer={

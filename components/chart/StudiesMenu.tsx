@@ -7,6 +7,7 @@ import { PATTERNS, PATTERN_THRESHOLDS } from "@/lib/chart/patterns";
 import { MAX_STUDIES } from "@/lib/chart/settings";
 import { STUDIES, STUDY_MAP, checkParams, searchStudies, studyAvailability, studyTitle, type StudyContext, type StudyInstance, type StudyResult } from "@/lib/chart/studies";
 import Sheet, { Badge, controlBtn, rowClass } from "./Sheet";
+import PivotSection, { type PivotApi } from "./PivotPoints";
 
 export interface StudiesApi {
   studies: StudyInstance[];
@@ -20,6 +21,8 @@ export interface StudiesApi {
   favourites: string[];
   toggleFavourite: (id: string) => void;
   setParams: (uid: number, params: Record<string, number>) => void;
+  /** the pivot points: the saved choice, what the chart does with it, and a way to change it (the section at the top of the sheet) */
+  pivots: PivotApi;
 }
 
 /** The Studies button and its menu: the studies on the chart (with editable parameters, remove and Clear all) and a searchable list to add from. */
@@ -54,6 +57,7 @@ export default function StudiesMenu({ api, openFor, onClosed, compact = false }:
       </button>
       {open && (
         <Sheet title="Studies" onClose={close} testId="studies-sheet">
+          <PivotSection api={api.pivots} />
           <section aria-label="Current studies" data-testid="current-studies">
             <div className="flex items-center justify-between px-3 pb-1 pt-2">
               <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Current studies</h3>

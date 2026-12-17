@@ -16,6 +16,7 @@ import {
   createChart,
   createSeriesMarkers,
   type IChartApi,
+  type IPriceLine,
   type ISeriesMarkersPluginApi,
   type ISeriesApi,
   type LineData,
@@ -33,6 +34,8 @@ import { PATTERNS, patternMarks } from "@/lib/chart/patterns";
 import { REQUIRES_VOLUME, computeStudies, outputColor, type Num, type StudyInstance, type StudyOutput, type StudyResult } from "@/lib/chart/studies";
 import { ATTRIBUTION_LINK_TEXT, ATTRIBUTION_NOTICE, TRADINGVIEW_URL } from "@/lib/chart/notice";
 import { defaultView } from "@/lib/chart/view";
+import { fmtLevel, type PivotLine } from "@/lib/chart/pivot-points";
+import { tagLayout } from "@/lib/technicals/chart-data";
 import { buildChartSeries, volumeAvailable, withTimes, type LinePoint, type TimedCandle } from "@/lib/chart/series";
 import type { AssetType, Candle } from "@/lib/types";
 
@@ -83,6 +86,8 @@ export interface TradeChartProps {
   phone?: boolean;
   /** called when the price scale starts or stops fitting itself (auto): a drag on the price axis, or on the plot, takes it off by hand; Auto, a double tap on the axis, or another symbol or timeframe puts it back */
   onAuto?: (auto: boolean) => void;
+  /** the pivot-point lines to draw on the price (none: no lines), each a labelled price tag; see lib/chart/pivot-points.ts */
+  pivots?: PivotLine[];
   /** called with the "jump to the latest candle and re-scale" action once the chart exists (and with null when it is gone) */
   onReset?: (reset: (() => void) | null) => void;
 }
@@ -181,6 +186,9 @@ export default function TradeChart(p: TradeChartProps) {
   const studiesReported = useRef("");
   const hasVolumeRef = useRef(false);
   const lines = useRef<Partial<Record<LineName, ISeriesApi<SeriesType>>>>({});
+  /** the pivot-point price lines, the series they were made on, and the function that lays their tags out again when the price scale has moved */
+  const pivotDrawn = useRef<{ host: ISeriesApi<SeriesType> | null; items: { line: IPriceLine; l: PivotLine }[] }>({ host: null, items: [] });
+  const layPivots = useRef<() => void>(() => {});
   const shownKey = useRef("");
   /** the range to show once the chart has a size: setting it on a chart that is still 0 wide is lost */
   const pendingView = useRef<{ from: number; to: number } | null>(null);
@@ -296,6 +304,7 @@ export default function TradeChart(p: TradeChartProps) {
       if (text !== lastRange) {
         lastRange = text;
         el.dataset.priceRange = text;
+        layPivots.current(); // the tags are laid out again: the price scale has moved
       }
       if (r) {
         const auto = sc.options().autoScale;
@@ -530,6 +539,58 @@ export default function TradeChart(p: TradeChartProps) {
       );
     }
   }, [input]);
+
+  // The pivot-point lines: price lines on the main series (made again when the series is: another chart type or look), each tagged "R1 24,950.25". Tags that would sit on
+  // each other are folded into the first one's (the Technicals chart's own spacing: tagLayout), and every line is still drawn.
+  const pivotKey = (p.pivots ?? []).map((l) => `${l.name}:${l.price}`).join("|");
+  useEffect(() => {
+    const series = candleRef.current;
+    const chart = chartRef.current;
+    const el = box.current;
+    const drawn = pivotDrawn.current;
+    for (const x of drawn.items) {
+      try {
+        drawn.host?.removePriceLine(x.line);
+      } catch {
+        // the series it was on is gone, and the line with it
+      }
+    }
+    drawn.items = [];
+    drawn.host = series;
+    layPivots.current = () => {};
+    const want = p.pivots ?? [];
+    if (!chart || !series || want.length === 0) {
+      el?.removeAttribute("data-pivots");
+      return;
+    }
+    const colour = (l: PivotLine) => (l.side === "pivot" ? CHART_LINES.level : l.side === "resistance" ? COLORS.up : COLORS.down);
+    const style = (l: PivotLine) => (l.style === "solid" ? LineStyle.Solid : l.style === "dotted" ? LineStyle.Dotted : LineStyle.Dashed);
+    for (const l of want) drawn.items.push({ l, line: series.createPriceLine({ price: l.price, color: colour(l), lineWidth: 1, lineStyle: style(l), axisLabelVisible: true, title: `${l.name} ${fmtLevel(l.price)}` }) });
+    const lay = () => {
+      const items = pivotDrawn.current.items;
+      if (items.length === 0 || pivotDrawn.current.host !== candleRef.current) return;
+      const ys = items.map((x) => series.priceToCoordinate(x.l.price));
+      const out = tagLayout(items.map((x, i) => ({ id: x.l.name, title: x.l.name, y: ys[i] })));
+      const titles: string[] = [];
+      items.forEach((x, i) => {
+        // the first of a group of close tags carries every name, and its own price; the others show nothing of their own
+        const title = out[i].show ? `${x.l.name} ${fmtLevel(x.l.price)}${out[i].title.slice(x.l.name.length)}` : "";
+        x.line.applyOptions({ title, axisLabelVisible: out[i].show });
+        if (out[i].show) titles.push(title);
+      });
+      // (what is written on the chart, for a test to read: the chart is a canvas)
+      el?.setAttribute("data-pivot-tags", titles.join("|"));
+    };
+    layPivots.current = lay;
+    lay();
+    el?.setAttribute("data-pivots", JSON.stringify(want.map((l) => ({ name: l.name, price: l.price, style: l.style, color: colour(l) }))));
+    const id = requestAnimationFrame(lay);
+    return () => {
+      cancelAnimationFrame(id);
+      layPivots.current = () => {};
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pivotKey, p.chartType, p.theme, p.colourBlind, p.phone]);
 
   return (
     <div className="flex h-full w-full flex-col">
