@@ -90,7 +90,8 @@ test("an index has no volume on the added intervals either", async ({ page }) =>
   await pickInterval(page, "10m");
   await plotted(page, candleRows("NIFTY50", "10m", "5D").length);
   expect((await series(page)).volume).toBe(0);
-  await expect(page.getByTestId("volume-note")).toHaveText("Requires volume");
+  await expect(page.locator('[data-testid^="legend-reason-"]')).toHaveText("Requires volume"); // said in the legend, not as a second note on the chart
+  await expect(page.getByTestId("volume-note")).toHaveCount(0);
 });
 
 test("the live price moves the last candle of a 2 hour chart: the 13:15 bar is the one the price is in", async ({ page }) => {

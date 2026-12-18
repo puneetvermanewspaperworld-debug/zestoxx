@@ -260,6 +260,21 @@ describe("when a study cannot be shown", () => {
     }
     assert.equal(REQUIRES_VOLUME, "Requires volume");
   });
+  it("every study that needs volume says 'Requires volume' on an index, on any bars; no other study does, and the words are short", () => {
+    const needing = STUDIES.filter((s) => s.needs === "volume" || s.needs === "volume+intraday");
+    assert.deepEqual(needing.map((s) => s.id).sort(), ["ad", "obv", "volume", "vwap"]);
+    for (const s of needing) {
+      for (const intraday of [true, false]) assert.deepEqual(studyAvailability(s, { hasVolume: false, intraday }), { ok: false, reason: REQUIRES_VOLUME }, s.id);
+    }
+    // whatever the study, the only reason that starts with "Requires" is this one
+    const reasons = new Set<string>();
+    for (const s of STUDIES) for (const ctx of [{ hasVolume: false, intraday: false }, { hasVolume: false, intraday: true }, { hasVolume: true, intraday: false }, { hasVolume: false, intraday: true, bricks: true }]) {
+      const a = studyAvailability(s, ctx);
+      if (!a.ok) reasons.add(a.reason);
+    }
+    assert.deepEqual([...reasons].filter((r) => /^requires/i.test(r)), [REQUIRES_VOLUME]);
+    assert.ok(REQUIRES_VOLUME.length <= 20, "it fits on a phone's legend line beside a study's name");
+  });
   it("VWAP is for intraday bars only, even when there is volume", () => {
     assert.deepEqual(studyAvailability(STUDY_MAP.vwap, { hasVolume: true, intraday: false }), { ok: false, reason: INTRADAY_ONLY });
     assert.deepEqual(studyAvailability(STUDY_MAP.vwap, { hasVolume: true, intraday: true }), { ok: true });
