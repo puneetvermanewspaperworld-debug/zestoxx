@@ -1061,7 +1061,8 @@ test.describe("any NSE symbol: the sheet, orders, chart, alerts and GTT", () => 
     await dismissNotice(page);
     const row = page.getByTestId("pf-row-ITC");
     await expect(row).toContainText("10 @ ₹380.00");
-    await expect(row).toContainText("₹4,000.00"); // 10 x 400, the live price
+    await expect(row).toContainText("LTP ₹400.00"); // the live price
+    await expect(row.getByTestId("pf-row-pnl")).toHaveText("+₹200.00"); // 10 x (400 - 380)
   });
 });
 

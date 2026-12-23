@@ -346,6 +346,8 @@ test.describe("the portfolio rows", () => {
     await openApp(page, "/app/portfolio", account({ holdings: held }));
     const stop = page.getByTestId("pf-stop-RELIANCE");
     const target = page.getByTestId("pf-target-RELIANCE");
+    await expect(stop).toHaveCount(0); // they are in the sheet a row opens
+    await page.getByTestId("pf-open-RELIANCE").click();
     await expect(stop).toBeVisible();
     for (const b of [stop, target]) expect(await b.evaluate((e) => Math.max(e.getBoundingClientRect().height, parseFloat(getComputedStyle(e, "::after").height) || 0))).toBeGreaterThanOrEqual(43.5);
     await stop.click();
@@ -354,6 +356,7 @@ test.describe("the portfolio rows", () => {
     await expect(page.getByTestId("order-qty")).toHaveValue("10");
     await expect(page.getByTestId("order-trigger")).toBeVisible();
     await page.getByTestId("action-back").click();
+    await page.getByTestId("pf-open-RELIANCE").click();
     await target.click();
     await expect(page).toHaveURL(/m=target/);
     await expect(page.getByTestId("mode-target")).toHaveAttribute("aria-checked", "true");
@@ -363,6 +366,7 @@ test.describe("the portfolio rows", () => {
   test("a target added to a stop-loss on the same shares is paired with it, and the row says so", async ({ page }) => {
     const { puts } = await openApp(page, "/app/portfolio", account({ holdings: held, openOrders: [order()] }));
     await expect(page.getByTestId("pf-exits-RELIANCE")).toContainText("Stop-loss ₹1,450.00");
+    await page.getByTestId("pf-open-RELIANCE").click();
     await page.getByTestId("pf-target-RELIANCE").click();
     await expect(page.getByTestId("order-will-pair")).toContainText("paired with your stop-loss at ₹1,450.00");
     await page.getByTestId("order-trigger").fill("1600");
@@ -379,6 +383,9 @@ test.describe("the portfolio rows", () => {
   test("a contract has no stop-loss buttons (that is a later phase)", async ({ page }) => {
     await openApp(page, "/app/portfolio?tab=positions", account({ holdings: { [makeContractId({ underlying: "NIFTY50", expiry: "2026-11-17", strike: 25250, type: "CE" })]: { qty: 65, avgPrice: 120 } } }));
     await expect(page.locator('[data-testid^="pf-row-"]').first()).toBeVisible();
+    await page.locator('[data-testid^="pf-open-"]').first().click();
+    await expect(page.locator('[data-testid^="pf-exit-"]')).toHaveCount(1); // the sheet is open, with Exit and Add
     await expect(page.locator('[data-testid^="pf-stop-"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="pf-target-"]')).toHaveCount(0);
   });
 });

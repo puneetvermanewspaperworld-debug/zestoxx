@@ -73,6 +73,7 @@ test.describe("money", () => {
     await openApp(page, "/app/portfolio", account({ cash: 987165.1, holdings: { RELIANCE: { qty: 10, avgPrice: 1400.5 } } }));
     await expect(page.getByTestId("pf-invested")).toHaveText("₹14,005.00"); // 10 x 1,400.50
     await expect(page.getByTestId("pf-row-RELIANCE")).toContainText("10 @ ₹1,400.50");
+    await page.getByTestId("pf-open-RELIANCE").click();
     await page.getByTestId("pf-add-RELIANCE").click();
     await expect(page.getByTestId("strip-price")).toHaveText("₹1,500.00");
     await expect(page.getByTestId("funds-available")).toHaveText("₹9,87,165.10");
