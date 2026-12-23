@@ -383,7 +383,7 @@ export default function FnoView() {
                   {name} · {fmtIsoDate(live.expiry)} · {Math.round(market.spot * 100) / 100}
                 </span>
               </span>
-              <span aria-hidden className={"inline-block shrink-0 text-slate-500 transition-transform " + (inputsOpen ? "rotate-180" : "")}>⌄</span>
+              <span aria-hidden className={"inline-block shrink-0 text-[12px] text-slate-500 transition-transform " + (inputsOpen ? "rotate-180" : "")}>⌄</span>
             </button>
             <div data-testid="fno-inputs" className={inputsOpen ? "max-md:mt-2" : "max-md:hidden"}>
             <div className="grid grid-cols-2 gap-3 max-md:flex max-md:flex-col max-md:gap-0 md:grid-cols-4">

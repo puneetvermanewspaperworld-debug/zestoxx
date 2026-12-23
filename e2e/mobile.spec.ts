@@ -62,7 +62,7 @@ test("there is no running price ticker under the top bar", async ({ page }) => {
 });
 
 test("the top bar stays fully visible however the page is scrolled, and the page itself never scrolls", async ({ page }) => {
-  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
+  await open(page, "/app/fno", "[data-testid=\"priced-at\"]");
   await page.evaluate(() => {
     window.scrollTo(0, 5000);
     document.scrollingElement?.scrollTo(0, 5000);
@@ -81,7 +81,7 @@ test("the top bar stays fully visible however the page is scrolled, and the page
 });
 
 test("touching or scrolling past the payoff chart does not move the exit", async ({ page }) => {
-  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
+  await open(page, "/app/fno", "[data-testid=\"priced-at\"]");
   const keep = () =>
     page.evaluate(() => {
       const el = document.querySelector('[aria-label="What you keep"]') as HTMLElement | null;
@@ -102,8 +102,15 @@ test("touching or scrolling past the payoff chart does not move the exit", async
   expect(await keep()).toBe(before);
 });
 
+/** On a phone the analyzer's market fields are behind one line that says what they hold: open it. */
+const openInputs = async (page: Page) => {
+  const t = page.getByTestId("fno-inputs-toggle");
+  if ((await t.isVisible().catch(() => false)) && (await t.getAttribute("aria-expanded")) === "false") await t.click();
+};
+
 /** The analyzer's folded sections (Greeks, the profit grid, the strike comparison, the costs, the notes on the prices) open with a tap on a phone. */
 const openFolds = async (page: Page) => {
+  await openInputs(page);
   // (the list of closed folds shrinks with every tap, so it is the first one that is tapped, until none is left)
   for (let i = 0; i < 20; i++) {
     const b = page.locator('button[data-fold][aria-expanded="false"]:visible').first();
@@ -114,7 +121,7 @@ const openFolds = async (page: Page) => {
 };
 
 test("the strike comparison shows at least three strikes at once", async ({ page }) => {
-  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
+  await open(page, "/app/fno", "[data-testid=\"priced-at\"]");
   await openFolds(page);
   const visible = await page.evaluate(() => {
     const t = document.querySelector('[aria-label="Strike comparison"] table') as HTMLElement;
@@ -125,7 +132,7 @@ test("the strike comparison shows at least three strikes at once", async ({ page
 });
 
 test("strike comparison has implied volatility, gamma and vega rows; the per-leg Greeks table fits with a pinned first column", async ({ page }) => {
-  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
+  await open(page, "/app/fno", "[data-testid=\"priced-at\"]");
   await openFolds(page);
   // rows in the strike comparison
   const labels = await page.evaluate(() => Array.from(document.querySelectorAll('[aria-label="Strike comparison"] tbody tr td:first-child')).map((td) => (td as HTMLElement).innerText.trim()));
@@ -147,7 +154,7 @@ test("strike comparison has implied volatility, gamma and vega rows; the per-leg
 });
 
 test("open-ended trades show a slope and a stress case, never 'Unlimited' or an index-at-zero maximum; a spread keeps its caps", async ({ page }) => {
-  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
+  await open(page, "/app/fno", "[data-testid=\"priced-at\"]");
   const result = () => page.evaluate(() => (document.querySelector('[aria-label="Result"]') as HTMLElement).innerText);
   await page.getByRole("button", { name: "Long put" }).click();
   await page.waitForTimeout(800);
@@ -207,6 +214,7 @@ test("frozen mode: the analysis holds still while the feed moves, updates on req
   await gotoHydrated(page, "/app/fno");
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
+  await openInputs(page);
   await page.getByTestId("price-mode").getByRole("button", { name: "Frozen" }).click(); // Live is the default; this test is about Frozen
   const read = () =>
     page.evaluate(() => ({
@@ -266,6 +274,7 @@ test("live mode (the default): each feed update re-prices everything together; t
   await gotoHydrated(page, "/app/fno");
   await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
+  await openInputs(page);
   const mode = () => page.getByTestId("price-mode").locator('button[aria-pressed="true"]').innerText();
   const read = () =>
     page.evaluate(() => {
@@ -377,8 +386,10 @@ test("one spot: the index quote is the only spot shown; the chain's level only a
   );
   await page.clock.install({ time: new Date("2026-11-11T13:50:00+05:30") });
   await gotoHydrated(page, "/app/fno");
-  await page.waitForSelector('[data-testid="spot-note"]', { timeout: 30_000 });
+  await page.waitForSelector('[data-testid="priced-at"]', { timeout: 30_000 });
   await hydrated(page.getByTestId("app-content"));
+  await openInputs(page); // (the note on the chain's level is in the market fields, which a phone folds behind one line)
+  await page.waitForSelector('[data-testid="spot-note"]', { timeout: 30_000 });
   await openFolds(page);
   const read = () =>
     page.evaluate(() => {

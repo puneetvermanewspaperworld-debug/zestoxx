@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { simulateChain, chainStats, type OptionChain } from "../lib/options";
 import { daysToExpiryAt, oiLevels } from "../lib/oi-levels";
-import { account, openApp, tick } from "./action-helpers";
+import { account, openApp, tick, visitUnderlying } from "./action-helpers";
 
 /**
  * The option chain on a phone: the chain comes first; Call LTP, Strike and Put LTP are pinned in the middle while the other columns scroll
@@ -23,6 +23,7 @@ interface Setup {
 async function open(page: Page, w: number, h: number, s: Setup = {}, extra?: (p: Page) => Promise<void>) {
   await page.setViewportSize({ width: w, height: h });
   const get = s.chain ?? base;
+  await visitUnderlying(page, "RELIANCE"); // (the screen opens on the Nifty 50 until one is picked: these tests start from RELIANCE, as the watchlist's first symbol once did)
   const res = await openApp(page, "/app/options", account(), async (p) => {
     await p.route("**/api/options-chain**", (r) => {
       const q = new URL(r.request().url()).searchParams;

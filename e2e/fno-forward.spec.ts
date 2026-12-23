@@ -35,6 +35,9 @@ async function open(page: Page, snap: unknown) {
   if (await x.isVisible()) await x.dispatchEvent("click");
   await page.getByRole("button", { name: "Bull call spread", exact: true }).click();
   await page.waitForTimeout(700);
+  // on a phone the market fields (and the note under them) are behind one line that says what they hold: open it
+  const inputs = page.getByTestId("fno-inputs-toggle");
+  if ((await inputs.isVisible()) && (await inputs.getAttribute("aria-expanded")) === "false") await inputs.click();
 }
 
 for (const [name, vp, mobile] of [["a wide screen", { width: 1280, height: 900 }, false], ["a phone", { width: 390, height: 844 }, true]] as const) {

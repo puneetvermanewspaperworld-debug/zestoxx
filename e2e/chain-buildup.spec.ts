@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { simulateChain, type ChainRow, type OptionChain, type OptionLeg } from "../lib/options";
-import { account, openApp, phone } from "./action-helpers";
+import { account, openApp, phone, visitUnderlying } from "./action-helpers";
 import { legacyLook } from "./legacy-look";
 
 /**
@@ -39,6 +39,7 @@ function crafted(expiry = EXPIRIES[0], source: "live" | "simulated" = "live"): O
 
 async function open(page: Page, w: number, h: number, chain: (e: string) => OptionChain | null = crafted, extra?: (p: Page) => Promise<void>) {
   await page.setViewportSize({ width: w, height: h });
+  await visitUnderlying(page, "RELIANCE"); // (the chain under test is RELIANCE's: the screen opens on the Nifty 50 until one is picked)
   await openApp(page, "/app/options", account(), async (p) => {
     await p.route("**/api/options-chain**", (r) => {
       const c = chain(new URL(r.request().url()).searchParams.get("expiry") ?? EXPIRIES[0]);

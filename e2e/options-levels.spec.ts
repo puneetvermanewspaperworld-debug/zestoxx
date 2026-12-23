@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { simulateChain, chainStats, type OptionChain } from "../lib/options";
 import { LEVELS_NOTE, NO_LEVEL_REASON, daysToExpiryAt, oiLevels, oiWindow } from "../lib/oi-levels";
-import { account, openApp, phone } from "./action-helpers";
+import { account, openApp, phone, visitUnderlying } from "./action-helpers";
 import { withTheme } from "./theme-helpers";
 
 /**
@@ -227,6 +227,7 @@ test.describe("the desktop strip", () => {
 
   test("a simulated chain's strip says Simulated, never Live", async ({ page }) => {
     // (the feed says it has no chain: the app then builds its own, and says so)
+    await visitUnderlying(page, "RELIANCE");
     await openApp(page, "/app/options", account(), async (p) => {
       await p.route("**/api/options-chain**", (r) => r.fulfill({ json: { source: "unavailable" } }));
       await p.route("**/api/option-expiries**", (r) => r.fulfill({ json: { source: "live", expiries: EXPIRIES, lot: 65 } }));

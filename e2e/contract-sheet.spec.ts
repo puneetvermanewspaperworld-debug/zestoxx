@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { simulateChain, atmRow, strikeIv, type OptionChain } from "../lib/options";
-import { account, openApp, phone } from "./action-helpers";
+import { account, openApp, phone, visitUnderlying } from "./action-helpers";
 
 /**
  * Tapping a Call or Put cell of the phone's chain opens the contract's sheet first (name, premium and change, Buy, Sell, View chart, and what the chain and
@@ -17,6 +17,7 @@ const liveQuote = { source: "live", ltp: 18.35, change: 2.1, changePct: 12.92, o
 
 async function open(page: Page, w: number, h: number, quote: unknown = { source: "unavailable" }, c: OptionChain | null = chain()) {
   await page.setViewportSize({ width: w, height: h });
+  await visitUnderlying(page, "RELIANCE"); // (the chain under test is RELIANCE's: the screen opens on the Nifty 50 until one is picked)
   await openApp(page, "/app/options", account(), async (p) => {
     await p.route("**/api/options-chain**", (r) => r.fulfill({ json: c ?? { source: "unavailable" } }));
     await p.route("**/api/option-quote**", (r) => r.fulfill({ json: quote }));

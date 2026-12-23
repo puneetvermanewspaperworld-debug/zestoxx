@@ -103,3 +103,11 @@ export async function recordAdded(page: Page) {
 
 export const sawAdded = (page: Page, text: RegExp, timeout = 15_000) =>
   expect.poll(() => page.evaluate(() => ((window as unknown as { __added?: string[] }).__added ?? []).join(" ")), { timeout, message: `the page never showed ${text}` }).toMatch(text);
+
+/**
+ * Start a page with an underlying already picked in the visit, as if it had been chosen on one of the three option pages (Buildup, Option chain, F&O
+ * analyzer) a moment before. Without it those pages open on the Nifty 50. Set before any page script runs.
+ */
+export async function visitUnderlying(page: Page, id: string): Promise<void> {
+  await page.addInitScript((v) => window.sessionStorage.setItem("zestoxx:underlying:visit", v), id);
+}
