@@ -145,7 +145,7 @@ export default function TimeRangeBar({
         <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           <Clock size={13} /> Time window
         </span>
-        <div role="group" aria-label="Window length" className="flex max-w-full gap-1 overflow-x-auto rounded-lg border border-slate-200 p-0.5">
+        <div role="group" aria-label="Window length" data-testid="window-chips" className="flex max-w-full flex-wrap gap-1 rounded-lg border border-slate-200 p-0.5">
           <button
             type="button"
             aria-pressed={value.kind === "prev"}

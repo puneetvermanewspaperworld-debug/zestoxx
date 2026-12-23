@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useVisitUnderlying } from "@/lib/visit-underlying";
 import dynamic from "next/dynamic";
 import {
   TrendingUp,
@@ -73,6 +74,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
     quoteStateOf,
     quoteAtFor,
   } = useZestoxx();
+  const [, setVisitUnderlying] = useVisitUnderlying();
 
   // Keep the selected symbol in sync with the /app/trade/[symbol] route segment.
   useEffect(() => {
@@ -318,6 +320,7 @@ export default function TradeView({ symbol }: { symbol?: string }) {
               {sym.type !== "crypto" && (
                 <Link
                   href="/app/options"
+                  onClick={() => setVisitUnderlying(selected)}
                   className="flex items-center gap-1 rounded-md border border-primary-200 bg-primary-50/60 px-2 py-1.5 text-[11px] font-semibold text-primary-600 hover:bg-primary-50"
                 >
                   <SlidersHorizontal size={12} /> Option Chain

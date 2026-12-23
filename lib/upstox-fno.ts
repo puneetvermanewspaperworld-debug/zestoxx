@@ -1,5 +1,6 @@
 import {
   OPTION_UNDERLYINGS,
+  underlyingKey,
   fetchIndiaVixQuote,
   fetchLastTradeTime,
   fetchLastTradeTimes,
@@ -8,7 +9,7 @@ import {
   fetchQuotesBatch,
   fetchVixCloses,
 } from "./upstox";
-import { memoized } from "./upstox-movers";
+import { getUniverse, memoized } from "./upstox-movers";
 import { chainStats, simulateChain, type ChainRow, type OptionLeg } from "./options";
 import { UNDERLYINGS, lotFallback } from "./fno/lots";
 import { activeExpiries, classifySource, strikeGap, type FnoLeg, type FnoSnapshot } from "./fno/snapshot";
@@ -47,7 +48,8 @@ export function percentileOf(value: number, closes: number[]): number | null {
 
 /** `fresh`: the visitor found the chain too old beside the index quote, so it is fetched again now (the server allows that at most every 5 s per chain). */
 export async function liveSnapshot(token: string, underlying: string, expiry: string | null, opts: { fresh?: boolean } = {}): Promise<FnoSnapshot | null> {
-  const key = OPTION_UNDERLYINGS[underlying];
+  // a built-in underlying, else an F&O stock from the exchange's instrument list
+  const key = OPTION_UNDERLYINGS[underlying] ?? underlyingKey(underlying, (await getUniverse().catch(() => null))?.fnoStocks ?? []);
   if (!key) return null;
   // The feed's last update decides what has expired: an expiry whose 15:30 IST is not after it is over, even while the
   // exchange still lists it (after the close on expiry day, or on the morning after).

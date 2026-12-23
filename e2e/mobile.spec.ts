@@ -24,6 +24,9 @@ async function open(page: import("@playwright/test").Page, path: string, ready?:
   if (ready) await page.waitForSelector(ready, { timeout: 30_000 }).catch(() => {});
   await hydrated(page.getByTestId("app-content"), 5_000).catch(() => {}); // (the routes of this sweep that have no app shell are only looked at)
   await page.waitForTimeout(ready ? 3500 : 2500);
+  // the analyzer's market fields are behind one line on a phone (it says what they hold): this sweep looks at them open, as before
+  const inputs = page.getByTestId("fno-inputs-toggle");
+  if (await inputs.isVisible().catch(() => false)) if ((await inputs.getAttribute("aria-expanded")) === "false") await inputs.click();
 }
 
 for (const r of ROUTES) {
@@ -59,7 +62,7 @@ test("there is no running price ticker under the top bar", async ({ page }) => {
 });
 
 test("the top bar stays fully visible however the page is scrolled, and the page itself never scrolls", async ({ page }) => {
-  await open(page, "/app/fno", "#fno-und");
+  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
   await page.evaluate(() => {
     window.scrollTo(0, 5000);
     document.scrollingElement?.scrollTo(0, 5000);
@@ -78,7 +81,7 @@ test("the top bar stays fully visible however the page is scrolled, and the page
 });
 
 test("touching or scrolling past the payoff chart does not move the exit", async ({ page }) => {
-  await open(page, "/app/fno", "#fno-und");
+  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
   const keep = () =>
     page.evaluate(() => {
       const el = document.querySelector('[aria-label="What you keep"]') as HTMLElement | null;
@@ -111,7 +114,7 @@ const openFolds = async (page: Page) => {
 };
 
 test("the strike comparison shows at least three strikes at once", async ({ page }) => {
-  await open(page, "/app/fno", "#fno-und");
+  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
   await openFolds(page);
   const visible = await page.evaluate(() => {
     const t = document.querySelector('[aria-label="Strike comparison"] table') as HTMLElement;
@@ -122,7 +125,7 @@ test("the strike comparison shows at least three strikes at once", async ({ page
 });
 
 test("strike comparison has implied volatility, gamma and vega rows; the per-leg Greeks table fits with a pinned first column", async ({ page }) => {
-  await open(page, "/app/fno", "#fno-und");
+  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
   await openFolds(page);
   // rows in the strike comparison
   const labels = await page.evaluate(() => Array.from(document.querySelectorAll('[aria-label="Strike comparison"] tbody tr td:first-child')).map((td) => (td as HTMLElement).innerText.trim()));
@@ -144,7 +147,7 @@ test("strike comparison has implied volatility, gamma and vega rows; the per-leg
 });
 
 test("open-ended trades show a slope and a stress case, never 'Unlimited' or an index-at-zero maximum; a spread keeps its caps", async ({ page }) => {
-  await open(page, "/app/fno", "#fno-und");
+  await open(page, "/app/fno", "[data-testid=\"fno-picker\"]");
   const result = () => page.evaluate(() => (document.querySelector('[aria-label="Result"]') as HTMLElement).innerText);
   await page.getByRole("button", { name: "Long put" }).click();
   await page.waitForTimeout(800);

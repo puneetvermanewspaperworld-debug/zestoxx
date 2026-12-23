@@ -112,8 +112,6 @@ export default function OiChangeChart({
   const { strikes, maxAbs, spotIndex, overview: ov } = data;
   const n = strikes.length;
   const band = n === 2 * 12 + 1 ? "12 strikes each side of the money" : `${n} strikes around the money (up to 12 each side)`;
-  const callTotal = stateTotal(ov.calls);
-  const putTotal = stateTotal(ov.puts);
 
   const anyBar = maxAbs > 0;
   const scale = niceScale(
@@ -371,40 +369,68 @@ export default function OiChangeChart({
           has no state.
         </p>
       </div>
+    </section>
+  );
+}
 
-      <div data-testid="oi-overview" className="space-y-2">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Fig testid="oi-net-call" label="Net call OI change" value={ov.netCallOiChange == null ? "--" : fmtOiChange(ov.netCallOiChange)} sub={ov.callStrikes ? `${ov.callStrikes} strikes` : undefined} />
-          <Fig testid="oi-net-put" label="Net put OI change" value={ov.netPutOiChange == null ? "--" : fmtOiChange(ov.netPutOiChange)} sub={ov.putStrikes ? `${ov.putStrikes} strikes` : undefined} />
-          <Fig testid="oi-spot-fig" label="Spot" value={spotText(ov.spot)} sub="now" />
-          <Fig testid="oi-atm-fig" label="ATM strike" value={String(ov.atmStrike)} />
-          <Fig testid="oi-highest-call" label="Highest call OI" value={ov.levels?.call.top ? String(ov.levels.call.top.strike) : "--"} sub={ov.levels?.call.top ? levelRead(ov.levels.call.top) : NO_LEVEL_REASON} sub2={ov.levels?.call.second ? `Next ${ov.levels.call.second.strike} · ${levelRead(ov.levels.call.second)}` : undefined} tag={sourceTag ?? undefined} />
-          <Fig testid="oi-highest-put" label="Highest put OI" value={ov.levels?.put.top ? String(ov.levels.put.top.strike) : "--"} sub={ov.levels?.put.top ? levelRead(ov.levels.put.top) : NO_LEVEL_REASON} sub2={ov.levels?.put.second ? `Next ${ov.levels.put.second.strike} · ${levelRead(ov.levels.put.second)}` : undefined} tag={sourceTag ?? undefined} />
-        </div>
 
+/** What the page hands every part of the chart: the rows of the strikes near the money for the window shown, the spot, and how the highest call and put OI are read. */
+interface OiParts {
+  rows: ChainRow[];
+  spot: number;
+  levelRule: LevelRule;
+  /** where the figures come from (Live, Simulated, Market closed), shown beside the highest open interest */
+  sourceTag?: string | null;
+}
+
+/** The figures under the chart's title: the net call and put open interest change, the spot, the at-the-money strike and the strikes with the most call and put open interest. */
+export function OiOverviewCards({ rows, spot, levelRule, sourceTag = null }: OiParts) {
+  const data = useMemo(() => oiChangeChart(rows, spot, BAND, levelRule), [rows, spot, levelRule]);
+  if (!data) return null;
+  const { overview: ov } = data;
+  return (
+    <div data-testid="oi-overview" className="space-y-2">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <Fig testid="oi-net-call" label="Net call OI change" value={ov.netCallOiChange == null ? "--" : fmtOiChange(ov.netCallOiChange)} sub={ov.callStrikes ? `${ov.callStrikes} strikes` : undefined} />
+      <Fig testid="oi-net-put" label="Net put OI change" value={ov.netPutOiChange == null ? "--" : fmtOiChange(ov.netPutOiChange)} sub={ov.putStrikes ? `${ov.putStrikes} strikes` : undefined} />
+      <Fig testid="oi-spot-fig" label="Spot" value={spotText(ov.spot)} sub="now" />
+      <Fig testid="oi-atm-fig" label="ATM strike" value={String(ov.atmStrike)} />
+      <Fig testid="oi-highest-call" label="Highest call OI" value={ov.levels?.call.top ? String(ov.levels.call.top.strike) : "--"} sub={ov.levels?.call.top ? levelRead(ov.levels.call.top) : NO_LEVEL_REASON} sub2={ov.levels?.call.second ? `Next ${ov.levels.call.second.strike} · ${levelRead(ov.levels.call.second)}` : undefined} tag={sourceTag ?? undefined} />
+      <Fig testid="oi-highest-put" label="Highest put OI" value={ov.levels?.put.top ? String(ov.levels.put.top.strike) : "--"} sub={ov.levels?.put.top ? levelRead(ov.levels.put.top) : NO_LEVEL_REASON} sub2={ov.levels?.put.second ? `Next ${ov.levels.put.second.strike} · ${levelRead(ov.levels.put.second)}` : undefined} tag={sourceTag ?? undefined} />
+    </div>
+    </div>
+  );
+}
+
+/** How many contracts are in each buildup state, calls and puts, and how many of the strikes counted were classified. */
+export function OiStatesTable({ rows, spot, levelRule }: OiParts) {
+  const data = useMemo(() => oiChangeChart(rows, spot, BAND, levelRule), [rows, spot, levelRule]);
+  if (!data) return null;
+  const { overview: ov } = data;
+  const callTotal = stateTotal(ov.calls);
+  const putTotal = stateTotal(ov.puts);
+  return (
         <div data-testid="oi-states" className="overflow-hidden rounded-lg border border-slate-200 bg-surface">
-          <div className="grid grid-cols-[1fr_56px_56px] border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            <span>Contracts in each state</span>
-            <span className="text-right">Calls</span>
-            <span className="text-right">Puts</span>
+        <div className="grid grid-cols-[1fr_56px_56px] border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          <span>Contracts in each state</span>
+          <span className="text-right">Calls</span>
+          <span className="text-right">Puts</span>
+        </div>
+        {BUILDUP_ORDER.map((k) => (
+          <div key={k} data-testid={`oi-state-${k}`} className="grid min-h-[30px] grid-cols-[1fr_56px_56px] items-center border-b border-slate-100 px-3 text-[12px] last:border-b-0">
+            <span className="flex items-center gap-1.5 text-slate-700">
+              <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: `rgb(${tintRgb(k)} / 0.92)` }} aria-hidden />
+              {BUILDUP_META[k].label}
+            </span>
+            <span data-testid={`oi-state-${k}-calls`} className="text-right font-mono font-semibold text-slate-900">{ov.calls[k]}</span>
+            <span data-testid={`oi-state-${k}-puts`} className="text-right font-mono font-semibold text-slate-900">{ov.puts[k]}</span>
           </div>
-          {BUILDUP_ORDER.map((k) => (
-            <div key={k} data-testid={`oi-state-${k}`} className="grid min-h-[30px] grid-cols-[1fr_56px_56px] items-center border-b border-slate-100 px-3 text-[12px] last:border-b-0">
-              <span className="flex items-center gap-1.5 text-slate-700">
-                <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: `rgb(${tintRgb(k)} / 0.92)` }} aria-hidden />
-                {BUILDUP_META[k].label}
-              </span>
-              <span data-testid={`oi-state-${k}-calls`} className="text-right font-mono font-semibold text-slate-900">{ov.calls[k]}</span>
-              <span data-testid={`oi-state-${k}-puts`} className="text-right font-mono font-semibold text-slate-900">{ov.puts[k]}</span>
-            </div>
-          ))}
-          <div className="grid min-h-[28px] grid-cols-[1fr_56px_56px] items-center border-t border-slate-200 bg-slate-50 px-3 text-[11px] text-slate-500">
-            <span>Classed of the strikes counted</span>
-            <span className="text-right font-mono">{callTotal}/{ov.callStrikes}</span>
-            <span className="text-right font-mono">{putTotal}/{ov.putStrikes}</span>
-          </div>
+        ))}
+        <div className="grid min-h-[28px] grid-cols-[1fr_56px_56px] items-center border-t border-slate-200 bg-slate-50 px-3 text-[11px] text-slate-500">
+          <span>Strikes classified</span>
+          <span className="text-right font-mono">{callTotal}/{ov.callStrikes}</span>
+          <span className="text-right font-mono">{putTotal}/{ov.putStrikes}</span>
         </div>
       </div>
-    </section>
   );
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { upstoxToken } from "@/lib/upstox";
-import { memoized } from "@/lib/upstox-movers";
+import { getUniverse, memoized } from "@/lib/upstox-movers";
 import { cacheControlFor, freshMemo } from "@/lib/fresh";
 import { liveSnapshot, simulatedSnapshot } from "@/lib/upstox-fno";
 import { UNDERLYING_IDS } from "@/lib/fno/lots";
@@ -44,7 +44,12 @@ async function indexPEFor(underlying: string, spot: number): Promise<IndexPE | n
 export async function GET(request: Request) {
   const p = new URL(request.url).searchParams;
   const u = (p.get("u") ?? "NIFTY").toUpperCase();
-  if (!UNDERLYING_IDS.includes(u)) return NextResponse.json({ error: "unknown underlying" }, { status: 400 });
+  // the built-in ones, or any stock on the exchange's F&O list (the analyzer can look at any of them; a stock with no live chain has no snapshot, never an invented one)
+  if (!UNDERLYING_IDS.includes(u)) {
+    if (!/^[A-Z0-9&-]{1,20}$/.test(u)) return NextResponse.json({ error: "unknown underlying" }, { status: 400 });
+    const listed = (await getUniverse().catch(() => null))?.fnoStocks ?? [];
+    if (!listed.some((s) => s.symbol === u)) return NextResponse.json({ error: "unknown underlying" }, { status: 400 });
+  }
   const expiryParam = p.get("expiry");
   if (expiryParam !== null && !/^\d{4}-\d{2}-\d{2}$/.test(expiryParam)) {
     return NextResponse.json({ error: "bad expiry" }, { status: 400 });

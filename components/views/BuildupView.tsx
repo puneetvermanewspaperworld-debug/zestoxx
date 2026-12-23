@@ -5,7 +5,9 @@ import React, { useMemo, useRef, useState } from "react";
 import { CircleHelp, X } from "lucide-react";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import OptionsStatsStrip from "@/components/OptionsStatsStrip";
-import OiChangeChart from "@/components/OiChangeChart";
+import OiChangeChart, { OiOverviewCards, OiStatesTable } from "@/components/OiChangeChart";
+import UnderlyingPicker from "@/components/UnderlyingPicker";
+import { optionName, useVisitUnderlying } from "@/lib/visit-underlying";
 import { BADGE_BG, BADGE_TEXT, tintRgb } from "@/components/buildup-style";
 import TimeRangeBar from "@/components/TimeRangeBar";
 import { useZestoxx } from "@/components/ZestoxxProvider";
@@ -32,13 +34,6 @@ import {
   type LegBuildup,
 } from "@/lib/options";
 
-const INDEXES = [
-  { id: "NIFTY", label: "NIFTY" },
-  { id: "BANKNIFTY", label: "BANK NIFTY" },
-  { id: "FINNIFTY", label: "FINNIFTY" },
-  { id: "MIDCPNIFTY", label: "MIDCPNIFTY" },
-] as const;
-
 type Basis = "contracts" | "oi";
 
 /** What the chart, the overview, the summary and the table are showing: one set of strikes and the words that say what they cover. */
@@ -55,6 +50,8 @@ interface View {
 
 /** Spot used only to seed the simulation when Upstox isn't answering: the real index prices when there are some; 0 (the underlying's fixed example level is used) when there are none. */
 function fallbackSpot(id: string, live: Record<string, number>): number {
+  // a stock (or any other underlying): its own live price, or nothing
+  if (id !== "NIFTY" && id !== "BANKNIFTY" && id !== "FINNIFTY" && id !== "MIDCPNIFTY") return live[id] > 0 ? live[id] : 0;
   const nifty = live.NIFTY50 > 0 ? live.NIFTY50 : 0;
   if (id === "NIFTY") return nifty;
   if (id === "BANKNIFTY") return live.BANKNIFTY > 0 ? live.BANKNIFTY : nifty * 2.1;
@@ -324,7 +321,9 @@ function Summary({
 
 export default function BuildupView() {
   const { live } = useZestoxx();
-  const [index, setIndex] = useState<(typeof INDEXES)[number]["id"]>("NIFTY");
+  // the underlying of this visit, the same on Buildup, the Option chain and the F&O analyzer (the Nifty 50 until one is picked)
+  const [visit] = useVisitUnderlying();
+  const index = optionName(visit);
   const [expiryFor, setExpiryFor] = useState<Record<string, string>>({});
   const [basis, setBasis] = useState<Basis>("contracts");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -385,10 +384,7 @@ export default function BuildupView() {
     setLeftBehind(shown);
     setRange(next);
   };
-  const changeIndex = (id: (typeof INDEXES)[number]["id"]) => {
-    setLeftBehind(null);
-    setIndex(id);
-  };
+  const changeIndex = () => setLeftBehind(null);
   const changeExpiry = (e: string) => {
     setLeftBehind(null);
     setExpiryFor((m) => ({ ...m, [index]: e }));
@@ -430,22 +426,9 @@ export default function BuildupView() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
-          <div role="tablist" aria-label="Index" className="flex flex-wrap gap-1 rounded-lg border border-slate-200 p-0.5">
-            {INDEXES.map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={index === t.id}
-                onClick={() => changeIndex(t.id)}
-                className={
-                  "rounded-md px-3 py-1.5 text-[12px] font-medium " +
-                  (index === t.id ? "bg-primary text-on-primary" : "text-slate-500 hover:text-slate-900")
-                }
-              >
-                {t.label}
-              </button>
-            ))}
+        <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4">
+          <div className="min-w-0 flex-1 basis-[240px]">
+            <UnderlyingPicker onPick={changeIndex} />
           </div>
           {chain && (
             <select
@@ -468,6 +451,8 @@ export default function BuildupView() {
         ) : (
           <div className="space-y-6 p-4">
             <OptionsStatsStrip chain={chain} readAt={readAt} />
+
+            {shown && !(windowed && win?.source === "unavailable") && <OiOverviewCards rows={shown.rows} spot={chain.spot} levelRule={levelRule} sourceTag={sourceTag} />}
 
             {shown && !(windowed && win?.source === "unavailable") && (
               <OiChangeChart
@@ -549,6 +534,8 @@ export default function BuildupView() {
                     </div>
                   )}
                 </section>
+
+                {shown && <OiStatesTable rows={shown.rows} spot={chain.spot} levelRule={levelRule} />}
 
                 {grid.length > 0 && <Heatmap grid={grid} maxOi={maxOi} since={sinceLabel} />}
               </div>

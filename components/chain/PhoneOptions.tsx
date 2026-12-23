@@ -11,6 +11,7 @@ import { typeOf } from "@/lib/symbols";
 import ChainView from "./ChainView";
 import ContractSheet from "./ContractSheet";
 import UnderlyingSearch, { type QuoteOf } from "./UnderlyingSearch";
+import { useVisitUnderlying } from "@/lib/visit-underlying";
 
 /**
  * The option chain on a phone, as a full screen like the action screens: no brand bar, cookie notice or tab bar (see AppShell), so the table
@@ -18,11 +19,14 @@ import UnderlyingSearch, { type QuoteOf } from "./UnderlyingSearch";
  * and the expiry; under it the chain (see ChainView). Tapping a Call or Put cell opens the Buy/Sell screen for that contract.
  */
 export default function PhoneOptions() {
-  const { selected, setSelected, price, sym, live, chgFor, hasFeedQuote, prevCloseFor } = useZestoxx();
+  const { setSelected, live, chgFor, hasFeedQuote, prevCloseFor } = useZestoxx();
+  // the underlying of this visit: the Nifty 50 until one is picked here, on Buildup or on the F&O analyzer; never one remembered from an earlier visit
+  const [selected, setVisit] = useVisitUnderlying();
+  const price = live[selected] > 0 ? live[selected] : 0;
+  const isCrypto = typeOf(selected) === "crypto";
   // the contract whose sheet is open: its strike and type, tied to the chain it was tapped in
   const [picked, setPicked] = useState<{ underlying: string; expiry: string; strike: number; type: "CE" | "PE" } | null>(null);
   const router = useRouter();
-  const isCrypto = sym.type === "crypto";
 
   // each underlying has its own expiries, so the choice is kept per underlying; none chosen is the nearest
   const [expiryFor, setExpiryFor] = useState<Record<string, string>>({});
@@ -43,7 +47,7 @@ export default function PhoneOptions() {
       <button type="button" onClick={back} aria-label="Back" data-testid="chain-back" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700">
         <ArrowLeft size={20} aria-hidden />
       </button>
-      <UnderlyingSearch selected={selected} quoteOf={quoteOf} typeOf={typeOf} onPick={(id) => setSelected(id)} />
+      <UnderlyingSearch selected={selected} quoteOf={quoteOf} typeOf={typeOf} onPick={(id) => (setSelected(id), setVisit(id))} chips />
       {chain && (
         <select
           aria-label="Expiry"

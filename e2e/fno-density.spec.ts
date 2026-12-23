@@ -33,6 +33,9 @@ async function open(page: Page, w: number, h: number) {
   if (await x.isVisible()) await x.click();
   await page.getByRole("button", { name: "Iron condor", exact: true }).click();
   await page.waitForTimeout(700);
+  // on a phone the market fields are behind one line that says what they hold: open it
+  const toggle = page.getByTestId("fno-inputs-toggle");
+  if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
 }
 const FOLDS = ["Premium and limits", "Greeks", "Profit grid", "Strike comparison"];
 const fold = (page: Page, label: string) => page.locator(`button[data-fold="${label}"]`);
@@ -81,7 +84,8 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       expect(await page.inputValue("#fno-step")).toBe("50");
       // the main fields stay in view without it: underlying, expiry, price, days, VIX and the exit style
       await fold(page, "Costs and assumptions").click();
-      for (const id of ["fno-und", "fno-exp", "fno-spot", "fno-dte", "fno-iv"]) await expect(page.locator(`#${id}`)).toBeVisible();
+      await expect(page.getByTestId("fno-picker")).toBeVisible(); // the underlying: the shared picker (it replaced the dropdown)
+      for (const id of ["fno-exp", "fno-spot", "fno-dte", "fno-iv"]) await expect(page.locator(`#${id}`)).toBeVisible();
       await expect(page.getByRole("group", { name: "Exit style" })).toBeVisible();
     });
 

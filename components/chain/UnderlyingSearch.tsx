@@ -20,7 +20,15 @@ const BUILT_IN = SYMBOLS.filter((s) => s.type !== "crypto").map((s) => ({ symbol
  * that searches every stock and index that has options (the exchange's instrument list, through /api/watchlist-search?options=1), with the
  * built-in ones to hand before anything is typed. A result shows its price and change when the app has them.
  */
-export default function UnderlyingSearch({ selected, quoteOf, typeOf, onPick }: { selected: string; quoteOf: (symbol: string) => QuoteOf; typeOf: (symbol: string) => AssetType; onPick: (symbol: string) => void }) {
+/** the four indices as quick choices, above the results of the full-screen chain's search */
+const QUICK = [
+  { id: "NIFTY50", label: "NIFTY 50" },
+  { id: "BANKNIFTY", label: "BANK NIFTY" },
+  { id: "FINNIFTY", label: "FINNIFTY" },
+  { id: "MIDCPNIFTY", label: "MIDCPNIFTY" },
+] as const;
+
+export default function UnderlyingSearch({ selected, quoteOf, typeOf, onPick, inline = false, chips = false }: { selected: string; quoteOf: (symbol: string) => QuoteOf; typeOf: (symbol: string) => AssetType; onPick: (symbol: string) => void; inline?: boolean; chips?: boolean }) {
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<{ symbol: string; name: string }[] | null>(null);
@@ -93,7 +101,16 @@ export default function UnderlyingSearch({ selected, quoteOf, typeOf, onPick }: 
           <X size={16} aria-hidden />
         </button>
       </div>
-      <ul data-testid="chain-results" className="fixed inset-x-0 top-[var(--chain-head-h,56px)] z-50 max-h-[calc(100dvh-64px)] overflow-y-auto border-y border-slate-200 bg-surface shadow-md">
+      <ul data-testid="chain-results" className={inline ? "absolute inset-x-0 top-full z-50 mt-1 max-h-[min(60dvh,420px)] overflow-y-auto rounded-lg border border-slate-200 bg-surface shadow-md" : "fixed inset-x-0 top-[var(--chain-head-h,56px)] z-50 max-h-[calc(100dvh-64px)] overflow-y-auto border-y border-slate-200 bg-surface shadow-md"}>
+        {chips && (
+          <li className="flex flex-wrap gap-1.5 border-b border-slate-100 px-3 py-2" data-testid="chain-quick">
+            {QUICK.map((q) => (
+              <button key={q.id} type="button" data-compact data-testid={`chain-quick-${q.id}`} onClick={() => pick(q.id)} className={"min-h-[36px] rounded-full border px-3 text-[12px] font-medium " + (selected === q.id ? "border-primary-300 bg-primary-50 text-primary-700" : "border-slate-200 bg-surface text-slate-600")}>
+                {q.label}
+              </button>
+            ))}
+          </li>
+        )}
         {shown.length === 0 && <li className="px-3 py-3 text-[13px] text-slate-500">Nothing with options matches that.</li>}
         {shown.map((r) => {
           const quote = quoteOf(r.symbol);

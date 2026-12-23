@@ -7,7 +7,9 @@ import WatchlistOptionsToggle from "@/components/WatchlistOptionsToggle";
 import OptionOrderSheet from "@/components/OptionOrderSheet";
 import OptionsStatsStrip from "@/components/OptionsStatsStrip";
 import { useZestoxx } from "@/components/ZestoxxProvider";
-import { SYMBOLS } from "@/lib/symbols";
+import { SYMBOL_MAP, typeOf } from "@/lib/symbols";
+import UnderlyingPicker from "@/components/UnderlyingPicker";
+import { useVisitUnderlying } from "@/lib/visit-underlying";
 import { fmt, fmtIsoDate, istDateString } from "@/lib/helpers";
 import { useOptionChain } from "@/lib/useOptionChain";
 import { atmContract } from "@/lib/sell-shortcut";
@@ -21,9 +23,13 @@ export default function OptionsView() {
 }
 
 function DesktopOptionsView() {
-  const { selected, sym, price, setSelected } = useZestoxx();
-  const eligible = SYMBOLS.filter((s) => s.type !== "crypto");
-  const isCrypto = sym.type === "crypto";
+  const { live } = useZestoxx();
+  // the underlying of this visit: the Nifty 50 until one is picked here, on Buildup or on the F&O analyzer; never one remembered from an earlier visit
+  const [selected] = useVisitUnderlying();
+  const price = live[selected] > 0 ? live[selected] : 0;
+  const symType = typeOf(selected);
+  const symName = SYMBOL_MAP[selected]?.name ?? selected;
+  const isCrypto = symType === "crypto";
 
   // Chosen expiry per underlying — each has its own calendar, so one shared value
   // would be invalid the moment you switch symbols. null = nearest.
@@ -61,25 +67,14 @@ function DesktopOptionsView() {
             </h2>
             <p className="flex flex-wrap items-center gap-2 text-[12px] text-slate-400">
               <span>
-                {sym.name} · Spot {fmt(chain?.spot ?? price, sym.type)}
+                {symName} · Spot {fmt(chain?.spot ?? price, symType)}
               </span>
               {chain && <DataBadge source={chain.source === "live" ? "live" : "sim"} />}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1 rounded-md border border-slate-200 p-0.5">
-              {eligible.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setSelected(s.id)}
-                  className={
-                    "rounded px-2.5 py-1 text-[11.5px] font-medium " +
-                    (selected === s.id ? "bg-primary text-on-primary" : "text-slate-500 hover:text-slate-900")
-                  }
-                >
-                  {s.id}
-                </button>
-              ))}
+            <div className="w-[min(100%,320px)]">
+              <UnderlyingPicker />
             </div>
             {chain && (
               <select

@@ -2,6 +2,8 @@
 
 import React, { useMemo } from "react";
 import Fold from "@/components/fno/Fold";
+import RiskReward from "@/components/fno/RiskReward";
+import { entryOf } from "@/lib/risk-reward";
 import type { Market, PreparedLeg, StaticResult } from "@/lib/fno/engine";
 import { TONE_CLASS, nf, rs, tone } from "@/lib/fno/format";
 import { grossLimits, legWords, premiumSummary, sourceWords } from "@/lib/fno/premium";
@@ -14,6 +16,7 @@ import { grossLimits, legWords, premiumSummary, sourceWords } from "@/lib/fno/pr
 export default function PremiumFold({ P, m, st, card }: { P: PreparedLeg[]; m: Market; st: StaticResult; card: string }) {
   const sum = useMemo(() => premiumSummary(P), [P]);
   const lim = useMemo(() => grossLimits(P, m, st), [P, m, st]);
+  const position = useMemo(() => entryOf(sum.legs, sum.net), [sum]);
   if (sum.legs.length === 0) return null;
   const row = (label: React.ReactNode, value: React.ReactNode, o: { testId?: string; cls?: string; strong?: boolean } = {}) => (
     <tr className={"border-t border-slate-100 " + (o.strong ? "font-semibold" : "")}>
@@ -58,6 +61,13 @@ export default function PremiumFold({ P, m, st, card }: { P: PreparedLeg[]; m: M
           </tbody>
         </table>
         {sum.futures > 0 && <p className="mt-1.5 text-[11px] text-slate-500">A futures leg has no premium, so it is not in these lines.</p>}
+        {position ? (
+          <RiskReward key={`${position.side}:${position.entry.toFixed(4)}:${position.qty}`} entry={position.entry} qty={position.qty} side={position.side} />
+        ) : (
+          <p data-testid="rr-none" className="mt-3 border-t border-slate-200 pt-2 text-[11.5px] leading-snug text-slate-500">
+            Risk and reward needs one entry price: its legs have different quantities, or the premium paid and received cancel out, so there is no single price to put a stop-loss and a target against.
+          </p>
+        )}
       </div>
     </Fold>
   );

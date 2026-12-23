@@ -27,7 +27,9 @@ import {
 import type { OptType } from "@/lib/fno/pricing";
 import { explain, slopeText } from "@/lib/fno/explain";
 import { TONE_CLASS, compact, gammaStr, nf, pct, pointWord, rs, rsS, tone } from "@/lib/fno/format";
-import { UNDERLYINGS, UNDERLYING_IDS } from "@/lib/fno/lots";
+import { UNDERLYINGS } from "@/lib/fno/lots";
+import UnderlyingPicker from "@/components/UnderlyingPicker";
+import { appId, optionName, useVisitUnderlying } from "@/lib/visit-underlying";
 import { expiresToday, quoteFromSnapshot, snapshotForward, type FnoSource } from "@/lib/fno/snapshot";
 import { resolveValuation, whyManual } from "@/lib/indexpe/valuation";
 import type { IndexPE } from "@/lib/indexpe/types";
@@ -174,13 +176,16 @@ const saveMode = (mode: PriceMode) => {
 /* ------------------------------------------------------------------ view ---- */
 
 export default function FnoView() {
-  const [und, setUnd] = useState("NIFTY");
+  // the underlying of this visit (the Nifty 50 until one is picked here, on Buildup or on the Option chain), under the analyzer's own names
+  const [visit] = useVisitUnderlying();
+  const und = optionName(visit);
   const [expiry, setExpiry] = useState<string | null>(null);
   const { snap, loading, feedLost, updating } = useFnoSnapshot(und, expiry);
   // `feed` is the latest answer and keeps refreshing in the background. The analysis is priced from `fz.snap`, one snapshot
   // held still until the user acts (Update to live prices, a trade edit, another expiry or underlying), so no number moves under them.
   const feed = snap && snap.underlying === und ? snap : null;
-  const info = UNDERLYINGS[und];
+  // a built-in underlying has its own table entry; any other F&O stock is a stock, with the exchange's lot and the chain's strike gap
+  const info = UNDERLYINGS[und] ?? { name: appId(und), lot: snap?.lot ?? 1, step: snap?.step ?? 1, sampleSpot: 0, kind: "stock" as const };
 
   const [fz, dispatch] = useReducer(freezeReducer, undefined, () => ({ ...initialFreeze, mode: readMode() }));
   // Take the first snapshot, and a fresh one for a different contract; the same contract refreshing changes nothing.
@@ -228,6 +233,8 @@ export default function FnoView() {
   const [cmp, setCmp] = useState<CmpState>({ dir: "CE", risk: 15000, hold: "half", mode: "lot" });
   // phone: the costs and assumptions and the notes about the feed are behind a tap
   const [costsOpen, setCostsOpen] = useState(false);
+  // on a phone the market and cost fields are behind one line that says what they hold, so the first screen shows the results; a wide screen shows them all
+  const [inputsOpen, setInputsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [ctx, setCtx] = useState<CtxInputs>({ bond: 6.5 });
 
@@ -248,8 +255,7 @@ export default function FnoView() {
   const comparison = useMemo(() => (ok && market ? compareStrikes(market, cmpState.dir, cmpState.risk, cmpState.hold, quote) : null), [ok, market, cmpState, quote]);
 
   // ---- handlers
-  const changeUnderlying = (u: string) => {
-    setUnd(u);
+  const changeUnderlying = () => {
     setExpiry(null);
     dispatch({ type: "reset" });
     setExitSpotRaw(null);
@@ -283,6 +289,9 @@ export default function FnoView() {
     <div className="mx-auto max-w-6xl space-y-3 max-md:-mx-3 max-md:-mt-3 max-md:space-y-0 max-md:bg-surface max-md:px-3 max-md:pt-3">
       {/* header */}
       <div className={card + " max-md:border-t-0 max-md:pt-0"}>
+        <div className="mb-3 max-w-md" data-testid="fno-picker">
+          <UnderlyingPicker onPick={changeUnderlying} />
+        </div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="font-display text-[17px] font-semibold text-slate-900 max-md:text-[15px]">F&amp;O Analyzer</h1>
@@ -367,13 +376,17 @@ export default function FnoView() {
         <>
           {/* market + costs */}
           <section aria-label="Market" className={card}>
+            <button type="button" data-testid="fno-inputs-toggle" aria-expanded={inputsOpen} onClick={() => setInputsOpen((v) => !v)} className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left md:hidden">
+              <span className="min-w-0">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Your inputs</span>
+                <span data-testid="fno-inputs-summary" className="block truncate text-[13px] font-medium text-slate-900">
+                  {name} · {fmtIsoDate(live.expiry)} · {Math.round(market.spot * 100) / 100}
+                </span>
+              </span>
+              <span aria-hidden className={"inline-block shrink-0 text-slate-500 transition-transform " + (inputsOpen ? "rotate-180" : "")}>⌄</span>
+            </button>
+            <div data-testid="fno-inputs" className={inputsOpen ? "max-md:mt-2" : "max-md:hidden"}>
             <div className="grid grid-cols-2 gap-3 max-md:flex max-md:flex-col max-md:gap-0 md:grid-cols-4">
-              <div className={row}>
-                <label htmlFor="fno-und" className={rowLabel}>Underlying</label>
-                <select id="fno-und" value={und} onChange={(e) => changeUnderlying(e.target.value)} className={inputCls + " font-sans" + rowControl}>
-                  {UNDERLYING_IDS.map((u) => <option key={u} value={u}>{UNDERLYINGS[u].name}</option>)}
-                </select>
-              </div>
               <div className={row}>
                 <label htmlFor="fno-exp" className={rowLabel}>Expiry</label>
                 <select
@@ -434,6 +447,7 @@ export default function FnoView() {
               Every field is editable — type your broker’s numbers over the feed and the badge turns to Manual.
               {live.pcr != null && <> Put-call ratio (OI) {live.pcr.toFixed(2)}.</>}
             </p>
+            </div>
           </section>
 
           {/* strategy */}

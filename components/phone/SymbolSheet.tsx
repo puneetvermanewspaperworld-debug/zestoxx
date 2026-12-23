@@ -11,6 +11,7 @@ import { fmt, fmtFor, fmtSigned } from "@/lib/helpers";
 import { SYMBOL_MAP } from "@/lib/symbols";
 import { NO_RECENT_TRADES, NO_TRADES_NOTE, isChartableId, isTradableId } from "@/lib/dynamic-symbols";
 import { useWatchSymbols } from "@/components/useWatchSymbols";
+import { useVisitUnderlying } from "@/lib/visit-underlying";
 import QuoteAge from "@/components/QuoteAge";
 import { useExpiryToday } from "@/lib/useWatchlist";
 import { DEPTH_NOT_AVAILABLE, DEPTH_WHEN_OPEN } from "@/lib/depth-state";
@@ -73,6 +74,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
   const noTrades = state === "none";
   const type = quote.type;
   const { openAction } = useAction();
+  const [, setVisitUnderlying] = useVisitUnderlying();
   const [alerting, setAlerting] = useState(false); // the one alert setup screen (a price level saved with the account, or a move, an average cross, RSI or a breakout kept on this device)
   const expiryToday = useExpiryToday(symbol === "NIFTY50" || symbol === "BANKNIFTY" ? symbol : "NIFTY50");
   const showExpiry = (symbol === "NIFTY50" || symbol === "BANKNIFTY") && expiryToday === true;
@@ -140,7 +142,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
           <div className="mt-1 flex h-11 items-center justify-between">
             <ActionButton icon={<BarChart3 size={16} aria-hidden />} label="View chart" testId="sheet-chart" disabled={!chartListed} onClick={() => (setSelected(symbol), router.push(`/app/trade/${symbol}`))} />
             <ActionButton icon={<CandlestickChart size={16} aria-hidden />} label="Technicals" testId="sheet-technicals" disabled={!chartListed} onClick={() => router.push(`/app/technicals/${encodeURIComponent(symbol)}`)} />
-            <ActionButton icon={<SlidersHorizontal size={16} aria-hidden />} label="Option chain" testId="sheet-chain" disabled={!OPTION_CHAIN_SYMBOLS.has(symbol)} onClick={() => (setSelected(symbol), router.push("/app/options"))} />
+            <ActionButton icon={<SlidersHorizontal size={16} aria-hidden />} label="Option chain" testId="sheet-chain" disabled={!OPTION_CHAIN_SYMBOLS.has(symbol)} onClick={() => (setSelected(symbol), setVisitUnderlying(symbol), router.push("/app/options"))} />
           </div>
           <div className="my-[var(--link-gap)] h-px bg-slate-200" />
           <div className="flex h-11 items-center justify-between">
