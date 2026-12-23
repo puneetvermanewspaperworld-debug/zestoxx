@@ -9,7 +9,7 @@ import type { Ramp } from "./color";
  *   Fresh green #2EBD6B   confirmations and secondary buttons.         It carries CHARCOAL text (6.8:1).
  *   Golden yellow #FFC93C badges, offers, small highlights.            Always charcoal text.
  *   Charcoal #1E1E24      headings and body text; the dark-mode page.
- *   Warm white #FFF8F2    the light-mode page.
+ *   Warm white #FFF8F2    the light text on a dark fill, and the dark mode's text (the light-mode PAGE is plain white, see PAGE below).
  *   Grey #8A8A94          borders, dividers, disabled states: never small text (3.25:1 on the page).
  *   Error red #E5484D
  * Orange, green and red are too light to be TEXT on the warm page (2.7, 2.3, 3.7:1), so each has a text step that is darker (primaryText,
@@ -43,8 +43,11 @@ export const BRAND = {
 
 /** What bg-white was: a card, a sheet, a menu. */
 export const SURFACE: Record<Mode, string> = { light: "#FFFFFF", dark: BRAND.card };
-/** The page (slate-50) in each mode. */
-export const PAGE: Record<Mode, string> = { light: BRAND.warmWhite, dark: BRAND.charcoal };
+/**
+ * The page (slate-50) in each mode. The light look's page is plain white, and so is every surface in it (SURFACE.light): a card is told from the page by its thin
+ * border, never by a tint. The neutrals around it (LIGHT_SLATE) are very light greys with no warm cast. This is the one place the light page is set.
+ */
+export const PAGE: Record<Mode, string> = { light: "#FFFFFF", dark: BRAND.charcoal };
 
 /**
  * The semantic tokens, by the names the screens use. Every text token reaches 4.5:1 on the page, on a card and (where it is used on one) on its own
@@ -104,8 +107,8 @@ export const THEME: Record<Mode, SemanticTokens> = {
     primary: BRAND.orange, primaryHover: "#E76015", primaryPressed: "#E25B0A", onPrimary: BRAND.charcoal, primaryText: "#B74701", primaryTint: "#FFE7D8",
     secondary: BRAND.green, secondaryHover: "#1FA55B", secondaryPressed: "#209954", onSecondary: BRAND.charcoal, secondaryText: "#157B42", secondaryTint: "#E4F0E0",
     accent: BRAND.gold, accentHover: "#DFAE29", accentPressed: "#C29514", onAccent: BRAND.charcoal, accentText: "#876813", accentTint: "#FFEEC9",
-    background: BRAND.warmWhite, surface: "#FFFFFF", textPrimary: BRAND.charcoal, textSecondary: "#5B5B66",
-    border: BRAND.grey, divider: "#EBE2DA", disabled: "#B9B3AE",
+    background: PAGE.light, surface: SURFACE.light, textPrimary: BRAND.charcoal, textSecondary: "#5B5B66",
+    border: BRAND.grey, divider: "#E6E6EA", disabled: "#B9B9C0",
     success: BRAND.green, successText: "#157B42", successTint: "#E4F0E0",
     error: BRAND.error, errorText: "#C92A36", errorTint: "#FCE6E2",
     gain: "#047857", gainTint: "#E3F4EC", loss: "#BE123C", lossTint: "#FCE7EC",
@@ -122,12 +125,12 @@ export const THEME: Record<Mode, SemanticTokens> = {
   },
 };
 
-/** Light: the neutrals are warm (charcoal and warm white), never the cool blue-greys. 400 is the brand grey: borders and disabled, not small text. */
+/** Light: plain white and very light neutral greys (no warm tint on a page, an input, a chip or a status area). 400 is the brand grey: borders and disabled, not small text. */
 export const LIGHT_SLATE: Ramp = {
-  50: BRAND.warmWhite, // the page
-  100: "#F7EFE8", // hover tints, chips, the quiet row
-  200: "#EBE2DA", // hairlines
-  300: "#D9D0C8", // a stronger line
+  50: PAGE.light, // the page
+  100: "#F4F4F5", // hover tints, chips, the quiet row
+  200: "#E6E6EA", // hairlines
+  300: "#D3D3D9", // a stronger line
   400: BRAND.grey,
   500: "#62626D", // muted text
   600: "#55555F", // secondary text

@@ -203,7 +203,7 @@ test.describe("watchlists", () => {
     await expect(page.getByTestId("wl-search-message")).toContainText("added to Mine");
     await expect(page.getByTestId("wl-row-IDX NIFTY PVT BANK")).toBeVisible();
     await expect(page.getByTestId("wl-price-IDX NIFTY PVT BANK")).toHaveText(/\d/); // priced by the server
-    await expect(page.getByTestId("wl-chg-IDX NIFTY PVT BANK")).toHaveText("+1.50%");
+    await expect(page.getByTestId("wl-chg-IDX NIFTY PVT BANK")).toHaveText(/^[+-]?[\d,]+\.\d\d \(\+1\.50%\)$/);
     await expect(page.getByTestId("wl-count")).toHaveText("1/250");
     // an F&O stock too
     await page.getByTestId("wl-search-input").fill("itc");

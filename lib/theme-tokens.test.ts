@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { LIGHT_SLATE } from "./theme/tokens";
 import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -147,8 +148,15 @@ describe("brand tokens: outlines and icons (3:1) and the grey that is not for te
     for (const [g, bg] of [["the page", THEME.dark.background], ["a card", THEME.dark.surface]]) pairs.push([`orange on ${g}`, BRAND.orange, bg], [`green on ${g}`, BRAND.green, bg]);
     assert.deepEqual(fails(pairs, NON_TEXT), []);
   });
-  it("the page colours are the brand's: warm white in light and charcoal in dark, with #2A2A32 cards", () => {
-    assert.equal(THEME.light.background, "#FFF8F2");
+  it("the page colours: plain white in light (the page, a card and the quiet greys have no warm tint) and charcoal in dark, with #2A2A32 cards", () => {
+    assert.equal(THEME.light.background, "#FFFFFF");
+    assert.equal(THEME.light.surface, "#FFFFFF");
+    // very light neutral greys: the red, green and blue channels of each grey are within 6 of one another (nothing like the old #F7EFE8)
+    for (const k of [100, 200, 300] as const) {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(LIGHT_SLATE[k].slice(i, i + 2), 16));
+      assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 6, `slate-${k} ${LIGHT_SLATE[k]} is neutral`);
+    }
+    assert.equal(LIGHT_SLATE[50], "#FFFFFF");
     assert.equal(THEME.dark.background, "#1E1E24");
     assert.equal(THEME.dark.surface, "#2A2A32");
     assert.equal(THEME.dark.textPrimary, "#FFF8F2");
@@ -254,9 +262,9 @@ describe("no colour lives outside the tokens (colours only change in one place)"
   it("the app's chrome uses no violet, sky, cyan or the old blue as a brand colour (the hues left are for data only)", () => {
     for (const f of ["components/technicals/SymbolSearch.tsx", "components/Landing.tsx"]) assert.ok(!/violet-|sky-|cyan-|blue-\d/.test(read(f)), `${f}`);
   });
-  it("the PWA manifest and the page's theme colour are the light page colour (warm white)", () => {
+  it("the PWA manifest and the page's theme colour are the light page colour (white)", () => {
     assert.ok(read("app/manifest.ts").includes("PAGE.light"));
     assert.ok(read("app/layout.tsx").includes("PAGE.light"));
-    assert.equal(THEME.light.background, "#FFF8F2");
+    assert.equal(THEME.light.background, "#FFFFFF");
   });
 });

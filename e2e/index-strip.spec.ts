@@ -25,7 +25,8 @@ const withIndices = async (page: Page) => {
   await page.route("**/api/watchlist-search**", (r) => r.fulfill({ json: { results: search } }));
 };
 const seen = account({ watchlist: ["RELIANCE", "TCS"] });
-const pages = ["/app/watchlist", "/app/orders", "/app/portfolio", "/app/explore", "/app/account"];
+const pages = ["/app/watchlist"]; // the strip is on the Watchlist page only
+const otherPages = ["/app/orders", "/app/portfolio", "/app/explore", "/app/account"];
 
 test.describe("the defaults", () => {
   test.use(phone(390, 844));
@@ -55,6 +56,17 @@ test.describe("the defaults", () => {
       expect(content.y).toBeGreaterThanOrEqual(b.y + b.height - 0.5);
       expect(b.y + b.height).toBeLessThanOrEqual((await page.getByTestId("bottom-nav").boundingBox())!.y);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+
+  for (const p of otherPages) {
+    test(`${p}: no index strip, and no empty space where it was`, async ({ page }) => {
+      await openApp(page, p, seen, withIndices);
+      await expect(page.getByTestId("index-strip")).toHaveCount(0);
+      await expect(page.getByTestId("index-strip-slot")).toHaveCount(0);
+      const top = (await page.getByTestId("top-bar").boundingBox())!;
+      const content = (await page.getByTestId("app-content").boundingBox())!;
+      expect(content.y - (top.y + top.height)).toBeLessThanOrEqual(1); // the page starts right under the header
     });
   }
 
@@ -103,16 +115,22 @@ test.describe("the defaults", () => {
 
 test.describe("the market is closed", () => {
   test.use(phone(390, 844));
-  test("it says Closed, and each price carries the last close's time or 'Last close'", async ({ page }) => {
+  test("it says Closed; there is no 'Last close' line under an index, only a real 'as of' time when the price is an old one", async ({ page }) => {
     await openApp(page, "/app/watchlist", seen, async (p) => {
       await withIndices(p);
       await p.clock.setSystemTime(new Date("2026-11-11T21:00:00+05:30")); // a Wednesday evening
     });
     await expect(page.getByTestId("index-strip-status")).toHaveText("Closed");
-    await expect(page.getByTestId("strip-asof-NIFTY50")).toHaveText(/^(Last close|as of |received )/);
-    await expect(page.getByTestId("strip-asof-BANKNIFTY")).toBeVisible();
     await expect(page.getByTestId("strip-price-NIFTY50")).toHaveText("25,250.00");
-    expect((await page.getByTestId("index-strip").boundingBox())!.height).toBeLessThanOrEqual(48.5); // still 48px with the extra line
+    await expect(page.getByTestId("strip-chg-NIFTY50")).toHaveText("+50.00 (+0.20%)");
+    for (const id of ["NIFTY50", "BANKNIFTY"]) {
+      const cell = page.getByTestId(`strip-item-${id}`);
+      await expect(cell).not.toContainText(/last close/i);
+      // whatever third line there is, it is a time that is real
+      const asof = page.getByTestId(`strip-asof-${id}`);
+      if (await asof.count()) await expect(asof).toHaveText(/^(as of |received )/);
+    }
+    expect((await page.getByTestId("index-strip").boundingBox())!.height).toBeLessThanOrEqual(48.5); // still 48px
     await page.getByTestId("index-strip-toggle").click();
     await expect(page.getByTestId("index-strip-panel")).toContainText("Market Closed");
   });
@@ -122,7 +140,7 @@ test.describe("the panel", () => {
   test.use(phone(390, 844));
 
   test("add, remove, reorder and reset; up to six; labelled 'This device'", async ({ page }) => {
-    await openApp(page, "/app/account", seen, withIndices);
+    await openApp(page, "/app/watchlist", seen, withIndices);
     await page.getByTestId("index-strip-toggle").click();
     const panel = page.getByTestId("index-strip-panel");
     await expect(panel).toBeVisible();
@@ -176,8 +194,10 @@ test.describe("the panel", () => {
     await page.getByTestId("app-content").waitFor();
     await expect(page.getByTestId("strip-item-SBIN")).toBeVisible();
     await expect(page.getByTestId("strip-item-BANKNIFTY")).toHaveCount(0);
-    // another page of the same device
+    // another page of the same device has no strip at all
     await gotoHydrated(page, "/app/portfolio");
+    await expect(page.getByTestId("index-strip")).toHaveCount(0);
+    await gotoHydrated(page, "/app/watchlist");
     await expect(page.getByTestId("strip-item-SBIN")).toBeVisible();
     // nothing about it was sent to the account
     expect(JSON.stringify(puts)).not.toMatch(/SBIN|index-strip|strip/i);
@@ -209,7 +229,7 @@ test.describe("no requests of its own for prices", () => {
       const u = new URL(r.url());
       if (u.pathname.startsWith("/api/")) calls.push(u.pathname + (u.searchParams.get("symbols") ? `?symbols=${u.searchParams.get("symbols")}` : ""));
     });
-    await openApp(page, "/app/account", seen, withIndices);
+    await openApp(page, "/app/watchlist", seen, withIndices);
     await page.clock.runFor(9000); // three ticks of the 3 s poll
     await page.waitForTimeout(300);
     expect(calls.filter((c) => c.startsWith("/api/watchlist")), "the defaults are priced by the app's own feed: no watchlist request").toEqual([]);
@@ -392,12 +412,11 @@ test.describe("a tap on a cell and the panel", () => {
     expect(new URL(page.url()).pathname).toBe(fromWatchlist);
     await expect(page.getByTestId("trade-screen")).toBeVisible();
     await page.getByTestId("trade-back").click();
-    await gotoHydrated(page, "/app/account");
-    await page.getByTestId("index-strip").waitFor();
+    await expect(page).toHaveURL(/\/app\/watchlist$/);
     await page.getByTestId("strip-open-BANKNIFTY").click();
     await expect(page).toHaveURL(/\/app\/trade\/BANKNIFTY$/);
     await expect(page.getByTestId("trade-screen")).toBeVisible();
     await page.getByTestId("trade-back").click();
-    await expect(page).toHaveURL(/\/app\/account$/);
+    await expect(page).toHaveURL(/\/app\/watchlist$/);
   });
 });

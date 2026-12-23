@@ -75,12 +75,15 @@ test.describe("the watchlist", () => {
     expect(hit.w).toBeGreaterThanOrEqual(44);
   });
 
-  test("Edit and the 5/250 count share one row", async ({ page }) => {
+  test("the 5/250 count is in the search bar, and Edit has the row below the tabs to itself, at the right", async ({ page }) => {
     await open(page);
-    const count = await box(page, "wl-count");
-    const edit = await box(page, "wl-edit");
-    near(count.y + count.height / 2, edit.y + edit.height / 2, 3);
-    expect(edit.x).toBeGreaterThan(count.x + count.width);
+    const [count, search, edit, tabs] = [await box(page, "wl-count"), await box(page, "wl-search"), await box(page, "wl-edit"), await box(page, "wl-tabs")];
+    expect(count.x).toBeGreaterThanOrEqual(search.x);
+    expect(count.x + count.width).toBeLessThanOrEqual(search.x + search.width);
+    expect(count.y).toBeGreaterThanOrEqual(search.y);
+    expect(count.y + count.height).toBeLessThanOrEqual(search.y + search.height);
+    expect(edit.y).toBeGreaterThanOrEqual(tabs.y + tabs.height - 0.5);
+    expect(edit.x + edit.width).toBeGreaterThan(300); // at the right
     await expect(page.getByTestId("wl-count")).toHaveText("5/250");
   });
 
@@ -120,9 +123,10 @@ test.describe("the search results", () => {
       return bad;
     });
     expect(stray).toEqual([]);
-    // the list chips are above the search box now, so nothing of them is under the results
+    // the list chips are below the search box now, so the results lie over them: the first chip's centre is under the panel
     const chips = (await page.getByRole("tablist", { name: "Watchlists" }).boundingBox())!;
-    expect(chips.y + chips.height).toBeLessThanOrEqual((await box(page, "wl-search")).y);
+    expect(chips.y).toBeGreaterThanOrEqual((await box(page, "wl-search")).y + (await box(page, "wl-search")).height - 0.5);
+    expect(await results.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), { x: chips.x + 40, y: chips.y + chips.height / 2 })).toBe(true);
   });
 
   test("tapping a result adds it and closes the panel", async ({ page }) => {

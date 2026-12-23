@@ -183,8 +183,8 @@ test.describe("the starter watchlist, on a phone", () => {
     await expect(page.getByTestId("wl-price-BTC")).toHaveText("$91,500.00");
     // India VIX: a reading in points, so no rupee sign; its change from the same feed answer as the other indices
     await expect(page.getByTestId("wl-price-IDX INDIA VIX")).toHaveText("13.42");
-    await expect(page.getByTestId("wl-chg-IDX INDIA VIX")).toHaveText("-2.19%");
-    await expect(page.getByTestId("wl-row-IDX INDIA VIX")).toContainText("India VIX");
+    await expect(page.getByTestId("wl-chg-IDX INDIA VIX")).toHaveText(/^[+-]?[\d,]+\.\d\d \(-2\.19%\)$/); // the change in points, then its per cent
+    await expect(page.getByTestId("wl-open-IDX INDIA VIX")).toHaveAttribute("aria-label", /India VIX/); // the name is the row button's name; line two of the row says the exchange
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 

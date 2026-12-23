@@ -344,3 +344,37 @@ body {
 [data-flash="1"] {
   animation: zx-flash 1.8s ease-out;
 }
+
+/* The Watchlist's lists slide in a short way from the side a swipe came from (the list area clips it, so the page never scrolls sideways). No motion when the device asks for less. */
+@keyframes wl-slide-next {
+  from {
+    opacity: 0.4;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes wl-slide-prev {
+  from {
+    opacity: 0.4;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.wl-slide-next {
+  animation: wl-slide-next 180ms ease-out;
+}
+.wl-slide-prev {
+  animation: wl-slide-prev 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wl-slide-next,
+  .wl-slide-prev {
+    animation: none;
+  }
+}

@@ -195,7 +195,7 @@ test.describe("a returning visitor's saved quotes", () => {
     await openApp(page, "/app/watchlist", account({ watchlist: STARTER }), hold);
     await expect(price(page, "NIFTY50")).toHaveText("₹25,100.00");
     await expect(price(page, "NIFTY50")).not.toHaveAttribute("data-stale", "");
-    await expect(chg(page, "NIFTY50")).toHaveText("+0.30%");
+    await expect(chg(page, "NIFTY50")).toHaveText(/^[+-]?[\d,]+\.\d\d \(\+0\.30%\)$/);
   });
 
   test("d: every answer renews the time a quote is stamped with, even when the price has not moved", async ({ page }) => {

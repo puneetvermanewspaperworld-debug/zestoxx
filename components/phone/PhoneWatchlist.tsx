@@ -1,19 +1,26 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmtFor, fmtSigned } from "@/lib/helpers";
+import { exchangeOf } from "@/lib/exchange-label";
+import { changePoints } from "@/lib/index-strip";
 import { MAX_LIST_NAME, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, STARTER_WATCHLIST_NAMES, type SearchResult } from "@/lib/watchlists";
 import SymbolSheet from "./SymbolSheet";
 import { useRowQuotes } from "./useRowQuotes";
 
 const tone = (n: number | null) => (n == null || n === 0 ? "text-slate-500" : n > 0 ? "text-emerald-600" : "text-rose-500");
 
+/** how far a finger must travel sideways, in px, for a swipe to change the list, and how much more sideways than up or down it must be */
+const SWIPE_MIN = 64;
+const SWIPE_RATIO = 2;
+
 /**
- * The phone's home screen: your watchlists (stored in your paper account), a search that adds any NSE equity, ETF or index (and shows which
- * have futures and options) to the open list, a count for the list, a New list action, and live price and change on every row. Edit moves
- * rows up and down or removes them. Tapping a row opens its sheet.
+ * The phone's home screen, top to bottom: (the header and the index strip above it), a search that adds any NSE equity, ETF or index (and shows which
+ * have futures and options) to the open list, with the list's count against its limit; your watchlists as tabs (stored in your paper account) with New list at the
+ * end of the strip; and the rows, each with live price and change. A swipe left or right on the rows goes to the next or the previous list (the tabs do the same,
+ * and are the way for a keyboard or a screen reader). Edit moves rows up and down or removes them. Tapping a row opens its sheet.
  */
 export default function PhoneWatchlist() {
   const { watchlist, lists, createList, deleteList, addToAnyList, removeFromAnyList, moveInList, resetWatchlist } = useZestoxx();
@@ -29,15 +36,47 @@ export default function PhoneWatchlist() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  // a swipe on the rows: where the finger came down, and the slide the list that follows comes in with
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const [slide, setSlide] = useState<{ name: string; dir: "next" | "prev" } | null>(null);
+  const tabEls = useRef<Record<string, HTMLButtonElement | null>>({});
+  const choose = (n: string, dir?: "next" | "prev") => {
+    setCurrent(n);
+    setEditing(false);
+    setConfirmDelete(false);
+    setConfirmReset(false);
+    setSlide(dir ? { name: n, dir } : null);
+  };
+  // the tab of the open list is kept in sight in the strip, however the list was chosen
+  useEffect(() => {
+    tabEls.current[active]?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [active]);
+  const swipeable = names.length >= 2 && !editing && !creating && !opened;
+  const onSwipeStart = (e: React.TouchEvent) => {
+    swipe.current = swipeable && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  };
+  const onSwipeEnd = (e: React.TouchEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s || !swipeable) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * SWIPE_RATIO) return;
+    const to = names.indexOf(active) + (dx < 0 ? 1 : -1);
+    if (to >= 0 && to < names.length) choose(names[to], dx < 0 ? "next" : "prev");
+  };
 
   return (
     <div className="-mt-3 space-y-2" data-testid="phone-watchlist">
       <h1 className="pointer-events-none absolute h-px w-px text-[13px] opacity-0">Watchlist</h1>
-      {/* the lists: a strip 36 px tall; each chip is 28 px and keeps a 44 px tap area */}
-      <div className="flex h-[var(--tab-strip)] items-center gap-1.5">
-        <div role="tablist" aria-label="Watchlists" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+      <AddSearch listName={active} taken={symbols} onAdd={(sym) => addToAnyList(active, sym)} full={symbols.length >= MAX_SYMBOLS_PER_LIST} count={symbols.length} limit={MAX_SYMBOLS_PER_LIST} />
+
+      {/* the lists: a strip 36 px tall that scrolls sideways, with New list at its end; each chip is 28 px and keeps a 44 px tap area */}
+      <div data-testid="wl-tabs" className="flex h-[var(--tab-strip)] items-center gap-1.5 overflow-x-auto">
+        <div role="tablist" aria-label="Watchlists" className="flex shrink-0 gap-1.5">
           {names.map((n) => (
-            <button key={n} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => (setCurrent(n), setEditing(false), setConfirmDelete(false), setConfirmReset(false))} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-primary-600 bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-600")}>
+            <button key={n} ref={(el) => { tabEls.current[n] = el; }} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => choose(n)} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-primary-600 bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-600")}>
               {n}
             </button>
           ))}
@@ -46,8 +85,6 @@ export default function PhoneWatchlist() {
           <Plus size={13} aria-hidden /> New list
         </button>
       </div>
-
-      <AddSearch listName={active} taken={symbols} onAdd={(sym) => addToAnyList(active, sym)} full={symbols.length >= MAX_SYMBOLS_PER_LIST} />
 
       {creating && (
         <form
@@ -75,10 +112,7 @@ export default function PhoneWatchlist() {
         </form>
       )}
 
-      <div className="flex h-[var(--control-row)] items-center justify-between px-1 text-[12px] text-slate-500">
-        <span data-testid="wl-count" aria-label={`${symbols.length} of ${MAX_SYMBOLS_PER_LIST} symbols`}>
-          {symbols.length}/{MAX_SYMBOLS_PER_LIST}
-        </span>
+      <div className="flex h-[var(--control-row)] items-center justify-end px-1 text-[12px] text-slate-500">
         <span className="flex items-center gap-2">
         {active === PRIMARY_LIST && (
           <button type="button" data-compact data-testid="wl-reset" onClick={() => setConfirmReset((v) => !v)} aria-expanded={confirmReset} className="rounded-md px-2 py-1 text-[13px] font-medium text-primary-700">
@@ -125,27 +159,38 @@ export default function PhoneWatchlist() {
         </div>
       )}
 
+      {/* the list area: a swipe sideways on it changes the list; a drag up or down is still the page's scroll (touch-action: pan-y), and nothing here scrolls sideways */}
+      <div
+        data-testid="wl-list-area"
+        onTouchStart={onSwipeStart}
+        onTouchEnd={onSwipeEnd}
+        onTouchCancel={() => (swipe.current = null)}
+        onTouchMove={(e) => e.touches.length > 1 && (swipe.current = null)}
+        className="-mx-3 touch-pan-y overflow-x-clip"
+      >
+      <div key={active} data-testid="wl-slide" data-slide={slide && slide.name === active ? slide.dir : undefined} className={slide && slide.name === active ? (slide.dir === "next" ? "wl-slide-next" : "wl-slide-prev") : undefined}>
       {symbols.length === 0 ? (
-        <p data-testid="wl-empty" className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
+        <p data-testid="wl-empty" className="mx-3 rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
           Nothing here yet. Search above for a stock, ETF or index and tap it to add it to {active}.
         </p>
       ) : (
-        <ul className="-mx-3 border-y border-slate-200 bg-surface" data-testid="wl-rows">
+        <ul className="border-y border-slate-200 bg-surface" data-testid="wl-rows">
           {symbols.map((s, i) => {
             const q = quotes[s];
+            const pts = changePoints(q.price, q.changePct);
             return (
               <li key={s} data-testid={`wl-row-${s}`} className="flex items-center border-b border-slate-200 last:border-b-0">
-                <button type="button" onClick={() => !editing && setOpened(s)} data-testid={`wl-open-${s}`} disabled={editing} className="flex min-h-[var(--row-min)] min-w-0 flex-1 items-center justify-between gap-3 px-4 text-left disabled:cursor-default">
+                <button type="button" onClick={() => !editing && setOpened(s)} data-testid={`wl-open-${s}`} disabled={editing} aria-label={`${s.replace(/^IDX /, "")}, ${q.name}`} className="flex min-h-[var(--row-min)] min-w-0 flex-1 items-center justify-between gap-3 px-4 text-left disabled:cursor-default">
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] font-normal leading-tight text-slate-900">{s.replace(/^IDX /, "")}</span>
-                    <span className="mt-1 block truncate text-[12px] leading-tight text-slate-500">{q.name}</span>
+                    <span data-testid={`wl-exch-${s}`} className="mt-1 block truncate text-[12px] leading-tight text-slate-500">{exchangeOf(q.type, q.name)}</span>
                   </span>
                   <span className="shrink-0 text-right">
                     <span data-testid={`wl-price-${s}`} data-stale={q.asOf != null ? "" : undefined} className={"block font-mono text-[13px] font-normal leading-tight " + (q.asOf != null ? "text-slate-500" : tone(q.changePct))}>
                       {q.price == null ? "--" : fmtFor(s, q.price, q.type)}
                     </span>
                     <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono leading-tight " + (q.asOf != null ? "text-[12px] text-slate-500" : "text-[12px] " + tone(q.changePct))}>
-                      {q.stamp != null ? q.stamp : q.changePct == null ? "--" : fmtSigned(q.changePct, 2, "%")}
+                      {q.stamp != null ? q.stamp : q.changePct == null || pts == null ? "--" : `${fmtSigned(pts, 2)} (${fmtSigned(q.changePct, 2, "%")})`}
                     </span>
                   </span>
                 </button>
@@ -167,6 +212,8 @@ export default function PhoneWatchlist() {
           })}
         </ul>
       )}
+      </div>
+      </div>
 
       {opened && quotes[opened] && <SymbolSheet symbol={opened} quote={quotes[opened]} onClose={() => setOpened(null)} />}
     </div>
@@ -174,7 +221,7 @@ export default function PhoneWatchlist() {
 }
 
 /** The search field: type a name or symbol, and tap a result to add it to the open list. */
-function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: string[]; onAdd: (symbol: string) => string | null; full: boolean }) {
+function AddSearch({ listName, taken, onAdd, full, count, limit }: { listName: string; taken: string[]; onAdd: (symbol: string) => string | null; full: boolean; count: number; limit: number }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [more, setMore] = useState(false); // there are results beyond the ones shown
@@ -212,6 +259,10 @@ function AddSearch({ listName, taken, onAdd, full }: { listName: string; taken: 
       <div className="flex h-[var(--search-h)] items-center gap-2 rounded-lg border border-slate-200 bg-surface px-3">
         <Search size={16} className="shrink-0 text-slate-400" aria-hidden />
         <input aria-label="Search stocks, ETFs and indices to add" data-testid="wl-search-input" value={q} onChange={(e) => (setQ(e.target.value), setExpanded(false), setMessage(null))} placeholder="Search stocks, ETFs, indices…" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="min-h-[44px] w-full bg-transparent text-[14px] text-slate-900 placeholder-slate-400 outline-none" />
+        {/* the list's count against its limit: the app's own cap on a list's symbols (MAX_SYMBOLS_PER_LIST) */}
+        <span data-testid="wl-count" aria-label={`${count} of ${limit} symbols in ${listName}`} className="shrink-0 font-mono text-[12px] text-slate-500">
+          {count}/{limit}
+        </span>
         {q && (
           <button type="button" aria-label="Clear search" onClick={() => (setQ(""), setResults([]))} data-compact className="flex h-8 w-8 shrink-0 items-center justify-center text-slate-400">
             <X size={16} aria-hidden />

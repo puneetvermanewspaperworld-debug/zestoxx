@@ -86,7 +86,7 @@ for (const [w, h] of [[360, 780], [390, 844]] as const) {
       const fresh = await open(page, OPEN, () => OPEN.getTime() - 3_000);
       expect(fresh.n).toBeGreaterThan(0);
       await expect(page.getByTestId("wl-price-NIFTY50")).toHaveText("₹25,250.00");
-      await expect(page.getByTestId("wl-chg-NIFTY50")).toHaveText("+0.20%");
+      await expect(page.getByTestId("wl-chg-NIFTY50")).toHaveText(/^[+-]?[\d,]+\.\d\d \(\+0\.20%\)$/);
       await expect(page.getByTestId("wl-price-NIFTY50")).not.toHaveAttribute("data-stale", "");
       await openSheet(page, "NIFTY50");
       await expect(page.getByTestId("quote-asof")).toHaveCount(0);

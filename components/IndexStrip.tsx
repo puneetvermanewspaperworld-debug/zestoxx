@@ -15,8 +15,8 @@ import { useIndexStrip } from "@/lib/useIndexStrip";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 import type { SearchResult } from "@/lib/watchlists";
 
-/** The pages the strip is on: the five tabs of a phone's tab bar (Explore also covers the analysis pages under it, which the tab bar files there). */
-const STRIP_PAGES = ["watchlist", "orders", "portfolio", "explore", "account"];
+/** The only page the strip is on: the Watchlist (not Orders, Portfolio, Explore, Account, nor any other page). */
+const STRIP_PAGES = ["watchlist"];
 export const stripShownOn = (pathname: string): boolean => STRIP_PAGES.includes(pathname.split("/")[2] ?? "");
 
 /** an index level is points, so it has no rupee sign (a share's price keeps it, as everywhere else) */
@@ -24,7 +24,7 @@ const level = (id: string, price: number, type: AssetType): string => (type === 
 const tone = (n: number | null) => (n == null || n === 0 ? "text-slate-500" : n > 0 ? "text-emerald-600" : "text-rose-500");
 
 /**
- * The index strip: a slim line under a phone's header on the five main pages with the price and change of the indices (or symbols) you chose, two by
+ * The index strip: a slim line under a phone's header on the Watchlist page only, with the price and change of the indices (or symbols) you chose, two by
  * default (Nifty 50 and Bank Nifty). It reads the prices the app already holds, and asks for no more: the two defaults come from the app's own feed,
  * and any other symbol is priced by the same shared read as the watchlist. The chevron opens a panel to change it (up to six), saved on this device.
  * 48 px tall whatever the prices are doing (a figure has a fixed width), so nothing moves when they change.
@@ -62,8 +62,8 @@ function Strip() {
           {symbols.map((s) => {
             const q = quotes[s];
             const pts = changePoints(q.price, q.changePct);
-            const dayClosed = closed && q.type !== "crypto";
-            const note = q.stamp ?? (dayClosed ? "Last close" : null);
+            // only a time that is real: "as of 16:08:35" for a price the feed read a while ago. There is no "Last close" line: the Closed chip says the market is shut.
+            const note = q.stamp;
             const t = q.asOf != null ? "text-slate-500" : tone(q.changePct);
             const up = (q.changePct ?? 0) > 0;
             const down = (q.changePct ?? 0) < 0;

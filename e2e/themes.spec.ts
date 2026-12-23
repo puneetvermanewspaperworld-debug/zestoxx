@@ -32,7 +32,7 @@ test("the default for someone who never chose: Light, Zest orange, green up and 
   await expect(page.getByTestId("accent-zest")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("cb-switch")).toHaveAttribute("aria-checked", "false");
   expect(await stored(page)).toBeNull();
-  expect(await rgbOf(page, "body", "backgroundColor")).toBe("255,248,242"); // the warm white #FFF8F2, untouched
+  expect(await rgbOf(page, "body", "backgroundColor")).toBe("255,255,255"); // plain white #FFFFFF, untouched
 });
 
 test("a device set to dark still gets Light until Device is chosen, and nothing is stored", async ({ page }) => {
@@ -40,7 +40,7 @@ test("a device set to dark still gets Light until Device is chosen, and nothing 
   await account390(page);
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(page.getByTestId("mode-light")).toHaveAttribute("aria-checked", "true");
-  expect(await rgbOf(page, "body", "backgroundColor")).toBe("255,248,242");
+  expect(await rgbOf(page, "body", "backgroundColor")).toBe("255,255,255");
   expect(await stored(page)).toBeNull();
   await setMode(page, "device");
   await expect(html(page)).toHaveAttribute("data-theme", "dark");

@@ -79,8 +79,8 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       g.equity();
       for (const s of ["NIFTY50", "BANKNIFTY", "SENSEX", "IDX INDIA VIX"]) await expect(price(page, s), s).not.toHaveText("--");
       await expect(price(page, "IDX INDIA VIX")).toHaveText("13.42");
-      await expect(chg(page, "IDX INDIA VIX")).toHaveText("-2.19%");
-      await expect(page.getByTestId("wl-row-IDX INDIA VIX")).toContainText("India VIX");
+      await expect(chg(page, "IDX INDIA VIX")).toHaveText(/^[+-]?[\d,]+\.\d\d \(-2\.19%\)$/);
+      await expect(page.getByTestId("wl-open-IDX INDIA VIX")).toHaveAttribute("aria-label", /India VIX/); // the name is the row button's name; line two of the row says the exchange
       await expect(price(page, "BTC")).toHaveText("--");
       g.crypto();
       await expect(price(page, "BTC")).toHaveText("$91,500.00");
@@ -107,7 +107,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       g.crypto();
       await expect(price(page, "NIFTY50")).toHaveText("₹25,250.00");
       await expect(price(page, "NIFTY50")).not.toHaveAttribute("data-stale", "");
-      await expect(chg(page, "NIFTY50")).toHaveText("+0.20%");
+      await expect(chg(page, "NIFTY50")).toHaveText(/^[+-]?[\d,]+\.\d\d \(\+0\.20%\)$/);
       await expect(price(page, "IDX INDIA VIX")).toHaveText("13.42");
       // and what was seen is remembered for next time
       const saved = await page.evaluate(() => JSON.parse(window.localStorage.getItem("zx.last-quotes.v1") ?? "{}") as Record<string, { price: number }>);
