@@ -249,9 +249,10 @@ export default function TradeChart(p: TradeChartProps) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    // a label the left edge would cut ("ct" for "Oct", ")9:30") is dropped: an empty string draws nothing, null is the library's own text
+    // a label the left edge would cut ("ct" for "Oct", ")9:30") or the price axis would cut ("13:3" for "13:30") is dropped: an empty string draws nothing,
+    // null is the library's own text
     const tickLabel = (time: Time, kind: TickMarkType) =>
-      edgeSafeLabel(chartRef.current?.timeScale().timeToCoordinate(time) ?? null, kind, labels.current ? fmtBarStamp(realTime(time, labels.current), false) : null);
+      edgeSafeLabel(chartRef.current?.timeScale().timeToCoordinate(time) ?? null, kind, labels.current ? fmtBarStamp(realTime(time, labels.current), false) : null, chartRef.current?.timeScale().width() ?? null);
     const chart = createChart(el, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: THEMES.light.muted, fontSize: 12, attributionLogo: false },

@@ -86,7 +86,7 @@ for (const [w, h] of SIZES) {
 }
 
 /**
- * Whether anything is drawn in the leftmost two pixels of the time axis's text rows: a label the edge has cut leaves ink there.
+ * Whether anything is drawn in the leftmost or the rightmost two pixels of the time axis's text rows: a label the edge (or, at the right, the price axis) has cut leaves ink there.
  * `inked` counts the pixels in the text rows over the whole width, so a blank axis cannot pass for an uncut one.
  */
 const axisInk = (page: Page) =>
@@ -95,6 +95,7 @@ const axisInk = (page: Page) =>
     const axisH = Number(chart.dataset.timeAxisHeight);
     const cr = chart.getBoundingClientRect();
     let left = 0;
+    let right = 0;
     let inked = 0;
     let canvases = 0;
     chart.querySelectorAll("canvas").forEach((c) => {
@@ -110,8 +111,10 @@ const axisInk = (page: Page) =>
       for (let i = 3; i < all.length; i += 4) if (all[i] > 0) inked++;
       const edge = ctx.getImageData(0, y0, Math.max(1, Math.round(2 * k)), rows).data;
       for (let i = 3; i < edge.length; i += 4) if (edge[i] > 0) left++;
+      const far = ctx.getImageData(c.width - Math.max(1, Math.round(2 * k)), y0, Math.max(1, Math.round(2 * k)), rows).data;
+      for (let i = 3; i < far.length; i += 4) if (far[i] > 0) right++;
     });
-    return { canvases, inked, left };
+    return { canvases, inked, left, right };
   });
 
 const CONFIGS = [
@@ -126,7 +129,7 @@ for (const [w, h] of SIZES) {
       test.describe(`${w}x${h}, ${l}`, () => {
         test.use(phone(w, h));
 
-        test(`the first label of the time axis is never cut by the left edge: ${c.symbol} ${c.interval || "daily"}, as it opens and as it is panned`, async ({ page }, testInfo) => {
+        test(`no label of the time axis is cut by the left edge or by the price axis at the right: ${c.symbol} ${c.interval || "daily"}, as it opens and as it is panned`, async ({ page }, testInfo) => {
           await look(l)(page);
           await openTrade(page, c.symbol);
           if (c.interval) await pickInterval(page, c.interval);
@@ -136,6 +139,7 @@ for (const [w, h] of SIZES) {
           expect(first.canvases, "the time axis was found").toBeGreaterThan(0);
           expect(first.inked, "the axis has labels").toBeGreaterThan(20);
           expect(first.left, "opens with no label cut by the left edge").toBe(0);
+          expect(first.right, "opens with no label cut by the price axis").toBe(0);
           // pan a bar or two at a time: every label crosses the edge in turn
           await page.mouse.move(chart.x + chart.width / 2, chart.y + chart.height / 3);
           for (let step = 0; step < 14; step++) {
@@ -143,6 +147,15 @@ for (const [w, h] of SIZES) {
             await page.waitForTimeout(120);
             const now = await axisInk(page);
             expect(now.left, `panned by ${step + 1} steps: no label cut by the left edge`).toBe(0);
+            expect(now.right, `panned by ${step + 1} steps: no label cut by the price axis`).toBe(0);
+          }
+          // and back the other way, a bar or two at a time: every label crosses the right edge in turn
+          for (let step = 0; step < 28; step++) {
+            await page.mouse.wheel(-24, 0);
+            await page.waitForTimeout(120);
+            const now = await axisInk(page);
+            expect(now.left, `panned back by ${step + 1} steps: no label cut by the left edge`).toBe(0);
+            expect(now.right, `panned back by ${step + 1} steps: no label cut by the price axis`).toBe(0);
           }
           await page.screenshot({ path: testInfo.outputPath(`axis-${c.symbol}-${c.interval || "1D"}-${w}-${l}.png`), clip: { x: chart.x, y: chart.y + chart.height - 40, width: chart.width, height: 40 } });
         });
