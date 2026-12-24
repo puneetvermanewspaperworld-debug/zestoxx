@@ -80,7 +80,9 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       // the second one is a smaller line
       if (lv.call.second) await expect(page.getByTestId("chain-level-call-second")).toContainText(`Next ${lv.call.second.strike}`);
       await expect(page.getByTestId("chain-levels-note")).toContainText(LEVELS_NOTE);
-      await expect(page.getByTestId("chain-levels-note")).toContainText("two standard deviations to expiry");
+      await expect(page.getByTestId("chain-levels-note")).toContainText("Read within");
+      await expect(page.getByTestId("chain-levels-note")).not.toContainText("two standard deviations");
+      await expect(page.getByTestId("chain-levels-note").getByTestId("learn-more-oi-levels")).toBeVisible();
       // not a word of the old names, in the row or in the opened view
       const text = (await page.getByTestId("chain-folds").innerText()) + (await page.getByTestId("chain-tag").innerText());
       expect(text).not.toMatch(OLD_WORDS);

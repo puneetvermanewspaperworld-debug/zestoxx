@@ -91,10 +91,13 @@ export function distanceText(pct: number): string {
   return `${Math.abs(pct).toFixed(1)}% ${pct > 0 ? "above" : "below"}`;
 }
 
-/** The sentence that says how far from the spot the strikes were read, and why. */
+/**
+ * The one short line that says how far from the spot the strikes were read. How the range is worked out (two standard deviations to expiry, from the ATM IV)
+ * is in the FAQ ("What are Highest call OI and Highest put OI?"), which the screens link to; when the ATM IV is missing the line says why the range is fixed.
+ */
 export function windowText(w: OiWindow): string {
   return w.basis === "iv"
-    ? `Read within ${w.pct.toFixed(1)}% of the spot either way: two standard deviations to expiry, from the ATM IV.`
+    ? `Read within ${w.pct.toFixed(1)}% of the spot either way.`
     : `Read within ${WINDOW_FALLBACK_PCT}% of the spot either way: the ATM IV is not available, so the range is fixed.`;
 }
 

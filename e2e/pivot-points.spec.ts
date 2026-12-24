@@ -95,7 +95,8 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
           expect(b.height, `${id} is 44px tall`).toBeGreaterThanOrEqual(43.5);
         }
         // the formula is named, and the levels are not a recommendation
-        await expect(sheet(page).getByTestId("pivot-formula")).toHaveText(pivotFormula("classic"));
+        await expect(sheet(page).getByTestId("pivot-formula")).toContainText("Classic pivots");
+        await expect(sheet(page).getByTestId("pivot-formula").getByTestId("learn-more-pivots")).toBeVisible();
         await expect(sheet(page).getByTestId("pivot-disclaimer")).toHaveText(`${PIVOT_DISCLAIMER}.`);
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-checked", "true");
@@ -144,7 +145,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         await sheet(page).getByTestId("pivot-type-fibonacci").click();
         await sheet(page).getByTestId("pivot-period-weekly").click();
         await expect(sheet(page).getByTestId("pivot-basis")).toHaveText("Levels for this week, from the week of 2 Nov 2026.");
-        await expect(sheet(page).getByTestId("pivot-formula")).toHaveText(pivotFormula("fibonacci"));
+        await expect(sheet(page).getByTestId("pivot-formula")).toContainText("Fibonacci pivots");
         await closeSheet(page);
         const f = expected("fibonacci", "weekly");
         await expect.poll(async () => (await drawn(page)).find((x) => x.name === "R1")?.price).toBe(f.R1);

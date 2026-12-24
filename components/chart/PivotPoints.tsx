@@ -2,7 +2,8 @@
 
 import React from "react";
 import { Check } from "lucide-react";
-import { PIVOT_DISCLAIMER, PIVOT_PERIODS, PIVOT_TYPES, pivotFormula, pivotPeriodLabel, pivotTypeLabel, type PivotSetting, type PivotState } from "@/lib/chart/pivot-points";
+import LearnMore from "@/components/LearnMore";
+import { PIVOT_DISCLAIMER, PIVOT_PERIODS, PIVOT_TYPES, pivotPeriodLabel, pivotTypeLabel, type PivotSetting, type PivotState } from "@/lib/chart/pivot-points";
 
 /** What the Studies sheet needs for the pivot points: the saved choice, what the chart is doing with it, and a way to change the choice. */
 export interface PivotApi {
@@ -98,7 +99,7 @@ export default function PivotSection({ api }: { api: PivotApi }) {
         </p>
       )}
       <p data-testid="pivot-formula" className="px-3 pt-2 text-[12px] leading-relaxed text-slate-500">
-        {pivotFormula(setting.type)}
+        {pivotTypeLabel(setting.type)} pivots are worked out from one session&apos;s high, low and close. <LearnMore id="pivots" />
       </p>
       <p data-testid="pivot-disclaimer" className="px-3 pt-1 text-[12px] font-medium text-slate-600">
         {PIVOT_DISCLAIMER}.

@@ -43,7 +43,8 @@ test("without an ATM IV the window is a fixed 3%, and it says so", () => {
   assert.match(windowText({ pct: 3, basis: "fallback" }), /ATM IV is not available/);
   assert.match(windowText({ pct: 3, basis: "fallback" }), /3%/);
   assert.match(windowText(oiWindow(13.26, 5.06)), /3\.1% of the spot/);
-  assert.match(windowText(oiWindow(13.26, 5.06)), /two standard deviations/);
+  // the reasoning (two standard deviations to expiry, from the ATM IV) is in the FAQ: the line keeps the figure only
+  assert.doesNotMatch(windowText(oiWindow(13.26, 5.06)), /standard deviations/);
 });
 
 test("a call strike below the spot is never the highest call OI, and a put strike above it is never the highest put OI", () => {

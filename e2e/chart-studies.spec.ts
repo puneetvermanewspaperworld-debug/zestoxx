@@ -294,11 +294,10 @@ test("candlestick patterns are labelled educational and say how they are decided
   await expect(row).toContainText("Candlestick patterns (educational)");
   await expect(row).toContainText("not buy or sell signals");
   await expect(row).not.toContainText("Experimental");
-  await page.getByTestId("pattern-rules").locator("summary").click();
+  // the rules themselves are in the FAQ: the menu keeps one line and a link
   const rules = page.getByTestId("pattern-rules");
-  await expect(rules).toContainText("10%");
-  await expect(rules).toContainText("No trend filter and no prediction");
-  for (const p of PATTERNS) await expect(rules).toContainText(p.label);
+  await expect(rules).toContainText("not buy or sell signals");
+  await expect(rules.getByTestId("learn-more-candle-patterns")).toBeVisible();
   await page.keyboard.press("Escape");
   // not on bricks
   await page.getByTestId("chart-type-button").click();

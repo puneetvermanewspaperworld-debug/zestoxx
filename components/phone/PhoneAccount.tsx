@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { BellRing, BookOpen, CalendarDays, ChevronDown, ChevronRight, FileText, ListChecks, Mail, Palette, Share2, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { BellRing, BookOpen, CalendarDays, ChevronDown, CircleHelp, ChevronRight, FileText, ListChecks, Mail, Palette, Share2, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import AccountPanel from "@/components/AccountPanel";
 import AppearanceSettings from "@/components/AppearanceSettings";
 import PrivacyEye from "@/components/PrivacyEye";
@@ -137,6 +137,7 @@ export default function PhoneAccount() {
       </Group>
 
       <Group title="Help" id="help">
+        <LinkRow href="/app/faq" icon={CircleHelp} label="FAQ" hint="How to read the charts and tables" testId="acct-faq" />
         <LinkRow href="/app/calendar" icon={CalendarDays} label="Market hours and holidays" hint="Expiry dates, holidays and special sessions" testId="acct-calendar" />
         {contact && <LinkRow href={contact} icon={Mail} label="Contact us" testId="acct-contact" />}
       </Group>

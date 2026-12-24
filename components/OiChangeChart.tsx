@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import DataBadge from "@/components/DataBadge";
 import { BADGE_BG, BADGE_TEXT, tintRgb } from "@/components/buildup-style";
 import { fmtOiChange } from "@/lib/helpers";
-import { LEVELS_NOTE, NO_LEVEL_REASON, distanceText, windowText as levelsWindowText, type OiLevelRead } from "@/lib/oi-levels";
+import LearnMore from "@/components/LearnMore";
+import { NO_LEVEL_REASON, distanceText, type OiLevelRead } from "@/lib/oi-levels";
 import { BAND, fmtAxisOi, niceScale, oiChangeChart, stateTotal, type LevelRule, type OiBar, type OiStrike } from "@/lib/oi-change";
 import { BUILDUP_META, BUILDUP_ORDER, type ChainRow } from "@/lib/options";
 
@@ -80,7 +81,6 @@ export default function OiChangeChart({
   source,
   windowText,
   dayText,
-  endText,
   loading,
   partial,
   levelRule,
@@ -362,11 +362,8 @@ export default function OiChangeChart({
             No state
           </li>
         </ul>
-        <p className="text-[11px] leading-snug text-slate-400">
-          Left bar of a strike is its call, right bar its put. A bar goes up where open interest was added and down where it was shed over the window. C and P
-          label the strikes with the highest call and put open interest at {endText}, read the way the Options page&apos;s Levels read them (a C or P is left off when its strike is not among those drawn). {LEVELS_NOTE}{" "}
-          {ov.levels ? levelsWindowText(ov.levels.window) : ""} The spot line is the spot now. A contract that has hardly traded, or whose price or open interest did not move,
-          has no state.
+        <p data-testid="oi-legend-line" className="text-[11px] leading-snug text-slate-400">
+          Left bar of a strike is its call, right bar its put. <LearnMore id="oi-change-chart" />
         </p>
       </div>
     </section>

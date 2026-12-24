@@ -14,6 +14,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
+import LearnMore from "@/components/LearnMore";
 import { fmtBarStamp } from "@/lib/chart/readout";
 import { useChartTheme, useTheme } from "@/lib/theme/store";
 import { withAlpha } from "@/lib/theme/color";
@@ -260,7 +261,16 @@ export default function PriceChart({ analysis, frame, symbol, show }: { analysis
                 {x.len}-bar
               </li>
             ))}
-        {show.range && model.range && <li data-testid="legend-range">Dashed: 20-bar high and low</li>}
+        {show.averages && model.averages.some((x) => x.last !== null) && (
+          <li data-testid="legend-avg-note">
+            N-bar: the average close of the last N candles. <LearnMore id="averages" />
+          </li>
+        )}
+        {show.range && model.range && (
+          <li data-testid="legend-range">
+            Dashed: highest and lowest price of the last 20 bars. <LearnMore id="range-20" />
+          </li>
+        )}
         {show.pivots && model.pivots.length > 0 && <li data-testid="legend-pivots">Dotted: pivot levels</li>}
         {model.forming && <li data-testid="legend-forming">Paler candle: still forming</li>}
       </ul>

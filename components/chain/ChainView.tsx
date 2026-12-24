@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Info } from "lucide-react";
+import LearnMore from "@/components/LearnMore";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 import { useScreenMode } from "@/lib/useScreenMode";
 import { BUILDUP_META, chainStats, type OptionChain } from "@/lib/options";
@@ -231,7 +232,7 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
               <Level kind="call" title="Highest call OI" side={levels.call} />
               <Level kind="put" title="Highest put OI" side={levels.put} />
               <p data-testid="chain-levels-note" className="col-span-2 text-[11px] leading-[16px] text-chain-quiet">
-                {LEVELS_NOTE} {windowText(levels.window)}
+                {LEVELS_NOTE} {windowText(levels.window)} <LearnMore id="oi-levels" />
               </p>
             </div>
           )}

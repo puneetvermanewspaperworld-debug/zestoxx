@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import LearnMore from "@/components/LearnMore";
 import { chainStats, type OptionChain } from "@/lib/options";
 import { chainSourceTag } from "@/lib/chain-source";
 import { fmtOi } from "@/lib/helpers";
@@ -122,7 +123,7 @@ export default function OptionsStatsStrip({ chain, readAt: readAtProp }: { chain
     </div>
     {levels && (
       <p data-testid="strip-levels-note" className="mt-1.5 text-[10.5px] leading-snug text-slate-500">
-        {LEVELS_NOTE} {windowText(levels.window)}
+        {LEVELS_NOTE} {windowText(levels.window)} <LearnMore id="oi-levels" />
       </p>
     )}
     </div>

@@ -4,6 +4,7 @@ import DataBadge from "@/components/DataBadge";
 import React, { useMemo, useRef, useState } from "react";
 import { CircleHelp, X } from "lucide-react";
 import { useDialogFocus } from "@/components/useDialogFocus";
+import LearnMore from "@/components/LearnMore";
 import OptionsStatsStrip from "@/components/OptionsStatsStrip";
 import OiChangeChart, { OiOverviewCards, OiStatesTable } from "@/components/OiChangeChart";
 import UnderlyingPicker from "@/components/UnderlyingPicker";
@@ -90,45 +91,10 @@ function HelpModal({ onClose }: { onClose: () => void }) {
             <X size={16} />
           </button>
         </div>
-        <p className="mb-3 text-[12.5px] leading-relaxed text-slate-600">
-          A buildup compares two things for each option contract against the previous session: the
-          direction of its <b>premium</b> and the direction of its <b>open interest</b> (OI — contracts
-          still open). Together they say whether money is entering or leaving a position.
+        <p data-testid="buildup-help-line" className="text-[13px] leading-relaxed text-slate-600">
+          A buildup pairs the direction of an option&apos;s premium with the direction of its open interest, against the previous session. <LearnMore id="buildup-read" />
         </p>
-        <div className="space-y-2">
-          {BUILDUP_ORDER.map((k) => (
-            <div key={k} className="flex gap-2.5 rounded-lg border border-slate-200 p-2.5">
-              <span className={"mt-0.5 h-3 w-3 shrink-0 rounded-sm " + BUILDUP_META[k].swatch} />
-              <div>
-                <div className="text-[12.5px] font-semibold text-slate-900">
-                  {BUILDUP_META[k].label} <span className="font-mono text-slate-400">({BUILDUP_META[k].code})</span>
-                </div>
-                <div className="text-[12px] text-slate-500">{BUILDUP_META[k].meaning}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-        <ul className="mt-3 list-disc space-y-1.5 pl-4 text-[12px] leading-relaxed text-slate-500">
-          <li>
-            Each <b>call and put is classified separately</b>, on its own premium and OI. A put&apos;s
-            &ldquo;long buildup&rdquo; means put <i>buyers</i> are adding — that is bearish for the index, not
-            bullish.
-          </li>
-          <li>
-            Only contracts that traded today and have a prior-session reference are counted, so thinly
-            traded far strikes don&apos;t distort the picture.
-          </li>
-          <li>
-            <b>By contracts</b> counts each contract equally; <b>By OI change</b> weights each by how many
-            contracts of OI it added or shed, so heavy positioning matters more.
-          </li>
-          <li>
-            <b>Time window</b> lets you measure the same thing over the last 1, 5, 10, 30, 60 or 100 minutes, or
-            between any two times you choose, instead of since the previous close. It uses per-minute data for the
-            strikes within 12 of the money, so a short window shows what changed <i>just now</i>.
-          </li>
-          <li>This is a read on positioning, not a prediction or advice.</li>
-        </ul>
+        <p className="mt-2 text-[12px] text-slate-500">This is a read on positioning, not a prediction or advice.</p>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { ChevronDown, FunctionSquare, Plus, Search, Star, Trash2 } from "lucide-react";
 import { pinFirst } from "@/lib/chart/favourites";
-import { PATTERNS, PATTERN_THRESHOLDS } from "@/lib/chart/patterns";
+import LearnMore from "@/components/LearnMore";
 import { MAX_STUDIES } from "@/lib/chart/settings";
 import { STUDIES, STUDY_MAP, checkParams, searchStudies, studyAvailability, studyTitle, type StudyContext, type StudyInstance, type StudyResult } from "@/lib/chart/studies";
 import Sheet, { Badge, controlBtn, rowClass } from "./Sheet";
@@ -143,20 +143,15 @@ export default function StudiesMenu({ api, openFor, onClosed, compact = false }:
               );
             })}
           </section>
-          <details className="mx-3 mb-1 text-[11px] text-slate-500" data-testid="pattern-rules">
-            <summary className="flex min-h-[44px] cursor-pointer items-center">How the candlestick patterns are decided</summary>
-            <p className="pb-2 leading-relaxed">
-              Fixed rules on the shape of a candle (a body of at most {PATTERN_THRESHOLDS.dojiBody * 100}% of its range for a doji; shadows {PATTERN_THRESHOLDS.longShadow}x and {PATTERN_THRESHOLDS.shortShadow}x the body for a hammer or shooting star). No trend filter and no prediction: they describe what a candle looks like. They are not buy or sell signals.
-            </p>
-            <ul className="space-y-0.5 pb-2">
-              {PATTERNS.map((p) => (
-                <li key={p.id}>
-                  <b>{p.label}</b>: {p.rule}
-                </li>
-              ))}
-            </ul>
-          </details>
-          <p className="px-3 pb-2 pt-1 text-[11px] leading-relaxed text-slate-400">{STUDIES.length} studies. Volume studies and VWAP need real volume (indices and crypto have none here); VWAP is for intraday charts only.</p>
+          <p data-testid="pattern-rules" className="mx-3 mb-1 text-[11px] leading-relaxed text-slate-500">
+            Candlestick patterns follow fixed rules on the shape of a candle. They are not buy or sell signals. <LearnMore id="candle-patterns" />
+          </p>
+          <p data-testid="average-note" className="mx-3 mb-1 text-[11px] leading-relaxed text-slate-500">
+            An N-bar average is the average close of the last N candles. <LearnMore id="averages" />
+          </p>
+          <p className="px-3 pb-2 pt-1 text-[11px] leading-relaxed text-slate-400">
+            {STUDIES.length} studies. Volume studies and VWAP need real volume. <LearnMore id="studies-volume" />
+          </p>
         </Sheet>
       )}
     </>

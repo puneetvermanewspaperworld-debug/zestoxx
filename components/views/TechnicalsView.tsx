@@ -8,6 +8,7 @@ import { ArrowLeft, BellPlus, RefreshCw, Search, X } from "lucide-react";
 import AlertSetup from "@/components/alerts/AlertSetup";
 import { useCandleAlerts } from "@/components/alerts/useCandleAlerts";
 import MiniChart from "@/components/technicals/MiniChart";
+import LearnMore from "@/components/LearnMore";
 import PivotLine from "@/components/technicals/PivotLine";
 import SymbolSearch from "@/components/technicals/SymbolSearch";
 import { load as loadCandleRows, candlesReadAt } from "@/components/chart/useCandles";
@@ -56,11 +57,21 @@ const FRESH_TONE: Record<string, string> = {
   none: "bg-slate-100 text-slate-700",
 };
 
-function Card({ id, title, children, note }: { id: string; title: string; children: React.ReactNode; note?: string }) {
+function Card({ id, title, children, note, learn }: { id: string; title: string; children: React.ReactNode; note?: string; /** the FAQ answer that explains this card in full: a "Learn more" link after the note */ learn?: string }) {
   return (
     <section data-testid={id} aria-label={title} className="rounded-xl border border-slate-200 bg-surface p-3">
       <h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
-      {note && <p className="mt-0.5 text-[11.5px] leading-snug text-slate-500">{note}</p>}
+      {note && (
+        <p className="mt-0.5 text-[11.5px] leading-snug text-slate-500">
+          {note}
+          {learn && (
+            <>
+              {" "}
+              <LearnMore id={learn} />
+            </>
+          )}
+        </p>
+      )}
       <div className="mt-2">{children}</div>
     </section>
   );
@@ -135,7 +146,7 @@ function Counts({ a }: { a: Analysis }) {
 
 function Pivots({ a }: { a: Analysis }) {
   return (
-    <Card id="tech-pivots" title="Pivot levels" note="Classic pivots: worked out from one day's high, low and close.">
+    <Card id="tech-pivots" title="Pivot levels" note="Classic pivots: worked out from one day's high, low and close." learn="pivots">
       {a.pivots ? (
         <>
           <p data-testid="pivot-label" className="text-[13px] font-semibold text-slate-800">
@@ -164,7 +175,7 @@ function Averages({ a }: { a: Analysis }) {
     </li>
   );
   return (
-    <Card id="tech-averages" title="Averages and RSI" note="Averages follow the price: they describe what has already happened.">
+    <Card id="tech-averages" title="Averages and RSI" note="Averages follow the price: they describe what has already happened." learn="averages">
       <ul className="divide-y divide-slate-100">
         {row("tech-sma-5-20", "5 and 20 bar averages", a.sma5v20.text, a.sma5v20.dir)}
         {row("tech-sma-50-200", "50 and 200 bar averages", a.sma50v200.text, a.sma50v200.dir)}
@@ -187,7 +198,7 @@ function Watch({ a }: { a: Analysis }) {
   const w = a.watch;
   const s = a.squeeze;
   return (
-    <Card id="tech-watch" title="Breakout watch" note="Highest high and lowest low of the last 20 closed bars. A breakout is counted when a bar closes beyond them.">
+    <Card id="tech-watch" title="Breakout watch" note="Highest high and lowest low of the last 20 closed bars. A breakout is counted when a bar closes beyond them." learn="range-20">
       {w.enough ? (
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[13px]">
           <div data-testid="watch-high">
