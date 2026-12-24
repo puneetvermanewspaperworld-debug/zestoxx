@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { BarChart3, CandlestickChart, ChevronDown, Crosshair, Grid3x3, LineChart, Maximize2, Minimize2, Mountain, RefreshCw, Settings, Smartphone, TrendingUp, Waves } from "lucide-react";
+import { BarChart3, CandlestickChart, ChevronDown, Crosshair, Grid3x3, LineChart, Maximize2, Minimize2, Minus, Mountain, RefreshCw, Settings, Smartphone, TrendingUp, Waves } from "lucide-react";
 import { CHART_TYPES, MAX_BRICKS, chartTypeInfo, suggestBrickSize, toRenko, type ChartType } from "@/lib/chart/charttypes";
 import { INTERVALS, RANGES, intervalInfo, pickInterval, pickRange, type IntervalId, type RangeId, type Selection } from "@/lib/chart/intervals";
 import type { TimedCandle } from "@/lib/chart/series";
@@ -117,6 +117,9 @@ export function ViewControls({ settings, update, fullscreen }: ChartControlsProp
       </button>
       <button type="button" aria-pressed={settings.magnet} aria-label="Magnet crosshair" title="Magnet crosshair: sticks to the open, high, low or close of the candle" onClick={() => update({ magnet: !settings.magnet })} data-testid="crosshair-magnet-button" className={controlBtn(settings.magnet)}>
         <Crosshair size={18} aria-hidden />
+      </button>
+      <button type="button" aria-pressed={settings.tradeLines} aria-label="Trade lines" title="Trade lines: your average price, open orders, stop-loss, target and GTT for this chart" onClick={() => update({ tradeLines: !settings.tradeLines })} data-testid="lines-button" className={controlBtn(settings.tradeLines)}>
+        <Minus size={18} aria-hidden className="[stroke-dasharray:3_2]" /> Lines
       </button>
       <button type="button" aria-pressed={fullscreen.on} aria-label={fullscreen.on ? "Exit fullscreen" : "Fullscreen"} onClick={fullscreen.toggle} data-testid="fullscreen-button" className={controlBtn(fullscreen.on)}>
         {fullscreen.on ? <Minimize2 size={18} aria-hidden /> : <Maximize2 size={18} aria-hidden />}

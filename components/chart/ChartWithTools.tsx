@@ -24,6 +24,8 @@ import PhoneRail from "./PhoneRail";
 import ZoomLayer from "./ZoomLayer";
 import { useIndexLot } from "./useIndexLot";
 import { useLevelAlerts } from "./useLevelAlerts";
+import TradeLines from "./TradeLines";
+import { PAPER_BUY, PAPER_SELL } from "@/lib/labels";
 import { useTheme } from "@/lib/theme/store";
 import { PivotChip } from "./PivotPoints";
 import { usePivots } from "./usePivots";
@@ -49,7 +51,20 @@ export interface PhoneLayout {
   footer?: React.ReactNode;
 }
 
-export default function ChartWithTools({ settings, update, feed, phone, ...chartProps }: Omit<TradeChartProps, "onChart" | "onBars" | "onStudies" | "layer" | "chartType" | "renkoSize" | "studies" | "scale" | "grid" | "magnet" | "invert" | "theme" | "phone" | "onReset"> & { settings: ChartSettings; update: SettingsUpdate; feed: FeedInfo; phone?: PhoneLayout }) {
+export default function ChartWithTools({ settings, update, feed, phone, accountSymbol, accountLast, accountShares, onTrade, ...chartProps }: Omit<TradeChartProps, "onChart" | "onBars" | "onStudies" | "layer" | "chartType" | "renkoSize" | "studies" | "scale" | "grid" | "magnet" | "invert" | "theme" | "phone" | "onReset"> & {
+  settings: ChartSettings;
+  update: SettingsUpdate;
+  feed: FeedInfo;
+  phone?: PhoneLayout;
+  /** the paper account's name for what is charted (a share's symbol, or an option contract's id): its levels are drawn as lines. None: no lines (an index, which cannot be traded) */
+  accountSymbol?: string | null;
+  /** the price the profit or loss is worked out from (the live price of the symbol when not given) */
+  accountLast?: number | null;
+  /** false for an option contract: it has an average price but no resting orders, and its own order screens */
+  accountShares?: boolean;
+  /** a wide screen: the Buy and Sell buttons of the chart's tools bar (the order panel beside the chart is where the order is placed); none when there is nothing to trade */
+  onTrade?: (side: "buy" | "sell") => void;
+}) {
   const { prefs: themePrefs, mode: appMode } = useTheme();
   const colourBlind = themePrefs.colourBlind;
   const appDark = appMode === "dark";
@@ -173,6 +188,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
     resetView.current = f;
   }, []);
   const times = useMemo(() => bars.map((b) => b.t), [bars]);
+  const tradeLines = ctx && settings.tradeLines && accountSymbol ? <TradeLines chart={ctx.chart} series={ctx.series} symbol={accountSymbol} last={accountLast} mode={settings.theme} colourBlind={colourBlind} phone={!!phone} shares={accountShares !== false} /> : null;
 
   // Opening the property bar below the chart pushes the page content under it down; the browser's scroll anchoring would answer by
   // scrolling the page to keep that content still, which moves the chart under the finger. Anchoring is turned off on the page's
@@ -261,6 +277,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
                       <PivotChip api={studiesApi.pivots} onOpen={() => setStudyRequest({ uid: 0, n: (studyRequest?.n ?? 0) + 1 })} />
                     </div>
                   )}
+                  {tradeLines}
                   {ctx ? <CrosshairReadout chart={ctx.chart} series={ctx.series} bars={bars} type={chartProps.type} intraday={chartProps.intraday} left="left-1" /> : null}
                   {drawable && ctx && api.loaded ? (
                     <DrawingLayer
@@ -340,6 +357,16 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
       data-landscape={landscape ? "1" : "0"}
       data-theme={settings.theme}
     >
+      {onTrade && (
+        <div className="mb-1.5 flex items-center justify-end gap-1.5" data-testid="chart-trade-buttons">
+          <button type="button" data-testid="chart-buy" onClick={() => onTrade("buy")} className="min-h-[44px] rounded-md bg-up-500 px-4 text-[13px] font-semibold text-white">
+            {PAPER_BUY}
+          </button>
+          <button type="button" data-testid="chart-sell" onClick={() => onTrade("sell")} className="min-h-[44px] rounded-md bg-down-500 px-4 text-[13px] font-semibold text-white">
+            {PAPER_SELL}
+          </button>
+        </div>
+      )}
       <ChartControls symbol={chartProps.symbol} fullscreen={fullscreen} settings={settings} update={update} feed={feed} bars={realBars} sizingRequest={sizingRequest} studies={studiesApi} prefs={prefs} studyRequest={studyRequest} onStudyMenuClosed={() => setStudyRequest(null)} />
       {(pivotState.kind === "ready" || pivotState.kind === "hidden") && (
         <div className="mb-1.5 flex">
@@ -386,6 +413,7 @@ export default function ChartWithTools({ settings, update, feed, phone, ...chart
             <>
               {drawable && <ToolRail api={api} open={railOpen} onToggle={() => setRailOpen((v) => !v)} favs={settings.favTools} onToggleFav={(id) => update((prev) => ({ favTools: toggleFavourite(prev.favTools, id) }))} />}
               {drawable && <QuickBar api={api} />}
+              {tradeLines}
               {ctx ? <CrosshairReadout chart={ctx.chart} series={ctx.series} bars={bars} type={chartProps.type} intraday={chartProps.intraday} /> : null}
               {drawable && ctx && api.loaded ? (
               <DrawingLayer
