@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMarket } from "./chart-helpers";
-import { recordAdded, sawAdded } from "./action-helpers";
+import { openMore, recordAdded, sawAdded } from "./action-helpers";
 import { gotoHydrated, hydrated } from "./hydrate";
 
 /**
@@ -47,7 +47,10 @@ async function place(page: Page, kind: "Market" | "Limit" | "GTD", qty: string, 
   if (kind !== "Market") {
     await page.getByTestId("mode-limit").click();
     await page.getByTestId("order-limit").fill(price ?? "");
-    if (kind === "GTD") await page.getByTestId("validity-date").click();
+    if (kind === "GTD") {
+      await openMore(page);
+      await page.getByTestId("validity-date").click();
+    }
   }
   await page.getByTestId("action-submit").click();
 }

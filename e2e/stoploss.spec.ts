@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { makeContractId } from "../lib/contract";
-import { account, lastPut, openApp, phone, recordAdded, sawAdded, screen, typeKeepingFocus } from "./action-helpers";
+import { account, lastPut, openApp, openMore, phone, recordAdded, sawAdded, screen, setExit, typeKeepingFocus } from "./action-helpers";
 
 /**
  * Stop-loss and target orders on shares, on the order screen and from the portfolio rows: SL-M and SL (with a limit), the pair that cancels
@@ -40,17 +40,18 @@ async function setPrice(page: Page, px: { RELIANCE: number }, v: number) {
 }
 
 test.describe("the order screen", () => {
-  test("a sale has a Stop-loss and a Target choice; a buy does not", async ({ page }) => {
+  test("a sale has a Stop-loss and a Target switch under More options; a buy does not", async ({ page }) => {
     await openApp(page, "/app/watchlist", account({ holdings: held }));
     await page.getByTestId("wl-open-RELIANCE").click();
     await page.getByTestId("sheet-buy").click();
     await expect(page.getByTestId("mode-market")).toBeVisible();
-    await expect(page.getByTestId("mode-stoploss")).toHaveCount(0);
+    await openMore(page);
+    await expect(page.getByTestId("switch-stoploss")).toHaveCount(0);
     await page.getByTestId("side-sell").click();
-    await expect(page.getByTestId("mode-stoploss")).toBeVisible();
-    await expect(page.getByTestId("mode-target")).toBeVisible();
+    await expect(page.getByTestId("switch-stoploss")).toBeVisible();
+    await expect(page.getByTestId("switch-target")).toBeVisible();
     // choosing a stop-loss, then switching to Buy, goes back to a market order
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss");
     await expect(page.getByTestId("order-trigger")).toBeVisible();
     await page.getByTestId("side-buy").click();
     await expect(page.getByTestId("order-trigger")).toHaveCount(0);
@@ -60,7 +61,7 @@ test.describe("the order screen", () => {
   test("Stop-loss: a trigger, an optional limit and an optional target; the gap rule is stated; fields are 16px and the controls 44px", async ({ page }) => {
     await openApp(page, "/app/watchlist", account({ holdings: held }));
     await orderScreen(page);
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss", true);
     for (const id of ["order-trigger", "order-stop-limit", "order-pair", "order-qty"]) {
       await expect(page.getByTestId(id), id).toBeVisible();
       expect(await page.getByTestId(id).evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), `${id}: 16px`).toBeGreaterThanOrEqual(16);
@@ -72,7 +73,7 @@ test.describe("the order screen", () => {
     expect(note).toContain("without a limit it sells at the price it opens at");
     expect(note).toContain("never sells below the limit");
     await expect(page.getByTestId("action-submit")).toHaveText("Place stop-loss · RELIANCE · 1");
-    for (const b of ["mode-market", "mode-limit", "mode-stoploss", "mode-target", "side-buy", "side-sell"]) {
+    for (const b of ["switch-stoploss", "switch-target", "side-buy", "side-sell"]) {
       const box = await page.getByTestId(b).evaluate((e) => ({ h: parseFloat(getComputedStyle(e, "::after").height), r: e.getBoundingClientRect().height }));
       expect(Math.max(box.h || 0, box.r), `${b}: a 44px tap area`).toBeGreaterThanOrEqual(43.5);
     }
@@ -81,7 +82,7 @@ test.describe("the order screen", () => {
   test("the trigger, the limit, the target and the quantity go in one character at a time with the field keeping focus", async ({ page }) => {
     await openApp(page, "/app/watchlist", account({ holdings: { RELIANCE: { qty: 1000, avgPrice: 1400 } } }));
     await orderScreen(page);
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss", true);
     expect(await typeKeepingFocus(page, page.getByTestId("order-trigger"), "1450")).toBe("1450");
     expect(await typeKeepingFocus(page, page.getByTestId("order-stop-limit"), "1440")).toBe("1440");
     expect(await typeKeepingFocus(page, page.getByTestId("order-pair"), "1600")).toBe("1600");
@@ -93,7 +94,7 @@ test.describe("the order screen", () => {
   test("an SL-M stop-loss is placed and saved with its trigger below the price, no limit, and the placed time", async ({ page }) => {
     const { puts } = await openApp(page, "/app/watchlist", account({ holdings: held }));
     await orderScreen(page);
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss");
     await page.getByTestId("order-qty").fill("10");
     await page.getByTestId("order-trigger").fill("1450");
     await page.getByTestId("action-submit").click();
@@ -109,7 +110,7 @@ test.describe("the order screen", () => {
   test("an SL stop-loss keeps its limit; a limit above the trigger, a trigger above the price and a target below the price are refused with the reason", async ({ page }) => {
     const { puts } = await openApp(page, "/app/watchlist", account({ holdings: held }));
     await orderScreen(page);
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss");
     await page.getByTestId("order-qty").fill("10");
     await page.getByTestId("order-trigger").fill("1450");
     await page.getByTestId("order-stop-limit").fill("1460");
@@ -119,12 +120,12 @@ test.describe("the order screen", () => {
     await page.getByTestId("order-stop-limit").fill("");
     await page.getByTestId("action-submit").click();
     await expect(page.getByTestId("order-error")).toContainText("must be below the price now");
-    await page.getByTestId("mode-target").click();
+    await setExit(page, "target");
     await page.getByTestId("order-trigger").fill("1400");
     await page.getByTestId("action-submit").click();
     await expect(page.getByTestId("order-error")).toContainText("must be above the price now");
     expect(savedOrders(puts)).toEqual([]); // nothing was placed
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss");
     await page.getByTestId("order-trigger").fill("1450");
     await page.getByTestId("order-stop-limit").fill("1440");
     await page.getByTestId("action-submit").click();
@@ -135,7 +136,7 @@ test.describe("the order screen", () => {
   test("a stop-loss with a target is a pair: both saved with one pair id, listed as a pair under GTT", async ({ page }) => {
     const { puts } = await openApp(page, "/app/watchlist", account({ holdings: held }));
     await orderScreen(page);
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss", true);
     await page.getByTestId("order-qty").fill("10");
     await page.getByTestId("order-trigger").fill("1450");
     await page.getByTestId("order-pair").fill("1600");
@@ -158,7 +159,7 @@ test.describe("the shares set aside", () => {
   test("two stops cannot promise more shares than are held, and a manual sale cannot take the ones set aside", async ({ page }) => {
     const { puts } = await openApp(page, "/app/watchlist", account({ holdings: held }));
     await orderScreen(page);
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss");
     await page.getByTestId("order-qty").fill("6");
     await page.getByTestId("order-trigger").fill("1450");
     await page.getByTestId("action-submit").click();
@@ -167,7 +168,7 @@ test.describe("the shares set aside", () => {
     // a second stop for 6 of the 10: only 4 are free
     await orderScreen(page);
     await expect(page.getByTestId("funds-reserved")).toHaveText("6");
-    await page.getByTestId("mode-stoploss").click();
+    await setExit(page, "stoploss");
     await page.getByTestId("order-qty").fill("6");
     await page.getByTestId("order-trigger").fill("1400");
     await expect(page.getByTestId("funds-short")).toContainText("6 of your 10 are already set aside");
@@ -342,32 +343,31 @@ test.describe("on the next visit, from the candles", () => {
 });
 
 test.describe("the portfolio rows", () => {
-  test("Add stop-loss and Add target open the same screen, on that choice, with the quantity held filled in; 44px hit areas", async ({ page }) => {
+  test("a row opens the position's ticket; its Stop-loss and Target modes are the same screen, with the quantity held filled in; 44px hit areas", async ({ page }) => {
     await openApp(page, "/app/portfolio", account({ holdings: held }));
-    const stop = page.getByTestId("pf-stop-RELIANCE");
-    const target = page.getByTestId("pf-target-RELIANCE");
-    await expect(stop).toHaveCount(0); // they are in the sheet a row opens
+    const stop = page.getByTestId("pos-stoploss");
+    const target = page.getByTestId("pos-target");
+    await expect(stop).toHaveCount(0);
     await page.getByTestId("pf-open-RELIANCE").click();
+    await expect(page).toHaveURL(/act=order&s=RELIANCE&side=sell&q=10&p=1/);
     await expect(stop).toBeVisible();
     for (const b of [stop, target]) expect(await b.evaluate((e) => Math.max(e.getBoundingClientRect().height, parseFloat(getComputedStyle(e, "::after").height) || 0))).toBeGreaterThanOrEqual(43.5);
     await stop.click();
-    await expect(page).toHaveURL(/act=order&s=RELIANCE&side=sell&q=10&m=stoploss/);
-    await expect(page.getByTestId("mode-stoploss")).toHaveAttribute("aria-checked", "true");
+    await expect(stop).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("order-qty")).toHaveValue("10");
     await expect(page.getByTestId("order-trigger")).toBeVisible();
-    await page.getByTestId("action-back").click();
-    await page.getByTestId("pf-open-RELIANCE").click();
+    await expect(page.getByTestId("action-submit")).toHaveText("Place stop-loss · RELIANCE · 10");
     await target.click();
-    await expect(page).toHaveURL(/m=target/);
-    await expect(page.getByTestId("mode-target")).toHaveAttribute("aria-checked", "true");
+    await expect(target).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("order-qty")).toHaveValue("10");
+    await expect(page.getByTestId("action-submit")).toHaveText("Place target · RELIANCE · 10");
   });
 
   test("a target added to a stop-loss on the same shares is paired with it, and the row says so", async ({ page }) => {
     const { puts } = await openApp(page, "/app/portfolio", account({ holdings: held, openOrders: [order()] }));
     await expect(page.getByTestId("pf-exits-RELIANCE")).toContainText("Stop-loss ₹1,450.00");
     await page.getByTestId("pf-open-RELIANCE").click();
-    await page.getByTestId("pf-target-RELIANCE").click();
+    await page.getByTestId("pos-target").click();
     await expect(page.getByTestId("order-will-pair")).toContainText("paired with your stop-loss at ₹1,450.00");
     await page.getByTestId("order-trigger").fill("1600");
     await page.getByTestId("action-submit").click();
@@ -380,12 +380,13 @@ test.describe("the portfolio rows", () => {
     await expect(page.getByTestId("pf-exits-RELIANCE")).toContainText("a pair: one cancels the other");
   });
 
-  test("a contract has no stop-loss buttons (that is a later phase)", async ({ page }) => {
+  test("a contract's ticket has Exit and Add but no stop-loss or target (a contract has no price to watch)", async ({ page }) => {
     await openApp(page, "/app/portfolio?tab=positions", account({ holdings: { [makeContractId({ underlying: "NIFTY50", expiry: "2026-11-17", strike: 25250, type: "CE" })]: { qty: 65, avgPrice: 120 } } }));
     await expect(page.locator('[data-testid^="pf-row-"]').first()).toBeVisible();
     await page.locator('[data-testid^="pf-open-"]').first().click();
-    await expect(page.locator('[data-testid^="pf-exit-"]')).toHaveCount(1); // the sheet is open, with Exit and Add
-    await expect(page.locator('[data-testid^="pf-stop-"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid^="pf-target-"]')).toHaveCount(0);
+    await expect(page.getByTestId("pos-exit")).toBeVisible(); // the ticket is open, with Exit and Add
+    await expect(page.getByTestId("pos-add")).toBeVisible();
+    await expect(page.getByTestId("pos-stoploss")).toHaveCount(0);
+    await expect(page.getByTestId("pos-target")).toHaveCount(0);
   });
 });

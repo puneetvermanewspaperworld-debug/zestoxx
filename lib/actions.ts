@@ -6,9 +6,9 @@ import { isTradableId } from "./dynamic-symbols";
  * underneath is never unmounted: it keeps its tab, its scroll and its open sheet.
  */
 export type ActionSpec =
-  /** `mode`: the sheet opens on a stop-loss or a target (a sale), prefilled, instead of a market order */
-  | { kind: "order"; symbol: string; side: "buy" | "sell"; qty?: number; mode?: "stoploss" | "target" }
-  | { kind: "option"; underlying: string; expiry: string; strike: number; type: "CE" | "PE"; side: "buy" | "sell" }
+  /** `mode`: the sheet opens on a stop-loss or a target (a sale), prefilled, instead of a market order. `pos`: the ticket of a position or holding the paper account has (Exit, Add, Stop-loss, Target in one place) */
+  | { kind: "order"; symbol: string; side: "buy" | "sell"; qty?: number; mode?: "stoploss" | "target"; pos?: true }
+  | { kind: "option"; underlying: string; expiry: string; strike: number; type: "CE" | "PE"; side: "buy" | "sell"; pos?: true }
   /** a contract's own chart */
   | { kind: "ochart"; underlying: string; expiry: string; strike: number; type: "CE" | "PE" }
   | { kind: "gtt"; symbol: string; editId?: string }
@@ -17,7 +17,7 @@ export type ActionSpec =
   | { kind: "sip" };
 
 /** every parameter an action uses, so they can all be cleared when it closes */
-export const ACTION_KEYS = ["act", "s", "side", "q", "u", "x", "k", "t", "e", "m"] as const;
+export const ACTION_KEYS = ["act", "s", "side", "q", "u", "x", "k", "t", "e", "m", "p"] as const;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const side = (v: string | null): "buy" | "sell" | null => (v === "buy" || v === "sell" ? v : null);
@@ -30,13 +30,17 @@ export function actionToParams(a: ActionSpec): URLSearchParams {
     p.set("side", a.side);
     if (a.qty) p.set("q", String(a.qty));
     if (a.mode) p.set("m", a.mode);
+    if (a.pos) p.set("p", "1");
   }
   if (a.kind === "option" || a.kind === "ochart") {
     p.set("u", a.underlying);
     p.set("x", a.expiry);
     p.set("k", String(a.strike));
     p.set("t", a.type);
-    if (a.kind === "option") p.set("side", a.side);
+    if (a.kind === "option") {
+      p.set("side", a.side);
+      if (a.pos) p.set("p", "1");
+    }
   }
   if ((a.kind === "gtt" || a.kind === "alert") && a.editId) p.set("e", a.editId);
   return p;
@@ -55,7 +59,8 @@ export function paramsToAction(p: URLSearchParams): ActionSpec | null {
       if (!sd || !isTradableId(s)) return null;
       const m = p.get("m");
       const mode: { mode?: "stoploss" | "target" } = sd === "sell" && (m === "stoploss" || m === "target") ? { mode: m } : {};
-      return Number.isInteger(q) && q >= 1 && q <= 10_000_000 ? { kind: "order", symbol: s, side: sd, qty: q, ...mode } : { kind: "order", symbol: s, side: sd, ...mode };
+      const pos: { pos?: true } = p.get("p") === "1" ? { pos: true } : {};
+      return Number.isInteger(q) && q >= 1 && q <= 10_000_000 ? { kind: "order", symbol: s, side: sd, qty: q, ...mode, ...pos } : { kind: "order", symbol: s, side: sd, ...mode, ...pos };
     }
     case "option": {
       const sd = side(p.get("side"));
@@ -64,7 +69,7 @@ export function paramsToAction(p: URLSearchParams): ActionSpec | null {
       const x = p.get("x") ?? "";
       const u = p.get("u") ?? "";
       if (!sd || (t !== "CE" && t !== "PE") || !(k > 0) || !ISO.test(x) || !/^[A-Z0-9&-]{1,20}$/.test(u)) return null;
-      return { kind: "option", underlying: u, expiry: x, strike: k, type: t, side: sd };
+      return p.get("p") === "1" ? { kind: "option", underlying: u, expiry: x, strike: k, type: t, side: sd, pos: true } : { kind: "option", underlying: u, expiry: x, strike: k, type: t, side: sd };
     }
     case "ochart": {
       const t = p.get("t");

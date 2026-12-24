@@ -128,30 +128,30 @@ for (const [w, h] of SIZES) {
         expect(await page.evaluate(() => localStorage.getItem("zestoxx:portfolio-sort:v1"))).toBeNull();
       });
 
-      test("a tap on a row opens a sheet with Exit, Add, Add stop-loss and Add target; each opens the order screen it used to; Escape closes it", async ({ page }, testInfo) => {
+      test("a tap on a row opens the position's ticket, in Exit with the whole holding; Exit, Add, Stop-loss and Target are one strip that changes it in place; Escape closes it", async ({ page }, testInfo) => {
         await openApp(page, "/app/portfolio", book(), look(l));
         await page.getByTestId("pf-open-RELIANCE").click();
-        const sheet = page.getByTestId("pf-sheet");
-        await expect(sheet).toBeVisible();
-        for (const id of ["pf-exit-RELIANCE", "pf-add-RELIANCE", "pf-stop-RELIANCE", "pf-target-RELIANCE"]) {
+        const screen = page.getByTestId("action-screen");
+        await expect(screen).toBeVisible();
+        await expect(page).toHaveURL(/act=order&s=RELIANCE&side=sell&q=10&p=1/);
+        await expect(page.getByTestId("position-card")).toBeVisible();
+        for (const id of ["pos-exit", "pos-add", "pos-stoploss", "pos-target"]) {
           const b = await box(page, id);
-          expect(b.height).toBeGreaterThanOrEqual(43.5);
+          expect(b.height).toBeGreaterThanOrEqual(35.5);
           expect(b.x).toBeGreaterThanOrEqual(0);
           expect(b.x + b.width).toBeLessThanOrEqual(w + 0.5);
           expect(b.y + b.height).toBeLessThanOrEqual(h);
         }
-        await page.screenshot({ path: testInfo.outputPath(`sheet-${l}-${w}.png`) });
-        await page.keyboard.press("Escape");
-        await expect(sheet).toHaveCount(0);
-        const flows: [string, RegExp][] = [["pf-exit-RELIANCE", /side=sell&q=10/], ["pf-add-RELIANCE", /side=buy/], ["pf-stop-RELIANCE", /m=stoploss/], ["pf-target-RELIANCE", /m=target/]];
-        for (const [id, url] of flows) {
-          await page.getByTestId("pf-open-RELIANCE").click();
+        await page.screenshot({ path: testInfo.outputPath(`ticket-${l}-${w}.png`) });
+        const modes: [string, RegExp, string][] = [["pos-add", /^Add RELIANCE · 1$/, "1"], ["pos-stoploss", /^Place stop-loss · RELIANCE · 10$/, "10"], ["pos-target", /^Place target · RELIANCE · 10$/, "10"], ["pos-exit", /^Exit RELIANCE · 10$/, "10"]];
+        for (const [id, label, qty] of modes) {
           await page.getByTestId(id).click();
-          await expect(page).toHaveURL(url);
-          await expect(page.getByTestId("action-screen")).toBeVisible();
-          await page.getByTestId("action-back").click();
-          await expect(page.getByTestId("action-screen")).toHaveCount(0);
+          await expect(page.getByTestId("action-submit")).toHaveText(label);
+          await expect(page.getByTestId("order-qty")).toHaveValue(qty);
+          expect(await noSideways(page)).toBe(true);
         }
+        await page.keyboard.press("Escape");
+        await expect(screen).toHaveCount(0);
         expect(await noSideways(page)).toBe(true);
       });
 
