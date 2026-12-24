@@ -111,7 +111,7 @@ export const pairPeers = (open: readonly OpenOrder[], o: Pick<OpenOrder, "id" | 
 
 /* ------------------------------------------------------------ validation ---- */
 
-const TOO_CLOSE = 0.0005;
+export const TOO_CLOSE = 0.0005;
 
 /** The error for a stop-loss that cannot be placed, or null. `free` is what is not set aside already (see freeQty); `limit` is null for SL-M. */
 export function stopError(o: { qty: number; trigger: number; limit: number | null; priceNow: number; held: number; reserved: number }): string | null {

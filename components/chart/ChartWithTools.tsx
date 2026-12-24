@@ -25,6 +25,8 @@ import ZoomLayer from "./ZoomLayer";
 import { useIndexLot } from "./useIndexLot";
 import { useLevelAlerts } from "./useLevelAlerts";
 import TradeLines from "./TradeLines";
+import { SetPriceLayer, SetPriceRow } from "./SetPrice";
+import type { SetKind } from "@/lib/chart/set-price";
 import { PAPER_BUY, PAPER_SELL } from "@/lib/labels";
 import { useTheme } from "@/lib/theme/store";
 import { PivotChip } from "./PivotPoints";
@@ -188,6 +190,11 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
     resetView.current = f;
   }, []);
   const times = useMemo(() => bars.map((b) => b.t), [bars]);
+  // Stop-loss / Target / GTT: "pick a price" on the chart (a share or ETF that can be traded; an index or an option contract has none of these orders)
+  const [setKind, setSetKind] = useState<SetKind | null>(null);
+  const canSetPrice = !!accountSymbol && accountShares !== false;
+  const setPriceRow = canSetPrice ? <SetPriceRow symbol={accountSymbol} kind={setKind} onKind={setSetKind} ready={!!ctx} /> : null;
+  const setPriceLayer = ctx && canSetPrice ? <SetPriceLayer chart={ctx.chart} series={ctx.series} symbol={accountSymbol} kind={setKind} mode={settings.theme} colourBlind={colourBlind} onExit={() => setSetKind(null)} /> : null;
   const tradeLines = ctx && settings.tradeLines && accountSymbol ? <TradeLines chart={ctx.chart} series={ctx.series} symbol={accountSymbol} last={accountLast} mode={settings.theme} colourBlind={colourBlind} phone={!!phone} shares={accountShares !== false} /> : null;
 
   // Opening the property bar below the chart pushes the page content under it down; the browser's scroll anchoring would answer by
@@ -278,6 +285,7 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
                     </div>
                   )}
                   {tradeLines}
+                  {setPriceLayer}
                   {ctx ? <CrosshairReadout chart={ctx.chart} series={ctx.series} bars={bars} type={chartProps.type} intraday={chartProps.intraday} left="left-1" /> : null}
                   {drawable && ctx && api.loaded ? (
                     <DrawingLayer
@@ -340,6 +348,7 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
           </div>
         </div>
         <StatusBar feed={feed} settings={settings} update={update} reset={() => resetView.current?.()} auto={scaleAuto} />
+        {setPriceRow}
         <PhoneAttribution right={phone.footer} />
       </div>
     );
@@ -414,6 +423,7 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
               {drawable && <ToolRail api={api} open={railOpen} onToggle={() => setRailOpen((v) => !v)} favs={settings.favTools} onToggleFav={(id) => update((prev) => ({ favTools: toggleFavourite(prev.favTools, id) }))} />}
               {drawable && <QuickBar api={api} />}
               {tradeLines}
+              {setPriceLayer}
               {ctx ? <CrosshairReadout chart={ctx.chart} series={ctx.series} bars={bars} type={chartProps.type} intraday={chartProps.intraday} /> : null}
               {drawable && ctx && api.loaded ? (
               <DrawingLayer
@@ -440,6 +450,7 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
           }
         />
       </div>
+      {setPriceRow}
       <ChartProperties api={api} cloneBy={cloneBy} levelAlert={api.selected?.kind === "hline" ? viewFor(api.selected) : undefined} />
     </div>
   );
