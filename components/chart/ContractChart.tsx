@@ -7,7 +7,7 @@ import { useCandles } from "@/components/chart/useCandles";
 import { useChartSettings, type SettingsUpdate } from "@/components/chart/useChartSettings";
 import type { FeedInfo } from "@/components/chart/ChartControls";
 import { useChartTheme } from "@/lib/theme/store";
-import { CONTRACT_CHART_NOTE, CONTRACT_DEFAULT, NO_CANDLES, contractView } from "@/lib/chart/contract";
+import { CONTRACT_DEFAULT, NO_CANDLES, contractView } from "@/lib/chart/contract";
 import { CONTRACT_RANGES, intervalAvailability, isIntraday, selectionFrom, type Selection } from "@/lib/chart/intervals";
 import type { ChartSettings } from "@/lib/chart/settings";
 
@@ -24,6 +24,9 @@ const ChartWithTools = dynamic(() => import("@/components/chart/ChartWithTools")
  * months (a contract's candles start the day it was listed); weekly and monthly are not. Volume and open interest are the exchange's, and a study that needs them is off,
  * with its reason, when the candles do not have them. When the feed has no candles at all for the opening view, the small line chart of the day's closes is shown instead,
  * with a plain message (it says for itself when there is no trade to draw).
+ *
+ * It fills the space it is given, as the Trade page's chart does: the screen around it (ContractChartScreen) gives it everything between the header and the Buy and Sell bar. The
+ * notes that used to sit under the chart (CONTRACT_CHART_NOTE and the rest) are behind the screen's info button.
  */
 export default function ContractChart({ liveKey, ltp, prevClose, accountId }: { liveKey: string; ltp: number; prevClose: number; /** the paper account's id for this contract: its average price is drawn on the chart */ accountId?: string }) {
   const [own, updateOwn] = useChartSettings();
@@ -65,7 +68,7 @@ export default function ContractChart({ liveKey, ltp, prevClose, accountId }: { 
 
   if (view === "fallback") {
     return (
-      <div data-testid="contract-chart-fallback" className="space-y-2">
+      <div data-testid="contract-chart-fallback" className="h-full space-y-2 overflow-y-auto p-3">
         <p role="status" data-testid="contract-chart-nocandles" className="text-[12px] text-slate-600">
           {NO_CANDLES}
         </p>
@@ -74,8 +77,8 @@ export default function ContractChart({ liveKey, ltp, prevClose, accountId }: { 
     );
   }
   return (
-    <div className="space-y-2">
-      <div data-testid="contract-chart-full" className="h-[max(26rem,calc(100dvh-17rem))] overflow-hidden rounded-lg border border-slate-200">
+    <div className="h-full">
+      <div data-testid="contract-chart-full" className="h-full overflow-hidden">
         {view === "loading" ? (
           <div className="h-full w-full animate-pulse bg-slate-50" aria-busy="true" />
         ) : (
@@ -98,9 +101,6 @@ export default function ContractChart({ liveKey, ltp, prevClose, accountId }: { 
           />
         )}
       </div>
-      <p data-testid="contract-chart-note" className="text-[12px] leading-relaxed text-slate-500">
-        {CONTRACT_CHART_NOTE}
-      </p>
     </div>
   );
 }

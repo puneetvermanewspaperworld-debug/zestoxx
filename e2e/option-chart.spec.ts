@@ -54,7 +54,7 @@ async function open(page: Page, look: "light" | "dark" | "colour-blind", candles
   await page.getByTestId("chain-spot-row").waitFor();
   await page.getByTestId("chain-ce-1500").click();
   await page.getByTestId("contract-chart").click();
-  await expect(page.getByTestId("action-label")).toHaveText("Chart");
+  await expect(page.getByTestId("action-screen")).toHaveAttribute("aria-label", "Chart RELIANCE 12 NOV 1500 CE");
   return asked;
 }
 
@@ -65,10 +65,11 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
     for (const look of ["light", "dark", "colour-blind"] as const) {
       test(`${look}: a strike opens the full chart with its candles; the header and Buy stay; the interval and Studies work; Back returns to the chain`, async ({ page }, testInfo) => {
         const asked = await open(page, look, "live");
-        // the header: contract name, Paper trade badge, premium and change
+        // the header, as the Trade chart's: contract name, premium and change (the buttons below say Paper buy and Paper sell)
         await expect(page.getByTestId("action-symbol")).toHaveText("RELIANCE 12 NOV 1500 CE");
-        await expect(page.getByTestId("paper-badge")).toHaveText("Paper trade");
         await expect(page.getByTestId("strip-price")).toHaveText("₹18.35");
+        await expect(page.getByTestId("strip-change")).toHaveText("+2.10");
+        await expect(page.getByTestId("strip-pct")).toHaveText("+12.92%");
         // the full chart: the Trade page's own (candles on a canvas, the phone bars), not the small line
         const full = page.getByTestId("contract-chart-full");
         await expect(full).toBeVisible();
@@ -110,7 +111,8 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         // Buy: reachable, and nothing covers it
         const buy = page.getByTestId("contract-chart-buy");
         await expect(buy).toBeVisible();
-        await expect(buy).toContainText("Buy RELIANCE 12 NOV 1500 CE");
+        await expect(buy).toHaveText("Paper buy");
+        await expect(buy).toHaveAttribute("aria-label", "Paper buy RELIANCE 12 NOV 1500 CE");
         const box = (await buy.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.y + box.height).toBeLessThanOrEqual(h + 0.5);

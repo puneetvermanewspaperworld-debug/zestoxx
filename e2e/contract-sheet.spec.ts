@@ -72,7 +72,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       await page.getByTestId("contract-chart").click();
       await expect(screen(page)).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`act=ochart&u=RELIANCE&x=${EXPIRIES[0]}&k=1500&t=CE`));
-      await expect(page.getByTestId("action-label")).toHaveText("Chart");
+      await expect(screen(page)).toHaveAttribute("aria-label", "Chart RELIANCE 12 NOV 1500 CE");
       await expect(page.getByTestId("action-symbol")).toHaveText("RELIANCE 12 NOV 1500 CE");
       await expect(page.getByTestId("contract-chart-plot").locator("svg")).toBeVisible(); // the intraday line
       await expect(page.getByTestId("strip-price")).toHaveText("₹18.35");

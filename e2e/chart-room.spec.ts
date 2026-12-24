@@ -228,7 +228,7 @@ async function openContract(page: Page, l: (typeof LOOKS)[number]) {
   await page.getByTestId("chain-spot-row").waitFor();
   await page.getByTestId("chain-ce-1500").click();
   await page.getByTestId("contract-chart").click();
-  await expect(page.getByTestId("action-label")).toHaveText("Chart");
+  await expect(page.getByTestId("action-screen")).toHaveAttribute("aria-label", "Chart RELIANCE 12 NOV 1500 CE");
   await expect(page.getByTestId("contract-chart-full").locator("canvas").first()).toBeVisible();
   await page.getByTestId("trade-chart").waitFor();
 }
@@ -243,7 +243,7 @@ for (const [w, h] of SIZES) {
         const closed = await box(page, "trade-chart");
         const axis = await axisWidth(page);
         const frame = await box(page, "contract-chart-full");
-        expect(Math.round(closed.width), "the chart fills its frame").toBe(Math.round(frame.width) - 2); // the frame's border
+        expect(Math.round(closed.width), "the chart fills its frame").toBe(Math.round(frame.width));
         const candles = closed.width - axis;
         console.log(`contract candle area ${w}x${h} ${l}: before ${Math.round(candles - RAIL)} px, after ${Math.round(candles)} px (+${RAIL}); chart ${Math.round(closed.width)} px wide, axis ${axis} px`);
         await expect(page.getByTestId("tool-rail")).toHaveCount(0);
@@ -271,7 +271,6 @@ for (const [w, h] of SIZES) {
         await expectClear(page, 1);
         await page.getByTestId("tools-button").tap();
         await expectClear(page, 1);
-        await page.getByTestId("contract-chart-buy").scrollIntoViewIfNeeded();
         await expect(page.getByTestId("contract-chart-buy")).toBeVisible();
         await expect(page.getByTestId("contract-chart-sell")).toBeVisible();
       });
