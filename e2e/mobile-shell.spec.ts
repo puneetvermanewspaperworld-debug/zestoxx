@@ -1072,7 +1072,7 @@ test.describe("any NSE symbol on a desktop", () => {
   test("the chart page opens for it with its price and an order form that fills at that price", async ({ page }) => {
     const { puts } = await go(page, "/app/trade/ITC", { portfolio: anyPortfolio() });
     await expect(page.getByTestId("header-price")).toHaveText("₹400.00");
-    await page.getByRole("button", { name: "Paper buy", exact: true }).click();
+    await page.getByTestId("order-panel").getByRole("button", { name: "Paper buy", exact: true }).click(); // the order form's own button (the chart's Buy button only takes you to it)
     await expect(page.getByText(/Bought 1 ITC @ ₹400.00/)).toBeVisible();
     await expect.poll(() => (puts[puts.length - 1] as { holdings?: Record<string, unknown> } | undefined)?.holdings?.ITC).toBeTruthy();
   });
