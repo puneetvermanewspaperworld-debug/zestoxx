@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { layerBox, openTrade, spot } from "./chart-helpers";
+import { layerBox, openTrade, spot, openDrawingTools } from "./chart-helpers";
 import { tick } from "./action-helpers";
 
 /**
@@ -167,6 +167,7 @@ for (const [w, h] of [[390, 844], [360, 800]] as const) {
       const { axis } = await where(page);
       const drawings = () => page.getByTestId("drawing-layer").locator("svg").getAttribute("data-drawings");
       for (const tool of ["trend", "measure", "brush"]) {
+        await openDrawingTools(page);
         await page.getByTestId(`tool-${tool}`).tap();
         const before = await range(page);
         await t.drag(axis, 0, -100);
@@ -183,6 +184,7 @@ for (const [w, h] of [[390, 844], [360, 800]] as const) {
       await openTrade(page, "RELIANCE");
       const t = await touches(page);
       const { plot, axis } = await where(page);
+      await openDrawingTools(page);
       await page.getByTestId("tool-brush").tap();
       const start = await range(page);
       await t.drag(plot, 40, -120);
@@ -198,6 +200,7 @@ for (const [w, h] of [[390, 844], [360, 800]] as const) {
     test("a level (and its alert) stays where it is while the axis is dragged next to it", async ({ page }) => {
       await openTrade(page, "RELIANCE");
       const t = await touches(page);
+      await openDrawingTools(page);
       await page.getByTestId("tool-hline").tap();
       const s = await spot(page, 258, 1);
       const layer = await layerBox(page);

@@ -190,6 +190,16 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
     resetView.current = f;
   }, []);
   const times = useMemo(() => bars.map((b) => b.t), [bars]);
+  // a phone: the drawing tools sit behind one button of the tool row and open over the chart's left edge, so the chart has the whole width; Escape closes them
+  const toolsOpen = !!phone && drawable && settings.phoneTools;
+  useEffect(() => {
+    if (!toolsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) update({ phoneTools: false });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toolsOpen, update]);
   // Stop-loss / Target / GTT: "pick a price" on the chart (a share or ETF that can be traded; an index or an option contract has none of these orders)
   const [setKind, setSetKind] = useState<SetKind | null>(null);
   const canSetPrice = !!accountSymbol && accountShares !== false;
@@ -242,21 +252,8 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
         data-landscape={landscape ? "1" : "0"}
         data-theme={settings.theme}
       >
-        <PhoneTopBar p={controls} extras={phone.extras} lead={phone.lead} trail={phone.trail} />
+        <PhoneTopBar p={controls} extras={phone.extras} lead={phone.lead} trail={phone.trail} tools={drawable ? { open: toolsOpen, inUse: api.tool !== "select" || zoomActive, toggle: () => update({ phoneTools: !settings.phoneTools }) } : undefined} />
         <div className="flex min-h-0 flex-1">
-          {drawable && (
-            <PhoneRail
-              api={api}
-              zoomOn={zoomActive}
-              onZoom={() => {
-                api.setTool("select");
-                setZoomOn((v) => !v);
-              }}
-              onPick={() => setZoomOn(false)}
-              favs={settings.favTools}
-              onToggleFav={(id) => update((prev) => ({ favTools: toggleFavourite(prev.favTools, id) }))}
-            />
-          )}
           <div className={"relative min-w-0 flex-1" + (feed.status === "loading" ? " opacity-60" : "")} aria-busy={feed.status === "loading"}>
             <TradeChart
               colourBlind={colourBlind}
@@ -278,6 +275,26 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
               phone
               layer={
                 <>
+                  {toolsOpen && (
+                    <div data-testid="tool-overlay" className="absolute inset-y-0 left-0 z-[45] flex shadow-[3px_0_10px_rgba(0,0,0,0.22)]">
+                      <PhoneRail
+                        api={api}
+                        zoomOn={zoomActive}
+                        onZoom={() => {
+                          api.setTool("select");
+                          setZoomOn((v) => !v);
+                          update({ phoneTools: false });
+                        }}
+                        // a tool is chosen: the overlay gets out of the way so the chart can be drawn on
+                        onPick={() => {
+                          setZoomOn(false);
+                          update({ phoneTools: false });
+                        }}
+                        favs={settings.favTools}
+                        onToggleFav={(id) => update((prev) => ({ favTools: toggleFavourite(prev.favTools, id) }))}
+                      />
+                    </div>
+                  )}
                   {(hasStudies || pivotState.kind === "ready" || pivotState.kind === "hidden") && (
                     <div className="pointer-events-none absolute left-1 top-1 z-20 flex max-w-[58%] flex-col items-start gap-1">
                       {hasStudies && <LegendCorner results={studyState.results} bars={bars} chart={ctx?.chart ?? null} type={chartProps.type} onOpen={() => setStudyRequest({ uid: studyState.results[0].instance.uid, n: (studyRequest?.n ?? 0) + 1 })} />}
