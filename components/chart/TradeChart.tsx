@@ -22,6 +22,7 @@ import {
   type LineData,
   type SeriesType,
   type Time,
+  type TickMarkType,
   type UTCTimestamp,
 } from "lightweight-charts";
 import { ORDINAL_BASE, displayBars, drawingsAllowed, type ChartType, type DisplayBar } from "@/lib/chart/charttypes";
@@ -31,7 +32,8 @@ import { THEMES, type ThemeId } from "@/lib/chart/theme";
 import { CHART_LINE, CHART_LINES, DIRECTION } from "@/lib/theme/tokens";
 import { withAlpha } from "@/lib/theme/color";
 import { PATTERNS, patternMarks } from "@/lib/chart/patterns";
-import { REQUIRES_VOLUME, computeStudies, outputColor, type Num, type StudyInstance, type StudyOutput, type StudyResult } from "@/lib/chart/studies";
+import { edgeSafeLabel } from "@/lib/chart/axis-labels";
+import { computeStudies, outputColor, type Num, type StudyInstance, type StudyOutput, type StudyResult } from "@/lib/chart/studies";
 import { ATTRIBUTION_LINK_TEXT, ATTRIBUTION_NOTICE, TRADINGVIEW_URL } from "@/lib/chart/notice";
 import { defaultView } from "@/lib/chart/view";
 import { fmtLevel, type PivotLine } from "@/lib/chart/pivot-points";
@@ -247,6 +249,10 @@ export default function TradeChart(p: TradeChartProps) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    // a label the left edge would cut ("ct" for "Oct", ")9:30") or the price axis would cut ("13:3" for "13:30") is dropped: an empty string draws nothing,
+    // null is the library's own text
+    const tickLabel = (time: Time, kind: TickMarkType) =>
+      edgeSafeLabel(chartRef.current?.timeScale().timeToCoordinate(time) ?? null, kind, labels.current ? fmtBarStamp(realTime(time, labels.current), false) : null, chartRef.current?.timeScale().width() ?? null);
     const chart = createChart(el, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: THEMES.light.muted, fontSize: 12, attributionLogo: false },
@@ -258,7 +264,7 @@ export default function TradeChart(p: TradeChartProps) {
         rightOffset: 4,
         timeVisible: false,
         secondsVisible: false,
-        tickMarkFormatter: (time: Time) => (labels.current ? fmtBarStamp(realTime(time, labels.current), false) : null),
+        tickMarkFormatter: tickLabel,
       },
       crosshair: { mode: CrosshairMode.Normal },
       localization: { timeFormatter: (time: Time) => fmtBarStamp(realTime(time, labels.current), intradayRef.current && !labels.current) },
@@ -282,9 +288,19 @@ export default function TradeChart(p: TradeChartProps) {
     // the width of the price axis at the right edge, so what floats over the plot can stay clear of it (and tests can check that it does)
     const publishAxis = () => {
       el.dataset.axisWidth = String(Math.round(chart.priceScale("right").width()));
+      el.dataset.timeAxisHeight = String(Math.round(chart.timeScale().height()));
     };
+    // the library keeps each label it has formatted until the options change, so when the view moves the formatter is given again: the labels are asked for afresh,
+    // from where each one now lies
+    let axisFrom = Number.NaN;
+    let axisTo = Number.NaN;
     const onRange = (r: { from: number; to: number } | null) => {
       publishAxis();
+      if (r && (r.from !== axisFrom || r.to !== axisTo)) {
+        axisFrom = r.from;
+        axisTo = r.to;
+        chart.applyOptions({ timeScale: { tickMarkFormatter: (time: Time, kind: TickMarkType) => tickLabel(time, kind) } });
+      }
       if (r) el.dataset.view = JSON.stringify({ from: Math.round(r.from * 10) / 10, to: Math.round(r.to * 10) / 10 });
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
@@ -607,11 +623,6 @@ export default function TradeChart(p: TradeChartProps) {
         >
           <RotateCcw size={16} aria-hidden />
         </button>}
-        {p.studies.some((x) => x.id === "volume") && !volumeAvailable(p.candles, p.type) && (
-          <span data-testid="volume-note" className="pointer-events-none absolute bottom-1.5 left-2 rounded bg-surface/80 px-1.5 py-0.5 text-[10.5px] text-slate-400">
-            {REQUIRES_VOLUME}
-          </span>
-        )}
       </div>
       {!p.phone && <p data-testid="chart-attribution" className="mt-1 shrink-0 text-[10.5px] leading-snug text-slate-400">
         <a href={TRADINGVIEW_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-slate-500 underline-offset-2 hover:underline">

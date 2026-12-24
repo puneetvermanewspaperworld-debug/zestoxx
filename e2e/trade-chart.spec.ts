@@ -224,25 +224,27 @@ test("compare and the custom formula are plotted", async ({ page }) => {
 
 test("crypto: no volume bars (its volume is not real), and the chart says so", async ({ page }) => {
   await open(page, "BTC");
-  await expect(page.getByTestId("volume-note")).toHaveText("Requires volume");
+  await expect(page.locator('[data-testid^="legend-reason-"]')).toHaveText("Requires volume"); // said in the legend, not as a second note on the chart
+  await expect(page.getByTestId("volume-note")).toHaveCount(0);
   expect((await summary(page)).volume).toBe(0);
   // 30 days of 4-hour bars are cut to daily bars
   const s = await summary(page);
   expect(s.bars).toBeGreaterThanOrEqual(30);
   expect(s.bars).toBeLessThanOrEqual(32);
   await removeStudy(page, 3); // take the Volume study off: nothing left to explain
-  await expect(page.getByTestId("volume-note")).toHaveCount(0);
+  await expect(page.locator('[data-testid^="legend-reason-"]')).toHaveCount(0);
 });
 
 test("an index has no volume either: the chart says so", async ({ page }) => {
   await open(page, "NIFTY50");
-  await expect(page.getByTestId("volume-note")).toHaveText("Requires volume");
+  await expect(page.locator('[data-testid^="legend-reason-"]')).toHaveText("Requires volume"); // said in the legend, not as a second note on the chart
+  await expect(page.getByTestId("volume-note")).toHaveCount(0);
   expect((await summary(page)).volume).toBe(0);
 });
 
 test("a stock with real volume shows it and no 'not available' note", async ({ page }) => {
   await open(page);
-  await expect(page.getByTestId("volume-note")).toHaveCount(0);
+  await expect(page.locator('[data-testid^="legend-reason-"]')).toHaveCount(0);
   expect((await summary(page)).volume).toBe(271);
 });
 

@@ -160,7 +160,8 @@ test("an index has no volume on any interval: it says 'Requires volume' and plot
   await pickInterval(page, "15m");
   await plotted(page, candleRows("NIFTY50", "15m", "5D").length);
   expect((await series(page)).volume).toBe(0);
-  await expect(page.getByTestId("volume-note")).toHaveText("Requires volume");
+  await expect(page.locator('[data-testid^="legend-reason-"]')).toHaveText("Requires volume"); // said in the legend, not as a second note on the chart
+  await expect(page.getByTestId("volume-note")).toHaveCount(0);
 });
 
 test("a stock's intraday bars carry their real volume", async ({ page }) => {
