@@ -64,6 +64,8 @@ export interface StockInfo {
   shortName?: string;
   /** "INF…" ISINs are fund units (ETFs); equities are "INE…" */
   isin?: string;
+  /** the smallest step of the price, in rupees (the list gives it in paise) */
+  tick?: number;
 }
 
 interface FutInfo {
@@ -108,6 +110,8 @@ interface MasterItem {
   short_name?: string;
   isin?: string;
   lot_size?: number;
+  /** in paise */
+  tick_size?: number;
   expiry?: number;
   underlying_symbol?: string;
   underlying_key?: string;
@@ -162,6 +166,7 @@ async function buildUniverse(): Promise<Universe> {
         key: i.instrument_key,
         shortName: i.short_name?.trim() || undefined,
         isin: i.isin,
+        tick: typeof i.tick_size === "number" && i.tick_size > 0 ? i.tick_size / 100 : undefined,
       });
       continue;
     }

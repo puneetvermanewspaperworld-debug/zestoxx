@@ -3,7 +3,8 @@ import { account, phone, type PortfolioBlob } from "./action-helpers";
 import { OPEN, openTrade } from "./chart-helpers";
 
 /**
- * Setting a stop-loss, a target or a GTT by picking its price on the chart. The second row under the chart (Stop-loss, Target, GTT) starts "pick a price": a hint, then the next
+ * Setting a stop-loss, a target or a GTT by picking its price on the chart. On a phone one "Set price" button in the chart's tool row opens a small menu (Stop-loss, Target, GTT; no row
+ * under the chart, so the chart keeps its height); a wide chart keeps the row under it. A choice starts "pick a price": a hint, then the next
  * tap on the chart picks the price (rounded to the tick, and on the right side of the price now for a stop-loss or a target), draws a dashed new line and opens a confirm sheet with
  * the price, the quantity and what it would book if it triggers; Confirm uses the account's own placeExit / createGtt, Cancel removes the dashed line. Escape and the Back gesture
  * leave the mode. An existing stop-loss or target can be moved by its grab handle, with a finger that starts on the handle only. At 360 and 390 px, light, dark and colour-blind.
@@ -26,12 +27,26 @@ const WITH_EXITS: PortfolioBlob = account({ holdings: { RELIANCE: { qty: 10, avg
 /** nothing held */
 const NONE: PortfolioBlob = account({});
 
-async function open(page: Page, portfolio: PortfolioBlob, init?: (p: Page) => Promise<void>) {
+async function open(page: Page, portfolio: PortfolioBlob, init?: (p: Page) => Promise<void>, wide = false) {
   await page.route("**/api/portfolio", (r) => (r.request().method() === "PUT" ? r.fulfill({ json: { ok: true } }) : r.fulfill({ json: portfolio })));
+  // the tick size comes from the instrument list; fixed here (a test of another tick says its own after this)
+  await page.route("**/api/tick-size*", (r) => r.fulfill({ json: { tick: 0.05 } }));
   if (init) await init(page);
   await openTrade(page, "RELIANCE");
-  await page.getByTestId("set-price-row").waitFor({ timeout: 15_000 });
-  await expect(page.getByTestId("set-stop")).toBeEnabled({ timeout: 15_000 });
+  // a phone: the Set price button; a wide chart: the row under it
+  const entry = page.getByTestId(wide ? "set-price-row" : "set-price-button");
+  await entry.waitFor({ timeout: 15_000 });
+  await expect(wide ? page.getByTestId("set-stop") : entry).toBeEnabled({ timeout: 15_000 });
+}
+
+/** choose Stop-loss, Target or GTT: on a phone through the Set price button's menu (opened if it is not), on a wide chart straight from the row */
+async function choose(page: Page, kind: "stop" | "target" | "gtt", tap = true) {
+  const item = page.getByTestId(`set-${kind}`);
+  if (!(await item.isVisible())) {
+    const button = page.getByTestId("set-price-button");
+    if (await button.isVisible()) await (tap ? button.tap() : button.click());
+  }
+  await (tap ? item.tap() : item.click());
 }
 
 /** a tap on the plot, at a fraction of its height (the left part, away from the tags at the price axis) */
@@ -66,10 +81,11 @@ for (const [w, h] of SIZES) {
 
       test("Stop-loss: a hint, a tap on the wrong side is refused with the reason and the chart keeps waiting, a tap below the price draws the dashed line and opens the confirm sheet", async ({ page }, testInfo) => {
         await open(page, HELD, look(l));
-        await page.getByTestId("set-stop").tap();
+        await choose(page, "stop");
         const hint = page.getByTestId("set-price-hint");
         await expect(hint).toContainText("Tap the chart at the stop-loss price you want");
-        await expect(page.getByTestId("set-stop")).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByTestId("set-price-button")).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByTestId("set-price-menu")).toHaveCount(0);
         await tapPlot(page, ABOVE);
         await expect(page.getByTestId("set-price-msg")).toContainText("goes below the price now (1,500.00)");
         await expect(hint).toBeVisible();
@@ -106,7 +122,39 @@ for (const [w, h] of SIZES) {
         await expect(page.getByTestId("set-price-done")).toContainText("Stop-loss placed at");
         await expect(hint).toHaveCount(0);
         await expect(tagCount(page, "stop")).toHaveCount(1);
-        await expect(page.getByTestId("set-stop")).toHaveAttribute("aria-pressed", "false");
+        await expect(page.getByTestId("set-price-button")).toHaveAttribute("aria-pressed", "false");
+      });
+
+      test("the Set price button is in the tool row, and its menu lists Stop-loss, Target and GTT without moving the chart", async ({ page }, testInfo) => {
+        await open(page, HELD, look(l));
+        await expect(page.getByTestId("set-price-row"), "no row under the chart on a phone").toHaveCount(0);
+        const chartBefore = (await page.getByTestId("trade-chart").boundingBox())!;
+        const button = page.getByTestId("set-price-button");
+        await expect(button).toHaveAttribute("aria-label", "Set price");
+        await expect(page.getByTestId("chart-controls").getByTestId("set-price-button"), "in the chart's tool row").toBeVisible();
+        const bb = (await button.boundingBox())!;
+        expect(bb.height).toBeGreaterThanOrEqual(44);
+        expect(bb.width).toBeGreaterThanOrEqual(44);
+        expect(bb.x + bb.width).toBeLessThanOrEqual(w + 0.5);
+        await button.tap();
+        const menu = page.getByTestId("set-price-menu");
+        await expect(menu).toBeVisible();
+        for (const [id, text] of [["set-stop", "Stop-loss"], ["set-target", "Target"], ["set-gtt", "GTT"]] as const) {
+          const item = menu.getByTestId(id);
+          await expect(item).toHaveText(text);
+          const b = (await item.boundingBox())!;
+          expect(b.height).toBeGreaterThanOrEqual(44);
+          expect(b.x).toBeGreaterThanOrEqual(0);
+          expect(b.x + b.width).toBeLessThanOrEqual(w + 0.5);
+        }
+        const chartOpen = (await page.getByTestId("trade-chart").boundingBox())!;
+        expect(chartOpen.height, "the menu opens over the chart: it does not move or shrink it").toBeCloseTo(chartBefore.height, 0);
+        expect(chartOpen.width).toBeCloseTo(chartBefore.width, 0);
+        await page.screenshot({ path: testInfo.outputPath(`set-price-menu-${l}-${w}.png`) });
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+        await page.mouse.click(w / 2, chartBefore.y + chartBefore.height / 2);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 0.5), "no sideways scroll").toBe(true);
       });
     });
   }
@@ -116,7 +164,7 @@ for (const [w, h] of SIZES) {
 
     test("Target: refused below the price, accepted above, and placed through the account's own flow", async ({ page }) => {
       await open(page, HELD, look("light"));
-      await page.getByTestId("set-target").tap();
+      await choose(page, "target");
       await expect(page.getByTestId("set-price-hint")).toContainText("target price you want");
       await tapPlot(page, BELOW);
       await expect(page.getByTestId("set-price-msg")).toContainText("goes above the price now");
@@ -131,7 +179,7 @@ for (const [w, h] of SIZES) {
 
     test("GTT: accepts either side of the price, with a Buy / Sell choice; a sale of more than is held is refused with the account's message and nothing is placed", async ({ page }) => {
       await open(page, HELD, look("light"));
-      await page.getByTestId("set-gtt").tap();
+      await choose(page, "gtt");
       await tapPlot(page, BELOW);
       const sheet = page.getByTestId("set-price-sheet");
       await expect(sheet).toBeVisible();
@@ -149,7 +197,7 @@ for (const [w, h] of SIZES) {
       await expect(page.getByTestId("set-price-done")).toContainText("GTT placed at");
       await expect(tagCount(page, "gtt")).toHaveCount(1);
       // and above the price too
-      await page.getByTestId("set-gtt").tap();
+      await choose(page, "gtt");
       await tapPlot(page, ABOVE);
       await expect(page.getByTestId("set-price-sheet")).toBeVisible();
       expect(await linePrice(page)).toBeGreaterThan(1500);
@@ -157,11 +205,11 @@ for (const [w, h] of SIZES) {
 
     test("a stop-loss and then a target on the same shares are paired, and the sheet says so", async ({ page }) => {
       await open(page, HELD, look("light"));
-      await page.getByTestId("set-stop").tap();
+      await choose(page, "stop");
       await tapPlot(page, BELOW);
       await page.getByTestId("set-price-confirm").tap();
       await expect(page.getByTestId("set-price-done")).toBeVisible();
-      await page.getByTestId("set-target").tap();
+      await choose(page, "target");
       await tapPlot(page, ABOVE);
       await expect(page.getByTestId("set-price-pair")).toContainText("paired with your stop-loss");
       await page.getByTestId("set-price-confirm").tap();
@@ -172,15 +220,15 @@ for (const [w, h] of SIZES) {
     test("Escape leaves the mode; so does Cancel in the hint; so does the Back gesture, which stays on the chart", async ({ page }) => {
       await open(page, HELD, look("light"));
       const hint = page.getByTestId("set-price-hint");
-      await page.getByTestId("set-stop").tap();
+      await choose(page, "stop");
       await expect(hint).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(hint).toHaveCount(0);
-      await page.getByTestId("set-target").tap();
+      await choose(page, "target");
       await expect(hint).toBeVisible();
       await page.getByTestId("set-price-leave").tap();
       await expect(hint).toHaveCount(0);
-      await page.getByTestId("set-gtt").tap();
+      await choose(page, "gtt");
       await expect(hint).toBeVisible();
       await page.goBack();
       await expect(hint).toHaveCount(0);
@@ -188,21 +236,23 @@ for (const [w, h] of SIZES) {
       await expect(page.getByTestId("trade-chart")).toBeVisible();
     });
 
-    test("pressing the button that is on leaves the mode; another button switches the kind", async ({ page }) => {
+    test("choosing the one that is on leaves the mode; another choice switches the kind", async ({ page }) => {
       await open(page, HELD, look("light"));
-      await page.getByTestId("set-stop").tap();
-      await page.getByTestId("set-target").tap();
+      await choose(page, "stop");
+      await choose(page, "target");
       await expect(page.getByTestId("set-price-hint")).toContainText("target price");
-      await page.getByTestId("set-target").tap();
+      await choose(page, "target");
       await expect(page.getByTestId("set-price-hint")).toHaveCount(0);
     });
 
     test("with nothing held a stop-loss or a target says why and does not start; a GTT can still be set (a buy)", async ({ page }) => {
       await open(page, NONE, look("light"));
-      await page.getByTestId("set-stop").tap();
+      await choose(page, "stop");
+      // the reason is in the menu, which stays open for it
       await expect(page.getByTestId("set-price-note")).toContainText("short selling isn't supported");
+      await expect(page.getByTestId("set-price-menu")).toBeVisible();
       await expect(page.getByTestId("set-price-hint")).toHaveCount(0);
-      await page.getByTestId("set-gtt").tap();
+      await choose(page, "gtt");
       await tapPlot(page, BELOW);
       await expect(page.getByTestId("set-price-side-buy")).toHaveAttribute("aria-pressed", "true");
     });
@@ -212,19 +262,36 @@ for (const [w, h] of SIZES) {
         await look("light")(p);
         await p.addInitScript(() => localStorage.setItem("zestoxx:privacy:v1", "1"));
       });
-      await page.getByTestId("set-stop").tap();
+      await choose(page, "stop");
       await tapPlot(page, BELOW);
       await expect(page.getByTestId("set-price-gross")).toHaveText("***");
       await expect(page.getByTestId("set-price-net")).toHaveText("***");
     });
 
-    test("the row is under the chart, and the buttons are at least 44 px", async ({ page }) => {
+    for (const [tick, text] of [[0.1, "10 paise"], [1, "a whole rupee"], [0.01, "a paisa"]] as const) {
+      test(`the picked price is rounded to the instrument's own tick: ${text}`, async ({ page }) => {
+        await open(page, HELD, async (p) => {
+          await look("light")(p);
+          await p.route("**/api/tick-size*", (r) => r.fulfill({ json: { tick } }));
+        });
+        await choose(page, "stop");
+        await tapPlot(page, BELOW);
+        await expect(page.getByTestId("set-price-sheet")).toBeVisible();
+        const price = await linePrice(page);
+        expect(Math.abs(price / tick - Math.round(price / tick)), `${price} is a multiple of ${tick}`).toBeLessThan(1e-6);
+      });
+    }
+
+    test("the Set price button shows the mode is on while a price is being picked, and off again after Cancel", async ({ page }) => {
       await open(page, HELD, look("light"));
-      const row = (await page.getByTestId("set-price-row").boundingBox())!;
-      const chart = (await page.getByTestId("trade-chart").boundingBox())!;
-      expect(row.y).toBeGreaterThanOrEqual(chart.y + chart.height - 1);
-      for (const id of ["set-stop", "set-target", "set-gtt"]) expect((await page.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      expect(row.x + row.width).toBeLessThanOrEqual(w + 0.5);
+      const button = page.getByTestId("set-price-button");
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      await choose(page, "gtt");
+      await expect(page.getByTestId("set-price-hint")).toBeVisible();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await page.getByTestId("set-price-leave").tap();
+      await expect(page.getByTestId("set-price-hint")).toHaveCount(0);
+      await expect(button).toHaveAttribute("aria-pressed", "false");
     });
 
     test("an existing stop-loss moves when its grab handle is dragged: the same confirm sheet opens on release, and the account's own order is replaced", async ({ page }, testInfo) => {
@@ -299,8 +366,9 @@ test.describe("wide screen", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test("the row is under the chart; a click on the chart picks the price and the same sheet confirms it", async ({ page }) => {
-    await open(page, HELD, look("light"));
-    await page.getByTestId("set-target").click();
+    await open(page, HELD, look("light"), true);
+    await expect(page.getByTestId("set-price-button"), "the row is there, not the button").toHaveCount(0);
+    await choose(page, "target", false);
     await expect(page.getByTestId("set-price-hint")).toBeVisible();
     const b = (await page.getByTestId("trade-chart").boundingBox())!;
     await page.mouse.click(b.x + 200, b.y + b.height * ABOVE);
@@ -309,5 +377,28 @@ test.describe("wide screen", () => {
     await sheet.getByTestId("set-price-confirm").click();
     await expect(page.getByTestId("set-price-done")).toContainText("Target placed at");
     await expect(page.locator('[data-testid^="trade-tag-"][data-kind="target"]')).toHaveCount(1);
+  });
+});
+
+test.describe("wide screen, full screen", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("in full screen the row would take the chart's height: the Set price button sits over the chart instead, and picks a price the same way", async ({ page }) => {
+    await open(page, HELD, look("light"), true);
+    await page.getByTestId("fullscreen-button").click();
+    await expect(page.getByTestId("chart-with-tools")).toHaveAttribute("data-fullscreen", "1");
+    await expect(page.getByTestId("set-price-row")).toHaveCount(0);
+    const chart = (await page.getByTestId("trade-chart").boundingBox())!;
+    const button = page.getByTestId("set-price-button");
+    await expect(button).toBeVisible();
+    const bb = (await button.boundingBox())!;
+    expect(bb.x).toBeGreaterThanOrEqual(chart.x);
+    expect(bb.x + bb.width).toBeLessThanOrEqual(chart.x + chart.width);
+    await choose(page, "target", false);
+    await expect(page.getByTestId("set-price-hint")).toBeVisible();
+    await page.mouse.click(chart.x + 200, chart.y + chart.height * ABOVE);
+    await expect(page.getByTestId("set-price-sheet")).toBeVisible();
+    await page.getByTestId("set-price-confirm").click();
+    await expect(page.getByTestId("set-price-done")).toContainText("Target placed at");
   });
 });

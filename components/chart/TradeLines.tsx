@@ -16,6 +16,7 @@ import Sheet, { rowClass } from "./Sheet";
 import { SetPriceSheet } from "./SetPrice";
 import { pickMessage, roundToTick, tickFor } from "@/lib/chart/set-price";
 import { typeOf } from "@/lib/symbols";
+import { useTickSize } from "@/lib/useTickSize";
 
 /** Each tag is 24 px tall; on a phone the tags are 44 px apart (centre to centre), so each has a finger's height of its own. */
 const TAG_H = 24;
@@ -88,6 +89,7 @@ export default function TradeLines({ chart, series, symbol, last, mode, colourBl
   const press = useRef<{ id: string; pointer: number; startY: number; moved: boolean; price: number } | null>(null);
   const suppressClick = useRef(false);
   const type = typeOf(symbol);
+  const listedTick = useTickSize(symbol);
   useEffect(() => {
     if (!moved) return;
     const t = setTimeout(() => setMoved(null), 4000);
@@ -186,7 +188,7 @@ export default function TradeLines({ chart, series, symbol, last, mode, colourBl
                       d.moved = true;
                       const raw = series.coordinateToPrice(e.clientY - layerEl.current.getBoundingClientRect().top);
                       if (raw == null) return;
-                      d.price = roundToTick(raw as number, tickFor(type));
+                      d.price = roundToTick(raw as number, tickFor(type, listedTick));
                       setDrag({ id: d.id, price: d.price, ended: false });
                     }}
                     onPointerUp={(e) => {

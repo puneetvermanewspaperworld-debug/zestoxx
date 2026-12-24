@@ -10,8 +10,12 @@ export type SetKind = "stop" | "target" | "gtt";
 
 export const SET_NAME: Record<SetKind, string> = { stop: "stop-loss", target: "target", gtt: "GTT" };
 
-/** The smallest step of the price: NSE shares and ETFs trade in steps of 5 paise; crypto in this app is quoted to the paisa. */
-export const tickFor = (type: AssetType): number => (type === "crypto" ? 0.01 : 0.05);
+/**
+ * The smallest step of the price. A share or ETF has its own on the exchange's instrument list (`listed`, in rupees: 5 paise for most, 10 paise for
+ * the larger prices, 1 paisa for the ETFs, a rupee or more for the highest priced); until that is read, or if it cannot be, 5 paise, the commonest. Crypto
+ * in this app is quoted to the paisa.
+ */
+export const tickFor = (type: AssetType, listed?: number | null): number => (type === "crypto" ? 0.01 : listed != null && listed > 0 ? listed : 0.05);
 
 /** A price rounded to the nearest step of `tick` (and never below one step). */
 export function roundToTick(price: number, tick: number): number {
