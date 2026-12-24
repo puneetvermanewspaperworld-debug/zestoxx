@@ -393,7 +393,8 @@ test.describe("Buildup and Options Levels name the same strikes", () => {
       const tag = (await levels.innerText()).split("\n").find((l) => /^(LIVE|SIMULATED|MARKET CLOSED|PRICES MAY BE OLD)$/i.test(l.trim()));
       await expect(page.getByTestId(`oi-highest-${kind}-tag`)).toHaveText(new RegExp(`^${tag!.trim()}$`, "i"));
     }
-    // the footnote says how the strikes are read, in the same words as the Levels
-    await expect(page.getByTestId("oi-chart")).toContainText("Read within");
+    // how the strikes are read is said once, in the Levels note at the top (the chart's footnote keeps one line and a Learn more to the FAQ answer)
+    await expect(page.getByTestId("strip-levels-note")).toContainText("Read within");
+    await expect(page.getByTestId("oi-legend-line").getByTestId("learn-more-oi-change-chart")).toBeVisible();
   });
 });
