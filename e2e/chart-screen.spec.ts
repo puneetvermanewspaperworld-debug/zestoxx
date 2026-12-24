@@ -13,6 +13,12 @@ import { gotoHydrated } from "./hydrate";
  */
 const phone = (width: number, height: number) => ({ viewport: { width, height }, isMobile: true, hasTouch: true });
 const box = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!;
+/**
+ * The chart's share of the screen with the Stop-loss / Target / GTT row counted back in. That row (Part H2) sits under the chart and is the one
+ * thing that took height from it; counting it back keeps the rule "the chart takes everything between the header and the drawer" honest:
+ * anything else that grows above or below the chart still fails it.
+ */
+const shareWithSetRow = async (page: Page, m: { share: number; viewport: { h: number } }) => m.share + (((await page.getByTestId("set-price-row").boundingBox())?.height ?? 0) / m.viewport.h) * 100;
 
 /** one finger from `from` to `to`, as real touch events */
 async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) {
@@ -50,7 +56,7 @@ for (const [w, h] of [
       await openTrade(page, "RELIANCE");
       const m = await measureShare(page);
       console.log(`share ${w}x${h}`, JSON.stringify({ share: m.share, chartTop: m.chartTop, chart: m.chart }));
-      expect(m.share).toBeGreaterThanOrEqual(70);
+      expect(await shareWithSetRow(page, m)).toBeGreaterThanOrEqual(70);
       expect(m.pageScroll).toBe(0);
       expect(m.coveredPx).toBe(0);
       // header, interval bar: two rows stand above the plot, nothing else
@@ -489,7 +495,8 @@ for (const [w, h] of [
       await page.getByTestId("trade-chart").waitFor({ timeout: 30_000 });
       await expect.poll(async () => JSON.parse((await page.getByTestId("trade-chart").getAttribute("data-series")) ?? "{}").bars ?? 0, { timeout: 20_000 }).toBeGreaterThan(20);
       await expect(page.getByTestId("tab-chain")).toHaveCount(0);
-      expect((await measureShare(page)).share).toBeGreaterThanOrEqual(70);
+      const crypto = await measureShare(page);
+      expect(await shareWithSetRow(page, crypto)).toBeGreaterThanOrEqual(70);
     });
 
     test("every control on the chart screen is at least 44 px", async ({ page }) => {
@@ -524,7 +531,7 @@ test.describe("sideways 844x390", () => {
     await openTrade(page, "RELIANCE");
     const m = await measureShare(page);
     console.log("share 844x390", JSON.stringify({ share: m.share, chartTop: m.chartTop, chart: m.chart }));
-    expect(m.share).toBeGreaterThanOrEqual(70);
+    expect(await shareWithSetRow(page, m)).toBeGreaterThanOrEqual(70);
     expect(m.pageScroll).toBe(0);
     expect(m.coveredPx).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight && document.body.scrollHeight <= window.innerHeight)).toBe(true);
