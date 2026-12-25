@@ -261,7 +261,7 @@ async function openContract(page: Page, l: "light" | "dark" | "colour-blind", ho
   await page.getByTestId("chain-spot-row").waitFor();
   await page.getByTestId("chain-ce-1500").click();
   await page.getByTestId("contract-chart").click();
-  await expect(page.getByTestId("action-label")).toHaveText("Chart");
+  await expect(page.getByTestId("action-screen")).toHaveAttribute("aria-label", "Chart RELIANCE 12 NOV 1500 CE");
   await expect(page.getByTestId("contract-chart-full").locator("canvas").first()).toBeVisible();
   return { qty };
 }
@@ -283,14 +283,15 @@ for (const [w, h] of SIZES) {
         await expect(page.getByTestId("set-price-row"), "an option contract has only market trades: no stop-loss, target or GTT to set").toHaveCount(0);
         await expect(page.getByTestId("set-price-button"), "nor a Set price button").toHaveCount(0);
         await expect(page.getByTestId("contract-chart-sell")).toBeEnabled();
+        await page.getByTestId("contract-chart-info").tap();
         await expect(page.getByTestId("contract-chart-held")).toHaveText(`You hold ${qty} of this contract.`);
+        await page.getByTestId("contract-chart-info-dialog").getByTestId("sheet-close").tap();
         await page.screenshot({ path: testInfo.outputPath(`contract-lines-${l}-${w}.png`) });
       });
     }
 
     test("Sell opens the option order screen on a sale; with nothing held it is off and says why, and there is no line", async ({ page }) => {
       await openContract(page, "light", true);
-      await page.getByTestId("contract-chart-sell").scrollIntoViewIfNeeded();
       await page.getByTestId("contract-chart-sell").tap();
       await expect(page).toHaveURL(/act=option.*side=sell/);
     });
@@ -298,7 +299,9 @@ for (const [w, h] of SIZES) {
     test("nothing held: Sell is off with the reason, Buy is there, and no line is drawn", async ({ page }) => {
       await openContract(page, "light", false);
       await expect(page.getByTestId("contract-chart-sell")).toBeDisabled();
+      await page.getByTestId("contract-chart-info").tap();
       await expect(page.getByTestId("contract-chart-held")).toContainText("only sell what you");
+      await page.getByTestId("contract-chart-info-dialog").getByTestId("sheet-close").tap();
       await expect(page.getByTestId("contract-chart-buy")).toBeVisible();
       await expect(page.getByTestId("trade-lines")).toHaveCount(0);
     });
