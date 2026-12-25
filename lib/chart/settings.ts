@@ -33,6 +33,8 @@ export interface ChartSettings {
   favStudies: string[];
   /** pivot points: on or off, how they are worked out and from which period (off until switched on; a save from before they existed has none) */
   pivots: PivotSetting;
+  /** the paper account's levels for this instrument drawn on the chart (average price, open orders, stop-loss, target, GTT); on until switched off, kept on this device */
+  tradeLines: boolean;
 }
 
 export const SETTINGS_KEY = "zestoxx:chart-settings:v1";
@@ -48,7 +50,7 @@ export const DEFAULT_STUDIES: StudyInstance[] = [
 /** The theme a device starts with when it has not chosen one: dark on the phone chart page, light everywhere else (desktop is as it was). */
 export const defaultTheme = (phone: boolean): ThemeId => (phone ? "dark" : "light");
 
-export const DEFAULT_SETTINGS: ChartSettings = { type: "candle", renko: {}, studies: DEFAULT_STUDIES, scale: "normal", grid: true, magnet: false, interval: null, range: null, invert: false, theme: "light", favTools: [], favStudies: [], pivots: DEFAULT_PIVOTS };
+export const DEFAULT_SETTINGS: ChartSettings = { type: "candle", renko: {}, studies: DEFAULT_STUDIES, scale: "normal", grid: true, magnet: false, interval: null, range: null, invert: false, theme: "light", favTools: [], favStudies: [], pivots: DEFAULT_PIVOTS, tradeLines: true };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -97,6 +99,7 @@ export function parseSettings(raw: unknown, phone = false): ChartSettings {
   out.favTools = idList(raw.favTools, FAVOURITE_TOOL_IDS);
   out.favStudies = idList(raw.favStudies, Object.keys(STUDY_MAP));
   out.pivots = parsePivots(raw.pivots);
+  if (typeof raw.tradeLines === "boolean") out.tradeLines = raw.tradeLines;
   return out;
 }
 

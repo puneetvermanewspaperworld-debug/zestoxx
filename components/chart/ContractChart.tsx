@@ -25,7 +25,7 @@ const ChartWithTools = dynamic(() => import("@/components/chart/ChartWithTools")
  * with its reason, when the candles do not have them. When the feed has no candles at all for the opening view, the small line chart of the day's closes is shown instead,
  * with a plain message (it says for itself when there is no trade to draw).
  */
-export default function ContractChart({ liveKey, ltp, prevClose }: { liveKey: string; ltp: number; prevClose: number }) {
+export default function ContractChart({ liveKey, ltp, prevClose, accountId }: { liveKey: string; ltp: number; prevClose: number; /** the paper account's id for this contract: its average price is drawn on the chart */ accountId?: string }) {
   const [own, updateOwn] = useChartSettings();
   const [sel, setSel] = useState<Selection>(CONTRACT_DEFAULT);
   const chartMode = useChartTheme(own.theme);
@@ -91,6 +91,9 @@ export default function ContractChart({ liveKey, ltp, prevClose }: { liveKey: st
             keep={Math.max(1, feed.bars.length)}
             compare={null}
             custom={null}
+            accountSymbol={accountId ?? null}
+            accountLast={ltp > 0 ? ltp : null}
+            accountShares={false}
             phone={{ mode: "portrait", extras: { compareOptions: [], compareWith: null, setCompareWith: () => {}, onAlert: () => {}, formula: "", setFormula: () => {}, formulaError: null, pulse: null, contract: true } }}
           />
         )}

@@ -233,6 +233,8 @@ export default function TradeView({ symbol }: { symbol?: string }) {
     keep: showFeed ? Math.max(1, feed.bars.length) : frame.keep,
     compare: compareFull,
     custom: customSeries,
+    // the paper account's levels for this share are drawn on its chart (an index cannot be traded, so it has none)
+    accountSymbol: chartOnly ? null : selected,
   };
 
   // A phone (upright or sideways) gets the chart screen: see TradePhone.
@@ -348,7 +350,19 @@ export default function TradeView({ symbol }: { symbol?: string }) {
           </div>
           {formulaError && <div className="mb-2 text-[11px] text-rose-500">{formulaError}</div>}
 
-          <ChartWithTools {...chartProps} />
+          <ChartWithTools
+            {...chartProps}
+            onTrade={
+              chartOnly || !hasPrice
+                ? undefined
+                : () => {
+                    // the order panel beside the chart is the one place to buy and sell on a wide screen: bring it into view with the quantity ready to type
+                    const panel = document.getElementById("order-panel");
+                    panel?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                    panel?.querySelector("input")?.focus({ preventScroll: true });
+                  }
+            }
+          />
           {compareWith && (
             <div className="mt-1 text-[10.5px] text-amber-500">
               ┄┄ dashed amber line = {compareWith} normalized for comparison
@@ -363,7 +377,9 @@ export default function TradeView({ symbol }: { symbol?: string }) {
       </div>
 
       <div className="space-y-3">
-        {orderPanel}
+        <div id="order-panel" data-testid="order-panel">
+          {orderPanel}
+        </div>
         {orderBookCard}
       </div>
     </div>
