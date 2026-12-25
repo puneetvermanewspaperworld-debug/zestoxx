@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { account, lastPut, openApp, openSheet, phone, recordAdded, sawAdded, screen, tick, typeKeepingFocus } from "./action-helpers";
+import { account, lastPut, openApp, openMore, openNoteInfo, openSheet, phone, recordAdded, sawAdded, screen, tick, typeKeepingFocus } from "./action-helpers";
 import { gotoHydrated } from "./hydrate";
 
 /** Buy and Sell as a full screen over the page, named by the address, closed by the back arrow or the browser's back button. */
@@ -140,6 +140,7 @@ test.describe("the result", () => {
     await page.getByTestId("sheet-buy").click();
     await page.getByTestId("mode-limit").click();
     await page.getByTestId("order-limit").fill("1400");
+    await openMore(page);
     await page.getByTestId("validity-date").click();
     await page.getByTestId("order-expiry").fill("2026-11-20");
     await page.getByTestId("action-submit").click();
@@ -176,6 +177,7 @@ test.describe("refusals", () => {
     await page.getByTestId("action-submit").click();
     await expect(err).toHaveText("Enter a limit price above 0.");
     await page.getByTestId("order-limit").fill("1400");
+    await openMore(page);
     await page.getByTestId("validity-date").click();
     await page.getByTestId("order-expiry").fill("2031-01-01");
     await page.getByTestId("action-submit").click();
@@ -226,6 +228,8 @@ test.describe("the market and the price", () => {
     await expect(page.getByTestId("order-market-closed")).toHaveCount(0); // the test clock is a Wednesday afternoon
     await page.clock.setSystemTime(new Date("2026-11-14T10:00:00+05:30")); // a Saturday
     await page.clock.runFor(31_000);
+    await expect(page.getByTestId("ticket-note-line")).toHaveText("Paper trade · the market is closed");
+    await openNoteInfo(page); // the long wording is behind the info icon under the button
     await expect(page.getByTestId("order-market-closed")).toContainText("fills at the last price");
   });
 
@@ -235,7 +239,7 @@ test.describe("the market and the price", () => {
     await page.getByTestId("sheet-sell").click();
     await page.getByTestId("order-qty").fill("4");
     await expect(page.getByTestId("funds-available")).toHaveText("10");
-    await expect(page.getByTestId("order-funds")).toContainText("₹6,000.00");
+    await expect(page.getByTestId("funds-line")).toContainText("₹6,000.00");
     await page.getByTestId("action-submit").click();
     await expect(page.getByTestId("result-line")).toContainText("Sold 4 RELIANCE at ₹1,500.00 (₹6,000.00)");
   });

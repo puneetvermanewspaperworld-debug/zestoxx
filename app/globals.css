@@ -56,6 +56,11 @@
   --sheet-gap: 7px; /* extra space above Buy and Sell, on top of the 8px between a sheet's parts */
   --link-gap: 13px; /* above and below the hairline between the two rows of links */
   --depth-row: 28px; /* a row of market depth */
+  /* the order ticket and the position ticket (components/action/Ticket.tsx): one set of measures for both, in every look (the colours are the theme's: up, down, primary) */
+  --ticket-gap: 12px; /* between two parts of the ticket */
+  --ticket-pad: 12px; /* the padding of the ticket's body and of its cards */
+  --ticket-radius: 12px; /* a card, a chip, a field and the main button */
+  --ticket-control-h: 44px; /* a control in the ticket: a segment, a chip, a stepper, a field, a row with a switch */
   --weight-strong: 500; /* what font-semibold means on a phone */
   --weight-heavy: 600; /* and font-bold */
 }

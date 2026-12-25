@@ -11,6 +11,8 @@ describe("an action screen is named by the address", () => {
       { kind: "order", symbol: "ITC", side: "sell" },
       { kind: "order", symbol: "RELIANCE", side: "sell", qty: 10, mode: "stoploss" },
       { kind: "order", symbol: "RELIANCE", side: "sell", qty: 10, mode: "target" },
+      { kind: "order", symbol: "RELIANCE", side: "sell", qty: 10, pos: true },
+      { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "CE", side: "sell", pos: true },
       { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "CE", side: "buy" },
       { kind: "ochart", underlying: "RELIANCE", expiry: "2026-11-23", strike: 1380, type: "PE" },
       { kind: "gtt", symbol: "TCS" },

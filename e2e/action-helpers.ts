@@ -111,3 +111,27 @@ export const sawAdded = (page: Page, text: RegExp, timeout = 15_000) =>
 export async function visitUnderlying(page: Page, id: string): Promise<void> {
   await page.addInitScript((v) => window.sessionStorage.setItem("zestoxx:underlying:visit", v), id);
 }
+
+/** the order ticket's "More options" fold: open it if it is closed */
+export async function openMore(page: Page): Promise<void> {
+  if (!(await page.getByTestId("more-options-body").isVisible())) await page.getByTestId("more-options-toggle").click();
+}
+
+/** the one small line under the ticket's button has an info icon with the long notes (the market-closed note and the paper-trading note): open it */
+export async function openNoteInfo(page: Page): Promise<void> {
+  await page.getByTestId("ticket-note-info").click();
+  await page.getByTestId("ticket-note-sheet").waitFor();
+}
+
+/**
+ * Put a sale on a stop-loss or a target, the way the ticket does it: the switches under "More options". Only the ones asked for are on (the stop-loss and the target are
+ * switched off when they are not wanted); withTarget keeps a target on beside the stop-loss, which makes the pair.
+ */
+export async function setExit(page: Page, mode: "stoploss" | "target", withTarget = false): Promise<void> {
+  await openMore(page);
+  const want = { stoploss: mode === "stoploss", target: mode === "target" || withTarget };
+  for (const id of ["stoploss", "target"] as const) {
+    const sw = page.getByTestId(`switch-${id}`);
+    if (((await sw.getAttribute("aria-checked")) === "true") !== want[id]) await sw.click();
+  }
+}

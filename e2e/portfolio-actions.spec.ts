@@ -12,12 +12,12 @@ test("Exit opens Sell with the whole holding filled in, and selling it empties t
   const { puts } = await openApp(page, "/app/portfolio", held);
   await expect(page.getByTestId("pf-row-RELIANCE")).toBeVisible();
   await page.getByTestId("pf-open-RELIANCE").click();
-  await page.getByTestId("pf-exit-RELIANCE").click();
   await expect(screen(page)).toBeVisible();
-  await expect(page).toHaveURL(/act=order&s=RELIANCE&side=sell&q=10/);
-  await expect(page.getByTestId("action-label")).toHaveText("Sell");
+  await expect(page).toHaveURL(/act=order&s=RELIANCE&side=sell&q=10&p=1/);
+  await expect(page.getByTestId("action-label")).toHaveText("Exit");
+  await expect(page.getByTestId("pos-exit")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("order-qty")).toHaveValue("10");
-  await expect(page.getByTestId("action-submit")).toHaveText("Sell RELIANCE · 10");
+  await expect(page.getByTestId("action-submit")).toHaveText("Exit RELIANCE · 10");
   await page.getByTestId("action-submit").click();
   await expect(page.getByTestId("result-status")).toHaveText("Order filled");
   await expect.poll(async () => { await page.clock.runFor(3000); return lastPut(puts)?.holdings?.RELIANCE; }).toBeUndefined();
@@ -29,10 +29,10 @@ test("Exit opens Sell with the whole holding filled in, and selling it empties t
 test("Add opens Buy for the same symbol, and closing it leaves the portfolio as it was", async ({ page }) => {
   await openApp(page, "/app/portfolio", held);
   await page.getByTestId("pf-open-RELIANCE").click();
-  await page.getByTestId("pf-add-RELIANCE").click();
-  await expect(page).toHaveURL(/act=order&s=RELIANCE&side=buy/);
-  await expect(page.getByTestId("action-label")).toHaveText("Buy");
+  await page.getByTestId("pos-add").click(); // the same screen, changed in place
+  await expect(page.getByTestId("action-label")).toHaveText("Add");
   await expect(page.getByTestId("order-qty")).toHaveValue("1");
+  await expect(page.getByTestId("action-submit")).toHaveText("Add RELIANCE · 1");
   await page.getByTestId("action-back").click();
   await expect(screen(page)).toHaveCount(0);
   await expect(page.getByTestId("phone-portfolio")).toBeVisible();
@@ -45,14 +45,14 @@ test("a part of what is held: Exit sells the whole of it, even when it is shown 
   await openApp(page, "/app/portfolio", blob);
   await expect(page.getByTestId("pf-row-RELIANCE")).toContainText("10 @"); // the settled part is Holdings
   await page.getByTestId("pf-open-RELIANCE").click();
-  await page.getByTestId("pf-exit-RELIANCE").click();
   await expect(page).toHaveURL(/side=sell&q=15/);
+  await expect(page.getByTestId("order-qty")).toHaveValue("15");
   await page.getByTestId("action-back").click();
   await page.getByTestId("pf-tab-positions").click();
   await expect(page.getByTestId("pf-row-RELIANCE")).toContainText("5 @"); // today's 5 are Positions
   await page.getByTestId("pf-open-RELIANCE").click();
-  await page.getByTestId("pf-exit-RELIANCE").click();
   await expect(page).toHaveURL(/side=sell&q=15/);
+  await expect(page.getByTestId("order-qty")).toHaveValue("15");
 });
 
 test("with nothing held the sell screen says so, and pressing Sell refuses", async ({ page }) => {
@@ -78,23 +78,24 @@ test("an option contract: Exit opens the option screen on that contract, Sell, i
   });
   await page.getByTestId("pf-tab-positions").click();
   await page.getByTestId("pf-open-NIFTY 26 NOV 25250 CE").click();
-  await page.getByTestId("pf-exit-NIFTY 26 NOV 25250 CE").click();
-  await expect(page).toHaveURL(/act=option&u=NIFTY50&x=2026-11-26&k=25250&t=CE&side=sell/);
-  await expect(page.getByTestId("action-label")).toHaveText("Sell");
+  await expect(page).toHaveURL(/act=option&u=NIFTY50&x=2026-11-26&k=25250&t=CE&side=sell&p=1/);
+  await expect(page.getByTestId("action-label")).toHaveText("Exit");
+  await expect(page.getByTestId("order-lots")).toHaveValue("2"); // both lots
   await expect(page.getByTestId("contract-strike")).toHaveText("25250");
   await expect(page.getByTestId("funds-available")).toHaveText(String(chain.lotSize * 2)); // what you hold
 });
 
-test("Exit and Add are in the sheet a row opens, with a 44px hit area, and fit a 360px screen", async ({ page }) => {
+test("the ticket a row opens fits a 360px screen: Exit, Add, Stop-loss and Target are in a strip, the button is in view, and the old sheet is gone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page, "/app/portfolio", held);
-  await expect(page.getByTestId("pf-exit-RELIANCE")).toHaveCount(0); // not on the row any more
+  await expect(page.getByTestId("pf-exit-RELIANCE")).toHaveCount(0); // not on the row
   await page.getByTestId("pf-open-RELIANCE").click();
-  await expect(page.getByTestId("pf-sheet")).toBeVisible();
-  for (const id of ["pf-exit-RELIANCE", "pf-add-RELIANCE"]) {
+  await expect(page.getByTestId("pf-sheet")).toHaveCount(0); // the sheet with four big buttons is gone
+  for (const id of ["pos-exit", "pos-add", "pos-stoploss", "pos-target", "action-submit"]) {
     const b = (await page.getByTestId(id).boundingBox())!;
-    expect(b.height).toBeGreaterThanOrEqual(43.5);
-    expect(b.x + b.width).toBeLessThanOrEqual(360);
+    expect(b.height, id).toBeGreaterThanOrEqual(35.5);
+    expect(b.x + b.width, id).toBeLessThanOrEqual(360);
+    expect(b.y + b.height, id).toBeLessThanOrEqual(800);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

@@ -20,7 +20,7 @@ export default function ActionHost() {
   if (mode === "wide" || !current) return null;
   switch (current.kind) {
     case "order":
-      return <OrderScreen key={`order-${current.symbol}-${current.side}-${current.qty ?? ""}-${current.mode ?? ""}`} symbol={current.symbol} side={current.side} qty={current.qty} startMode={current.mode} onClose={closeAction} onLeave={leaveTo} />;
+      return <OrderScreen key={`order-${current.symbol}-${current.side}-${current.qty ?? ""}-${current.mode ?? ""}-${current.pos ? "p" : ""}`} symbol={current.symbol} side={current.side} qty={current.qty} startMode={current.mode} pos={current.pos} onClose={closeAction} onLeave={leaveTo} />;
     case "gtt":
       return <GttScreen key={`gtt-${current.symbol}-${current.editId ?? ""}`} symbol={current.symbol} editId={current.editId} onClose={closeAction} onLeave={leaveTo} />;
     case "alert":
@@ -28,7 +28,7 @@ export default function ActionHost() {
     case "note":
       return <NoteScreen key={`note-${current.symbol}`} symbol={current.symbol} onClose={closeAction} />;
     case "option":
-      return <OptionScreen key={`option-${current.underlying}-${current.expiry}-${current.strike}-${current.type}-${current.side}`} underlying={current.underlying} expiry={current.expiry} strike={current.strike} type={current.type} side={current.side} onClose={closeAction} onLeave={leaveTo} />;
+      return <OptionScreen key={`option-${current.underlying}-${current.expiry}-${current.strike}-${current.type}-${current.side}-${current.pos ? "p" : ""}`} underlying={current.underlying} expiry={current.expiry} strike={current.strike} type={current.type} side={current.side} pos={current.pos} onClose={closeAction} onLeave={leaveTo} />;
     case "ochart":
       return <ContractChartScreen key={`ochart-${current.underlying}-${current.expiry}-${current.strike}-${current.type}`} underlying={current.underlying} expiry={current.expiry} strike={current.strike} type={current.type} onClose={closeAction} />;
     case "sip":

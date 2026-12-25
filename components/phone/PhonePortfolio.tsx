@@ -16,7 +16,7 @@ import { EQUITY_SETTLEMENT_DAYS, splitHoldings } from "@/lib/settlement";
 import { typeOf } from "@/lib/symbols";
 import { ArrowDownUp, Search, X } from "lucide-react";
 import PhoneTabs from "./PhoneTabs";
-import { ActionSheet, SortSheet } from "./PortfolioSheets";
+import { SortSheet } from "./PortfolioSheets";
 import { AnalyticsView, DayPnlView, signedINR } from "./PortfolioSubViews";
 
 type Tab = "holdings" | "positions";
@@ -49,8 +49,8 @@ const signedPct = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(
  *
  * Under the tabs is one toolbar: a search icon (it opens a field), a sort icon (it opens the Sort sheet) and, at the right, "Analytics" on Holdings
  * or "P&L" on Positions, which open a sub-view with a way back. A row is two lines (name and profit and loss; last price and the day's change)
- * and a small labelled line (quantity at average price, and what it cost). Tapping a row opens a sheet with its actions: Exit, Add, Add
- * stop-loss and Add target, each the existing order screen filled in.
+ * and a small labelled line (quantity at average price, and what it cost). Tapping a row opens the ticket of that position: the same screen as Buy and Sell,
+ * with a summary of the position on top and one strip, Exit | Add | Stop-loss | Target, that changes it in place.
  */
 export default function PhonePortfolio() {
   const { holdings, orderLog, live, openOrders, prevCloseFor, hasFeedQuote } = useZestoxx();
@@ -66,7 +66,6 @@ export default function PhonePortfolio() {
   const sortRaw = useSyncExternalStore(subscribeSort, readSortRaw, () => null);
   const sort = useMemo(() => readSort(sortRaw), [sortRaw]);
   const [sorting, setSorting] = useState(false);
-  const [acting, setActing] = useState<string | null>(null);
   const today = istClock().date;
 
   const saveSort = (next: SortState | null) => {
@@ -120,29 +119,19 @@ export default function PhonePortfolio() {
   const changeTab = (t: Tab) => {
     setTab(t);
     setView("list");
-    setActing(null);
   };
 
-  // Exit sells everything held of that symbol or contract; Add buys more. Both open the same screen as Buy and Sell, filled in.
-  const trade = (id: string, side: "buy" | "sell") => {
-    setActing(null);
+  // A tap on a row opens the position's ticket: the same screen as Buy and Sell, on a sale of everything held (Exit), with Add, Stop-loss and Target a tap away.
+  // A contract opens the option ticket (in lots); it has no price to watch, so no stop-loss or target.
+  const openPosition = (id: string) => {
     const total = holdings[id]?.qty ?? 0;
-    if (side === "sell" && !(total >= 1)) return setNone(`You don't hold ${displayName(id)} now, so there is nothing to exit.`);
+    if (!(total >= 1)) return setNone(`You don't hold ${displayName(id)} now, so there is nothing to exit.`);
     setNone(null);
     const c = contractFromHolding(id, istClock().date);
-    if (c) return openAction({ kind: "option", ...c, side });
-    openAction(side === "sell" ? { kind: "order", symbol: id, side, qty: total } : { kind: "order", symbol: id, side });
-  };
-  // Add stop-loss / Add target open the order screen on a sale of what is held, on that choice, filled in. Shares only (a contract has no price to watch).
-  const exitOn = (id: string, mode: "stoploss" | "target") => {
-    setActing(null);
-    const total = holdings[id]?.qty ?? 0;
-    if (!(total >= 1)) return setNone(`You don't hold ${displayName(id)} now, so there is nothing to protect.`);
-    setNone(null);
-    openAction({ kind: "order", symbol: id, side: "sell", qty: total, mode });
+    if (c) return openAction({ kind: "option", ...c, side: "sell", pos: true });
+    openAction({ kind: "order", symbol: id, side: "sell", qty: total, pos: true });
   };
 
-  const actingRow = acting ? tabRows.find((r) => r.id === acting) : null;
   const subLabel = tab === "holdings" ? "Analytics" : "P&L";
   const iconBtn = "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-surface text-slate-600";
 
@@ -234,7 +223,7 @@ export default function PhonePortfolio() {
                 const exits = openOrders.filter((o) => o.orderType === "GTT" && o.side === "sell" && o.symbol === r.id).sort((a, b) => (a.trigger === "below" ? 0 : 1) - (b.trigger === "below" ? 0 : 1));
                 return (
                   <li key={r.id} data-testid={`pf-row-${r.name}`} className="border-b border-slate-100 last:border-b-0">
-                    <button type="button" data-testid={`pf-open-${r.name}`} aria-label={`${r.name}: open its actions`} onClick={() => setActing(r.id)} className="block min-h-[44px] w-full px-3 py-2.5 text-left">
+                    <button type="button" data-testid={`pf-open-${r.name}`} aria-label={`${r.name}: open its position`} onClick={() => openPosition(r.id)} className="block min-h-[44px] w-full px-3 py-2.5 text-left">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="min-w-0 truncate text-[14px] font-semibold text-slate-900">{r.name}</span>
                         <span className={"shrink-0 font-mono text-[13px] font-semibold " + (hidden ? "text-slate-500" : tone(r.pnl))}>
@@ -282,18 +271,6 @@ export default function PhonePortfolio() {
           onPick={(key: SortKey) => saveSort(nextSort(sort, key))}
           onClear={() => saveSort(null)}
           onClose={() => setSorting(false)}
-        />
-      )}
-      {actingRow && (
-        <ActionSheet
-          name={actingRow.name}
-          summary={`${actingRow.qty} @ ${fmt(actingRow.avgPrice, typeOf(actingRow.id))} · LTP ${fmt(actingRow.last, typeOf(actingRow.id))}`}
-          contract={contractFromHolding(actingRow.id, istClock().date) != null}
-          onExit={() => trade(actingRow.id, "sell")}
-          onAdd={() => trade(actingRow.id, "buy")}
-          onStop={() => exitOn(actingRow.id, "stoploss")}
-          onTarget={() => exitOn(actingRow.id, "target")}
-          onClose={() => setActing(null)}
         />
       )}
     </div>
