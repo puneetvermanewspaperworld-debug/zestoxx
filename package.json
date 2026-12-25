@@ -20,7 +20,8 @@
     "check:holidays": "tsx --tsconfig tsconfig.json scripts/check-nse-holidays.ts",
     "audit:mobile": "tsx --tsconfig tsconfig.json scripts/mobile-audit.ts",
     "test:mobile": "playwright test",
-    "audit:compare": "tsx --tsconfig tsconfig.json scripts/mobile-audit-compare.ts"
+    "audit:compare": "tsx --tsconfig tsconfig.json scripts/mobile-audit-compare.ts",
+    "perf": "tsx --tsconfig tsconfig.json scripts/perf-measure.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
