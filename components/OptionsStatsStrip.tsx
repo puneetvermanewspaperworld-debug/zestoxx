@@ -66,7 +66,7 @@ function Stat({
   );
 }
 
-export default function OptionsStatsStrip({ chain, readAt: readAtProp }: { chain: OptionChain; /** the moment the days to expiry are counted from; the Buildup page gives its chart the same one */ readAt?: number }) {
+export default function OptionsStatsStrip({ chain, readAt: readAtProp, hideLevels = false }: { chain: OptionChain; /** the moment the days to expiry are counted from; the Buildup page gives its chart the same one */ readAt?: number; /** leave out the Highest call OI and Highest put OI: the page shows them itself, once (Buildup) */ hideLevels?: boolean }) {
   const stats = useMemo(() => chainStats(chain.rows, chain.spot), [chain.rows, chain.spot]);
   const open = useMarketStatus()?.open ?? null;
   // the strikes with the most open interest each side of the spot, within the usual range (lib/oi-levels.ts); read at the moment the chain was opened
@@ -93,7 +93,7 @@ export default function OptionsStatsStrip({ chain, readAt: readAtProp }: { chain
 
   return (
     <div>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <div className={"grid grid-cols-2 gap-2 " + (hideLevels ? "sm:grid-cols-4" : "sm:grid-cols-3 lg:grid-cols-6")}>
       <Stat
         label="ATM IV"
         value={stats.atmIv != null ? `${stats.atmIv.toFixed(2)}%` : "--"}
@@ -118,10 +118,10 @@ export default function OptionsStatsStrip({ chain, readAt: readAtProp }: { chain
         sub={unavailableNote(open, stats.maxPain) ?? "writers' least payout"}
         hint="Strike where option writers' total payout at expiry would be smallest"
       />
-      {levelTile("call", levels?.call)}
-      {levelTile("put", levels?.put)}
+      {!hideLevels && levelTile("call", levels?.call)}
+      {!hideLevels && levelTile("put", levels?.put)}
     </div>
-    {levels && (
+    {levels && !hideLevels && (
       <p data-testid="strip-levels-note" className="mt-1.5 text-[10.5px] leading-snug text-slate-500">
         {LEVELS_NOTE} {windowText(levels.window)} <LearnMore id="oi-levels" />
       </p>
