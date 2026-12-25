@@ -111,7 +111,7 @@ export function TicketScreen({ head, label, onBack, help, helpTitle = "About thi
             <div className="mt-1 flex min-h-[20px] items-center justify-center gap-1 text-[12px] text-slate-500">
               <span data-testid="ticket-note-line">{noteLine}</span>
               {noteMore != null && (
-                <button type="button" onClick={() => setNoteOpen(true)} aria-label="More about this order" title="More about this order" aria-haspopup="dialog" data-testid="ticket-note-info" className="flex h-5 w-5 items-center justify-center rounded-full text-slate-500">
+                <button type="button" onClick={() => setNoteOpen(true)} aria-label="More about this order" title="More about this order" aria-haspopup="dialog" data-compact data-testid="ticket-note-info" className="flex h-5 w-5 items-center justify-center rounded-full text-slate-500">
                   <Info size={14} aria-hidden />
                 </button>
               )}
@@ -136,7 +136,7 @@ export function TicketScreen({ head, label, onBack, help, helpTitle = "About thi
 /** The small "i" of a row: it opens the row's explanation, one line, under the row. */
 export function InfoDot({ open, onToggle, label, testId }: { open: boolean; onToggle: () => void; label: string; testId?: string }) {
   return (
-    <button type="button" onClick={onToggle} aria-label={`About ${label}`} aria-expanded={open} data-testid={testId} className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-full " + (open ? "text-primary-700" : "text-slate-500")}>
+    <button type="button" data-compact onClick={onToggle} aria-label={`About ${label}`} aria-expanded={open} data-testid={testId} className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-full " + (open ? "text-primary-700" : "text-slate-500")}>
       <Info size={15} aria-hidden />
     </button>
   );
@@ -148,7 +148,7 @@ export function Segments<T extends string>({ label, value, onChange, options, te
     <div role="radiogroup" aria-label={label} data-testid={testId} className={"flex gap-1 rounded-[var(--ticket-radius)] bg-slate-200/70 p-1"}>
       {options.map((o) => {
         const on = value === o.id;
-        const fill = o.tone === "buy" ? "bg-up-600 text-white" : o.tone === "sell" ? "bg-down-600 text-white" : "bg-primary text-white";
+        const fill = o.tone === "buy" ? "bg-up-600 text-white" : o.tone === "sell" ? "bg-down-600 text-white" : "bg-primary text-on-primary";
         return (
           <button key={o.id} type="button" role="radio" data-compact aria-checked={on} data-testid={o.testId} onClick={() => onChange(o.id)} className={"min-w-0 flex-1 rounded-[calc(var(--ticket-radius)-4px)] px-1 font-semibold whitespace-nowrap " + (size === "sm" ? "min-h-[36px] text-[12px] " : "min-h-[36px] text-[14px] ") + (on ? fill : "text-slate-700")}>
             {o.label}
