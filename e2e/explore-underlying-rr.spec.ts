@@ -221,13 +221,12 @@ for (const [w, h] of SIZES) {
       test("Risk and reward: a stop-loss and a ratio give the target (and the other way round); max loss, max profit, reward to risk and break-even; a wrong side is said", async ({ page }, testInfo) => {
         await openAnalyzer(page, l);
         await page.getByRole("button", { name: "Long call", exact: true }).click();
-        await page.locator('button[data-fold="Premium and limits"]').click();
+        // its own section under the result, open: no fold to open first
         const rr = page.getByTestId("risk-reward");
         await expect(rr).toBeVisible();
         await expect(rr).toContainText("Risk and reward");
-        // entry = the premium paid per unit (net debit over 65)
-        const net = Number((await page.getByTestId("premium-net").innerText()).replace(/[^\d.]/g, ""));
-        const entry = net / 65;
+        // entry = the premium paid per unit (net debit over 65), the number the section itself says
+        const entry = Number(/Entry price ([\d.]+) per unit/.exec(await page.getByTestId("rr-body").innerText())![1]);
         expect(entry).toBeGreaterThan(10);
         const stop = Math.round(entry * 0.8 * 100) / 100;
         await page.getByTestId("rr-ratio-1:2").click();
@@ -259,6 +258,7 @@ for (const [w, h] of SIZES) {
         await page.getByTestId("risk-reward").scrollIntoViewIfNeeded();
         await page.screenshot({ path: testInfo.outputPath(`risk-reward-${l}-${w}.png`) });
         // nothing that was there moved or went: the existing limits are still in the same section
+        await page.locator('button[data-fold="Premium and limits"]').click(); // the premium lines are still in their fold
         for (const id of ["premium-net", "premium-max-profit", "premium-max-loss", "premium-breakeven"]) await expect(page.getByTestId(id)).toBeVisible();
       });
     });

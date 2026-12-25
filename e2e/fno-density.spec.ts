@@ -49,7 +49,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
 
     test("the page is a lot shorter, and does not scroll sideways", async ({ page }) => {
       await open(page, w, h);
-      expect(await scrollHeight(page), "a four-leg trade, every fold closed").toBeLessThan(5000); // it was 9,300 to 9,500
+      expect(await scrollHeight(page), "a four-leg trade, every fold closed").toBeLessThan(5500); // it was 9,300 to 9,500; Risk and reward is now an open section under the result (about 400 px), not a line in a closed fold
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       expect(await page.getByTestId("app-content").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     });

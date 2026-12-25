@@ -1,19 +1,44 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { rs, TONE_CLASS } from "@/lib/fno/format";
-import { RATIO_CHOICES, ratioValue, riskReward, sideProblem, stopFor, targetFor, type RatioChoice, type Side } from "@/lib/risk-reward";
+import { RATIO_CHOICES, positionOf, ratioValue, riskReward, sideProblem, stopFor, targetFor, type EntryLeg, type RatioChoice, type Side } from "@/lib/risk-reward";
 
 const inputCls = "h-11 w-full rounded-lg border border-slate-200 bg-surface px-3 font-mono text-[14px] text-slate-900 outline-none focus:border-primary-400";
 const text = (n: number) => String(Math.round(n * 100) / 100);
 
+const NONE_WHY = {
+  quantities: "its legs have different quantities",
+  mixed: "it mixes futures and options, whose prices are not the same kind of price",
+  cancel: "the premium paid and received cancel out",
+  price: "a leg has no price yet",
+  empty: "there is no leg",
+} as const;
+
 /**
- * "Risk and reward", inside What it costs, and what it can make or lose: a stop-loss price and a target price for the premium the trade is entered at,
+ * "Risk and reward", its own section right under the result (not inside a fold, so it is open on a phone too). It reads the trade as one position with one
+ * entry price (the net premium per unit; the futures price for a futures leg) and says so plainly when it has none. A stop-loss price and a target price for the premium the trade is entered at,
  * and a risk:reward ratio (1:1, 1:2, 1:3 or your own). Type one price and the ratio fills the other; or type both and see the ratio they make. Max loss,
  * max profit, reward to risk and the break-even are worked out from the premium and the quantity (lots times the lot size), before charges. A what-if:
  * nothing is placed.
  */
-export default function RiskReward({ entry, qty, side }: { entry: number; qty: number; side: Side }) {
+export default function RiskRewardSection({ legs, className }: { legs: EntryLeg[]; className: string }) {
+  const position = useMemo(() => positionOf(legs), [legs]);
+  return (
+    <section aria-label="Risk and reward" data-testid="risk-reward" className={className}>
+      <h2 className="font-display text-[14px] font-semibold text-slate-900 max-md:text-[13px]">Risk and reward</h2>
+      {position.kind === "ok" ? (
+        <RiskReward key={`${position.side}:${position.entry.toFixed(4)}:${position.qty}`} entry={position.entry} qty={position.qty} side={position.side} instrument={position.instrument} />
+      ) : (
+        <p data-testid="rr-none" className="mt-1 text-[12px] leading-snug text-slate-500">
+          There is no single entry price to put a stop-loss and a target against: {NONE_WHY[position.why]}.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function RiskReward({ entry, qty, side, instrument }: { entry: number; qty: number; side: Side; instrument: "premium" | "futures" }) {
   const [stop, setStop] = useState("");
   const [target, setTarget] = useState("");
   const [choice, setChoice] = useState<RatioChoice | null>(null);
@@ -63,10 +88,9 @@ export default function RiskReward({ entry, qty, side }: { entry: number; qty: n
   );
 
   return (
-    <div data-testid="risk-reward" className="mt-3 border-t border-slate-200 pt-3">
-      <h4 className="text-[13px] font-semibold text-slate-900">Risk and reward</h4>
+    <div data-testid="rr-body">
       <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
-        Entry price {text(entry)} per unit ({side === "long" ? "you pay the premium" : "you receive the premium"}) × {qty} units. Type a {side === "long" ? "stop-loss below" : "stop-loss above"} it and a target {side === "long" ? "above" : "below"} it, or pick a ratio and type one: the other follows. Before charges; nothing is placed.
+        Entry price {text(entry)} per unit ({instrument === "futures" ? (side === "long" ? "you buy at it" : "you sell at it") : side === "long" ? "you pay the premium" : "you receive the premium"}) × {qty} units. Type a {side === "long" ? "stop-loss below" : "stop-loss above"} it and a target {side === "long" ? "above" : "below"} it, or pick a ratio and type one: the other follows. Before charges; nothing is placed.
       </p>
       <div className="mt-2 grid grid-cols-2 gap-3">
         <div>
@@ -102,7 +126,7 @@ export default function RiskReward({ entry, qty, side }: { entry: number; qty: n
           {line(`Max loss at the stop-loss`, rs(rr.maxLoss), "rr-max-loss", TONE_CLASS.down)}
           {line(`Max profit at the target`, rs(rr.maxProfit), "rr-max-profit", TONE_CLASS.up)}
           {line("Reward to risk", `1 : ${Math.round(rr.ratio * 100) / 100}`, "rr-ratio")}
-          {line("Break-even (premium)", text(rr.breakeven), "rr-breakeven")}
+          {line(instrument === "futures" ? "Break-even (entry price)" : "Break-even (premium)", text(rr.breakeven), "rr-breakeven")}
         </dl>
       ) : (
         !stopProblem && !targetProblem && <p data-testid="rr-empty" className="mt-2 text-[12px] text-slate-500">Enter a stop-loss and a target (or a ratio and one of them) to see the most you could lose and make.</p>
