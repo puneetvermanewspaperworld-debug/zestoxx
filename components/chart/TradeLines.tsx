@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { GripVertical } from "lucide-react";
 import type { IChartApi, ISeriesApi, SeriesType } from "lightweight-charts";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { usePrivacy } from "@/components/usePrivacy";
@@ -12,6 +13,9 @@ import { CHART_LINE, CHART_LINES, DIRECTION } from "@/lib/theme/tokens";
 import { fmtIsoDate } from "@/lib/helpers";
 import { displayName } from "@/lib/contract";
 import Sheet, { rowClass } from "./Sheet";
+import { SetPriceSheet } from "./SetPrice";
+import { pickMessage, roundToTick, tickFor } from "@/lib/chart/set-price";
+import { typeOf } from "@/lib/symbols";
 
 /** Each tag is 24 px tall; on a phone the tags are 44 px apart (centre to centre), so each has a finger's height of its own. */
 const TAG_H = 24;
@@ -22,6 +26,10 @@ const AXIS_GAP = 6;
 const SHORT_BELOW = 480;
 
 const num = (n: number): string => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** a label with its last word (the price) replaced */
+const withPrice = (text: string, p: number): string => text.replace(/\S+$/, num(p));
+/** a finger has to move this far (px) on the grab handle before it is a drag and not a tap */
+const DRAG_SLOP = 6;
 
 /** The line's colour: from the app's own tokens, so it holds in light, dark and the colour-blind look. */
 function colourOf(kind: TradeLineKind, mode: "light" | "dark", colourBlind: boolean): string {
@@ -70,7 +78,26 @@ export default function TradeLines({ chart, series, symbol, last, mode, colourBl
   const { hidden } = usePrivacy();
   const price = last !== undefined ? last : live[symbol] > 0 ? live[symbol] : null;
   const holding = holdings[symbol] ?? null;
-  const lines = useMemo(() => buildTradeLines({ holding, orders: shares ? openOrders : [], symbol, last: price, hidden }), [holding, openOrders, symbol, price, hidden, shares]);
+  const built = useMemo(() => buildTradeLines({ holding, orders: shares ? openOrders : [], symbol, last: price, hidden }), [holding, openOrders, symbol, price, hidden, shares]);
+  // a stop-loss or target being dragged by its grab handle shows at the price under the finger
+  const [drag, setDrag] = useState<{ id: string; price: number; ended: boolean } | null>(null);
+  const [dragNote, setDragNote] = useState<string | null>(null);
+  const [moved, setMoved] = useState<string | null>(null);
+  const lines = useMemo(() => (drag ? built.map((l) => (l.id === drag.id ? { ...l, price: drag.price, label: withPrice(l.label, drag.price), short: withPrice(l.short, drag.price) } : l)) : built), [built, drag]);
+  const layerEl = useRef<HTMLDivElement | null>(null);
+  const press = useRef<{ id: string; pointer: number; startY: number; moved: boolean; price: number } | null>(null);
+  const suppressClick = useRef(false);
+  const type = typeOf(symbol);
+  useEffect(() => {
+    if (!moved) return;
+    const t = setTimeout(() => setMoved(null), 4000);
+    return () => clearTimeout(t);
+  }, [moved]);
+  useEffect(() => {
+    if (!dragNote) return;
+    const t = setTimeout(() => setDragNote(null), 5000);
+    return () => clearTimeout(t);
+  }, [dragNote]);
   const [geo, setGeo] = useState<Geometry | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -113,7 +140,7 @@ export default function TradeLines({ chart, series, symbol, last, mode, colourBl
   const narrow = geo.width < SHORT_BELOW;
   return (
     <>
-      <div data-testid="trade-lines" data-count={lines.length} className="pointer-events-none absolute inset-0 z-[25] overflow-hidden">
+      <div ref={layerEl} data-testid="trade-lines" data-count={lines.length} className="pointer-events-none absolute inset-0 z-[25] overflow-hidden">
         {places.map((p) => {
           const l = lines.find((x) => x.id === p.id);
           if (!l) return null;
@@ -128,18 +155,84 @@ export default function TradeLines({ chart, series, symbol, last, mode, colourBl
                 data-kind={l.kind}
                 data-edge={p.edge ?? ""}
                 aria-label={`${l.label}. Show details`}
-                onClick={() => setPicked(l.id)}
+                onClick={() => {
+                  if (suppressClick.current) {
+                    suppressClick.current = false;
+                    return;
+                  }
+                  setPicked(l.id);
+                }}
                 className="pointer-events-auto absolute flex items-center whitespace-nowrap rounded-md border bg-surface px-1.5 font-mono text-[12px] leading-none text-slate-900 shadow-sm"
                 style={{ top: p.y - TAG_H / 2, height: TAG_H, right: geo.axis + AXIS_GAP, borderColor: colour, borderLeftWidth: 4 }}
               >
                 {/* a finger's height around the tag, without making the tags overlap (they are 44 px apart on a phone) */}
                 <span aria-hidden className="absolute -inset-x-1 -inset-y-2.5" />
+                {shares && (l.kind === "stop" || l.kind === "target") && l.orderId != null && (
+                  <span
+                    aria-hidden
+                    data-testid={`trade-grip-${l.id}`}
+                    className="relative z-10 -ml-1 mr-0.5 flex h-full w-5 shrink-0 cursor-ns-resize items-center justify-center text-slate-500"
+                    style={{ touchAction: "none" }}
+                    onPointerDown={(e) => {
+                      if (press.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+                      e.stopPropagation();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      press.current = { id: l.id, pointer: e.pointerId, startY: e.clientY, moved: false, price: l.price };
+                    }}
+                    onPointerMove={(e) => {
+                      const d = press.current;
+                      if (!d || e.pointerId !== d.pointer || !layerEl.current) return;
+                      if (!d.moved && Math.abs(e.clientY - d.startY) < DRAG_SLOP) return;
+                      d.moved = true;
+                      const raw = series.coordinateToPrice(e.clientY - layerEl.current.getBoundingClientRect().top);
+                      if (raw == null) return;
+                      d.price = roundToTick(raw as number, tickFor(type));
+                      setDrag({ id: d.id, price: d.price, ended: false });
+                    }}
+                    onPointerUp={(e) => {
+                      const d = press.current;
+                      if (!d || e.pointerId !== d.pointer) return;
+                      press.current = null;
+                      if (!d.moved) return;
+                      suppressClick.current = true;
+                      setTimeout(() => (suppressClick.current = false), 400);
+                      const why = price != null ? pickMessage(l.kind === "stop" ? "stop" : "target", d.price, price) : "There is no price for this symbol yet.";
+                      if (why) {
+                        setDrag(null);
+                        setDragNote(why);
+                      } else setDrag({ id: d.id, price: d.price, ended: true });
+                    }}
+                    onPointerCancel={() => {
+                      press.current = null;
+                      setDrag(null);
+                    }}
+                  >
+                    <GripVertical size={14} />
+                    <span className="absolute -inset-y-2.5 -left-2 right-0" />
+                  </span>
+                )}
                 {text}
               </button>
             </React.Fragment>
           );
         })}
       </div>
+      {dragNote && (
+        <p role="alert" data-testid="trade-line-drag-note" className="pointer-events-none absolute left-1 top-1 z-40 rounded-xl bg-amber-50 px-3 py-1.5 text-[12px] leading-snug text-amber-800 shadow ring-1 ring-amber-200" style={{ right: geo.axis + 4 }}>
+          {dragNote}
+        </p>
+      )}
+      {moved && (
+        <p role="status" data-testid="trade-line-moved" className="pointer-events-none absolute left-1 top-1 z-40 rounded-xl bg-surface/95 px-3 py-2 text-[12px] text-slate-800 shadow ring-1 ring-slate-200" style={{ right: geo.axis + 4 }}>
+          {moved}
+        </p>
+      )}
+      {drag?.ended && (() => {
+        const l = built.find((x) => x.id === drag.id);
+        const o = l?.orderId != null ? openOrders.find((x) => x.id === l.orderId) : undefined;
+        if (!l || !o) return null;
+        return <SetPriceSheet kind={l.kind === "stop" ? "stop" : "target"} symbol={symbol} price={drag.price} order={o} onCancel={() => setDrag(null)} onDone={(t) => (setDrag(null), setMoved(t))} />;
+      })()}
       {chosen && <LineSheet line={chosen} symbol={symbol} price={price} shares={shares} onClose={() => setPicked(null)} />}
     </>
   );

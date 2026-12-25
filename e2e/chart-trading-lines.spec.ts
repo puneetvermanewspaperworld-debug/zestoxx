@@ -280,6 +280,7 @@ for (const [w, h] of SIZES) {
         await expect(page.locator('[data-testid^="trade-tag-"]')).toHaveCount(1);
         await expectClear(page, 1);
         await expect(page.getByTestId("contract-chart-buy")).toBeVisible();
+        await expect(page.getByTestId("set-price-row"), "an option contract has only market trades: no stop-loss, target or GTT to set").toHaveCount(0);
         await expect(page.getByTestId("contract-chart-sell")).toBeEnabled();
         await expect(page.getByTestId("contract-chart-held")).toHaveText(`You hold ${qty} of this contract.`);
         await page.screenshot({ path: testInfo.outputPath(`contract-lines-${l}-${w}.png`) });
