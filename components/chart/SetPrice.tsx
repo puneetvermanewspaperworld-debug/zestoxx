@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Crosshair } from "lucide-react";
 import type { IChartApi, ISeriesApi, SeriesType } from "lightweight-charts";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { usePrivacy } from "@/components/usePrivacy";
@@ -8,12 +9,13 @@ import { displayName } from "@/lib/contract";
 import { fmt } from "@/lib/helpers";
 import { pairPeers, reservedQty } from "@/lib/stops";
 import { typeOf } from "@/lib/symbols";
+import { useTickSize } from "@/lib/useTickSize";
 import { MASK_PNL } from "@/lib/privacy";
 import { pnlText } from "@/lib/chart/trade-lines";
 import { keptStopLimit, pickMessage, resultIfTriggered, roundToTick, SET_NAME, tickFor, type SetKind } from "@/lib/chart/set-price";
 import { CHART_LINE, DIRECTION } from "@/lib/theme/tokens";
 import type { OpenOrder } from "@/lib/types";
-import Sheet from "./Sheet";
+import Sheet, { controlBtn } from "./Sheet";
 
 const num = (n: number): string => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const wholeQty = (text: string): number | null => (/^\d+$/.test(text.trim()) && Number(text) >= 1 ? Number(text) : null);
@@ -33,21 +35,123 @@ function colourOf(kind: SetKind, mode: "light" | "dark", colourBlind: boolean): 
 }
 
 /**
- * The second row under the chart: Stop-loss, Target and GTT. Each starts "pick a price" on the chart (SetPriceLayer); pressing the one that is
- * on leaves it. A stop-loss or a target needs shares to sell (there is no short selling), so with none held the row says so instead.
+ * Pressing Stop-loss, Target or GTT: it starts "pick a price" on the chart (SetPriceLayer); pressing the one that is on leaves it. A stop-loss or a
+ * target needs shares to sell (there is no short selling), so with none held, or with no live price, `note` says so instead. `press` is true when
+ * the press did something (started or left the mode), false when it was refused.
  */
-export function SetPriceRow({ symbol, kind, onKind, ready }: { symbol: string; kind: SetKind | null; onKind: (k: SetKind | null) => void; ready: boolean }) {
+function useSetPress(symbol: string, kind: SetKind | null, onKind: (k: SetKind | null) => void) {
   const { holdings, live } = useZestoxx();
   const [note, setNote] = useState<string | null>(null);
   const held = holdings[symbol]?.qty ?? 0;
   const price = live[symbol] > 0;
-  const press = (k: SetKind) => {
+  const press = (k: SetKind): boolean => {
     setNote(null);
-    if (kind === k) return onKind(null);
-    if (!price) return setNote("There is no live price for this symbol yet, so nothing can be placed against it.");
-    if (k !== "gtt" && held < 1) return setNote(`You don't hold ${displayName(symbol)}, so there is nothing to put a ${SET_NAME[k]} on. Paper trading can only sell what you've bought; short selling isn't supported yet.`);
+    if (kind === k) {
+      onKind(null);
+      return true;
+    }
+    if (!price) {
+      setNote("There is no live price for this symbol yet, so nothing can be placed against it.");
+      return false;
+    }
+    if (k !== "gtt" && held < 1) {
+      setNote(`You don't hold ${displayName(symbol)}, so there is nothing to put a ${SET_NAME[k]} on. Paper trading can only sell what you've bought; short selling isn't supported yet.`);
+      return false;
+    }
     onKind(k);
+    return true;
   };
+  return { note, setNote, press };
+}
+
+const LABEL: Record<SetKind, string> = { stop: "Stop-loss", target: "Target", gtt: "GTT" };
+const choiceClass = (on: boolean) => "min-h-[44px] flex-1 whitespace-nowrap rounded-lg border px-2 text-[13px] font-semibold transition-colors disabled:opacity-50 " + (on ? "border-primary-400 bg-primary-50 text-primary-700" : "border-slate-200 bg-surface text-slate-700 hover:text-slate-900");
+
+/**
+ * One "Set price" button for the chart's tool row (a phone, or a wide chart in full screen: there a row under the chart would take its height).
+ * It opens a small menu with Stop-loss, Target and GTT; choosing one starts pick-a-price, as the row's buttons do. The reasons a choice is
+ * refused are in the menu, which stays open for them.
+ */
+export function SetPriceButton({ symbol, kind, onKind, ready }: { symbol: string; kind: SetKind | null; onKind: (k: SetKind | null) => void; ready: boolean }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement | null>(null);
+  const { note, setNote, press } = useSetPress(symbol, kind, onKind);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => {
+      setOpen(false);
+      setNote(null);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector('[role="dialog"]')) return;
+      e.stopImmediatePropagation();
+      close();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open, setNote]);
+  // not itself positioned: the menu hangs from the tool row (or from the corner it sits in), so it is as wide as it needs and never runs off the screen's left edge
+  return (
+    <div ref={wrap} className="shrink-0">
+      <button
+        type="button"
+        data-testid="set-price-button"
+        aria-label="Set price"
+        title="Set price"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-pressed={kind != null}
+        disabled={!ready}
+        onClick={() => {
+          setNote(null);
+          setOpen((v) => !v);
+        }}
+        className={controlBtn(open || kind != null) + " disabled:opacity-50"}
+      >
+        <Crosshair size={18} aria-hidden />
+      </button>
+      {open && (
+        <div data-testid="set-price-menu" className="absolute right-1 top-full z-50 mt-1 w-[17rem] rounded-xl bg-surface p-1.5 shadow-lg ring-1 ring-slate-200">
+          <div className="flex gap-1.5" role="group" aria-label="Set a price on the chart">
+            {(["stop", "target", "gtt"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                data-testid={`set-${k}`}
+                aria-pressed={kind === k}
+                onClick={() => {
+                  if (press(k)) setOpen(false);
+                }}
+                className={choiceClass(kind === k)}
+              >
+                {LABEL[k]}
+              </button>
+            ))}
+          </div>
+          {note && (
+            <p role="status" data-testid="set-price-note" className="px-1 pt-1.5 text-[12px] text-slate-600">
+              {note}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The second row under a wide chart: Stop-loss, Target and GTT (a phone has the Set price button in its tool row instead, so the chart keeps its
+ * height). Each starts "pick a price" on the chart (SetPriceLayer); pressing the one that is on leaves it.
+ */
+export function SetPriceRow({ symbol, kind, onKind, ready }: { symbol: string; kind: SetKind | null; onKind: (k: SetKind | null) => void; ready: boolean }) {
+  const { note, press } = useSetPress(symbol, kind, onKind);
   const btn = (k: SetKind, label: string) => (
     <button
       key={k}
@@ -56,7 +160,7 @@ export function SetPriceRow({ symbol, kind, onKind, ready }: { symbol: string; k
       aria-pressed={kind === k}
       disabled={!ready}
       onClick={() => press(k)}
-      className={"min-h-[44px] flex-1 rounded-lg border px-2 text-[13px] font-semibold transition-colors disabled:opacity-50 " + (kind === k ? "border-primary-400 bg-primary-50 text-primary-700" : "border-slate-200 bg-surface text-slate-700 hover:text-slate-900")}
+      className={choiceClass(kind === k)}
     >
       {label}
     </button>
@@ -116,6 +220,7 @@ export function SetPriceLayer({ chart, series, symbol, kind, mode, colourBlind, 
   const { live } = useZestoxx();
   const last = live[symbol] > 0 ? live[symbol] : 0;
   const type = typeOf(symbol);
+  const listedTick = useTickSize(symbol);
   // what was picked and what was said, for the kind they were made under: a new kind starts again with nothing picked
   const [picked, setPicked] = useState<{ kind: SetKind; price: number } | null>(null);
   const [said, setSaid] = useState<{ kind: SetKind; text: string } | null>(null);
@@ -136,7 +241,7 @@ export function SetPriceLayer({ chart, series, symbol, kind, mode, colourBlind, 
       if (!p.point) return;
       const raw = series.coordinateToPrice(p.point.y);
       if (raw == null) return;
-      const price = roundToTick(raw as number, tickFor(type));
+      const price = roundToTick(raw as number, tickFor(type, listedTick));
       const why = pickMessage(kind, price, lastRef.current);
       if (why) return setSaid({ kind, text: why });
       setSaid(null);
@@ -149,7 +254,7 @@ export function SetPriceLayer({ chart, series, symbol, kind, mode, colourBlind, 
       chart.unsubscribeClick(handler);
       chart.unsubscribeDblClick(handler);
     };
-  }, [chart, series, kind, draft, type]);
+  }, [chart, series, kind, draft, type, listedTick]);
 
   // where the new line is: read every frame (a drag on the price axis moves it)
   useEffect(() => {

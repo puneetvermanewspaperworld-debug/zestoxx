@@ -25,7 +25,7 @@ import ZoomLayer from "./ZoomLayer";
 import { useIndexLot } from "./useIndexLot";
 import { useLevelAlerts } from "./useLevelAlerts";
 import TradeLines from "./TradeLines";
-import { SetPriceLayer, SetPriceRow } from "./SetPrice";
+import { SetPriceButton, SetPriceLayer, SetPriceRow } from "./SetPrice";
 import type { SetKind } from "@/lib/chart/set-price";
 import { PAPER_BUY, PAPER_SELL } from "@/lib/labels";
 import { useTheme } from "@/lib/theme/store";
@@ -203,7 +203,9 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
   // Stop-loss / Target / GTT: "pick a price" on the chart (a share or ETF that can be traded; an index or an option contract has none of these orders)
   const [setKind, setSetKind] = useState<SetKind | null>(null);
   const canSetPrice = !!accountSymbol && accountShares !== false;
-  const setPriceRow = canSetPrice ? <SetPriceRow symbol={accountSymbol} kind={setKind} onKind={setSetKind} ready={!!ctx} /> : null;
+  // a phone has one Set price button in its tool row, and a wide chart in full screen has it over the plot: a row under the chart would take the chart's height there. A wide chart of fixed height keeps the row.
+  const setPriceButton = canSetPrice ? <SetPriceButton symbol={accountSymbol} kind={setKind} onKind={setSetKind} ready={!!ctx} /> : null;
+  const setPriceRow = canSetPrice && !phone && !full ? <SetPriceRow symbol={accountSymbol} kind={setKind} onKind={setSetKind} ready={!!ctx} /> : null;
   const setPriceLayer = ctx && canSetPrice ? <SetPriceLayer chart={ctx.chart} series={ctx.series} symbol={accountSymbol} kind={setKind} mode={settings.theme} colourBlind={colourBlind} onExit={() => setSetKind(null)} /> : null;
   const tradeLines = ctx && settings.tradeLines && accountSymbol ? <TradeLines chart={ctx.chart} series={ctx.series} symbol={accountSymbol} last={accountLast} mode={settings.theme} colourBlind={colourBlind} phone={!!phone} shares={accountShares !== false} /> : null;
 
@@ -252,7 +254,7 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
         data-landscape={landscape ? "1" : "0"}
         data-theme={settings.theme}
       >
-        <PhoneTopBar p={controls} extras={phone.extras} lead={phone.lead} trail={phone.trail} tools={drawable ? { open: toolsOpen, inUse: api.tool !== "select" || zoomActive, toggle: () => update({ phoneTools: !settings.phoneTools }) } : undefined} />
+        <PhoneTopBar p={controls} extras={phone.extras} lead={phone.lead} trail={phone.trail} tools={drawable ? { open: toolsOpen, inUse: api.tool !== "select" || zoomActive, toggle: () => update({ phoneTools: !settings.phoneTools }) } : undefined} setPrice={setPriceButton} />
         <div className="flex min-h-0 flex-1">
           <div className={"relative min-w-0 flex-1" + (feed.status === "loading" ? " opacity-60" : "")} aria-busy={feed.status === "loading"}>
             <TradeChart
@@ -365,7 +367,6 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
           </div>
         </div>
         <StatusBar feed={feed} settings={settings} update={update} reset={() => resetView.current?.()} auto={scaleAuto} />
-        {setPriceRow}
         <PhoneAttribution right={phone.footer} />
       </div>
     );
@@ -441,6 +442,7 @@ export default function ChartWithTools({ settings, update, feed, phone, accountS
               {drawable && <QuickBar api={api} />}
               {tradeLines}
               {setPriceLayer}
+              {full && setPriceButton && <div className="absolute right-20 top-1 z-30" data-testid="set-price-corner">{setPriceButton}</div>}
               {ctx ? <CrosshairReadout chart={ctx.chart} series={ctx.series} bars={bars} type={chartProps.type} intraday={chartProps.intraday} /> : null}
               {drawable && ctx && api.loaded ? (
               <DrawingLayer

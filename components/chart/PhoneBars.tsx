@@ -203,10 +203,10 @@ function MoreSheet({ p, extras, onClose }: { p: ChartControlsProps; extras: Phon
  * The interval bar with the chart type, the studies and More as icons at its end: one row, no second row of buttons. On a narrow screen the
  * intervals scroll sideways and the three icons stay put.
  */
-export function PhoneTopBar({ p, extras, lead, trail, tools }: { p: ChartControlsProps; extras: PhoneExtras; /** landscape: the back button and symbol, at the start of the same row */ lead?: React.ReactNode; /** landscape: the order buttons, at its end */ trail?: React.ReactNode; /** the button for the drawing tools' overlay: whether it is open, whether a drawing tool is in use, and the switch (none: the chart has no drawing tools) */ tools?: { open: boolean; inUse: boolean; toggle: () => void } }) {
+export function PhoneTopBar({ p, extras, lead, trail, tools, setPrice }: { p: ChartControlsProps; extras: PhoneExtras; /** landscape: the back button and symbol, at the start of the same row */ lead?: React.ReactNode; /** landscape: the order buttons, at its end */ trail?: React.ReactNode; /** the button for the drawing tools' overlay: whether it is open, whether a drawing tool is in use, and the switch (none: the chart has no drawing tools) */ tools?: { open: boolean; inUse: boolean; toggle: () => void }; /** the Set price button (stop-loss, target, GTT), after the drawing tools' button; none: nothing to set a price on */ setPrice?: React.ReactNode }) {
   const [more, setMore] = useState(false);
   return (
-    <div role="toolbar" aria-label="Chart controls" data-testid="chart-controls" className="flex shrink-0 items-center gap-0.5 border-b border-slate-100 bg-surface px-0.5">
+    <div role="toolbar" aria-label="Chart controls" data-testid="chart-controls" className="relative flex shrink-0 items-center gap-0.5 border-b border-slate-100 bg-surface px-0.5">
       {lead}
       <IntervalBar feed={p.feed} update={p.update} />
       <div className="flex shrink-0 items-center gap-0.5 border-l border-slate-100 pl-0.5">
@@ -217,6 +217,7 @@ export function PhoneTopBar({ p, extras, lead, trail, tools }: { p: ChartControl
             {tools.inUse && !tools.open && <span aria-hidden data-testid="tools-in-use" className="pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500" />}
           </button>
         )}
+        {setPrice}
         <TypeMenu {...p} compact />
         <StudiesMenu api={p.studies} openFor={p.studyRequest} onClosed={p.onStudyMenuClosed} compact />
         <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-label="More chart options" data-testid="more-button" className={controlBtn(more)}>
