@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { COL_META, cellFor, fmtOiChangeShort, isItm, maxOiIn, signed, spotSlot, textWidth, windowRows, type ChainTab, type ChangeMode, type ColId } from "@/lib/chain-view";
+import { COL_META, cellFor, fmtOiChangeShort, isItm, maxOiIn, spotSlot, textWidth, windowRows, type ChainTab, type ChangeMode, type ColId } from "@/lib/chain-view";
 import { buildupMarkClass, legFigures } from "@/lib/chain-buildup";
 import { fmt, fmtSigned } from "@/lib/helpers";
 import { BUILDUP_META, strikeIv } from "@/lib/options";
@@ -9,9 +9,13 @@ import type { OptionChain, OptionLeg } from "@/lib/options";
 
 /** The table's side padding: nothing, not even the right-most tag column or the "Calls" and "Puts" labels, touches the edge of the screen. */
 const SIDE = 12;
-/** the space inside a cell, both sides together, around its figure: roomy in the OI and Greeks views; in Buildup, whose three columns have to fit beside the pinned centre, as roomy as the screen's width allows (8, then 6, then 4) */
-const PADS = { roomy: 8, buildup: [8, 6, 4] } as const;
+/** the space inside a cell, both sides together, around its figure: as roomy as the screen's width allows (8, then 6, then 4), so the columns chosen fit beside the pinned centre; when even 4 will not hold them (many columns chosen with Columns) the table scrolls sideways under the pinned centre, with the roomy 8 */
+const PADS = { roomy: 8, fit: [8, 6, 4] } as const;
 const MIN_LTP = 50;
+/** the "Calls ... Puts" line's height; it and the header row under it are the only things that stay at the top while the table scrolls */
+const SIDES_H = 24;
+/** how much of the top of the scroll is taken by what sticks (the Calls / Puts line and the header row) */
+const stuckHeight = (el: HTMLElement) => (el.querySelector<HTMLElement>('[data-head="1"]')?.offsetHeight ?? 0) + (el.querySelector<HTMLElement>('[data-sides="1"]')?.offsetHeight ?? 0);
 const MIN_STRIKE = 42;
 
 export interface ChainTableHandle {
@@ -26,12 +30,11 @@ type Tone = keyof typeof TONE;
 
 /** the text of one outer cell and its direction: blank ("") when the leg has no such figure (nothing is made up, and nothing reads "--") */
 function textOf(c: ColId, leg: OptionLeg, mode: ChangeMode, ivOfStrike: number | null): { text: string; tone: Tone } {
-  if (c === "buTag" || c === "buOi" || c === "buPx") {
+  if (c === "buTag" || c === "buOi") {
     const f = legFigures(leg);
     if (!f) return { text: "", tone: "flat" };
     if (c === "buTag") return { text: f.kind ? BUILDUP_META[f.kind].code : "", tone: "flat" };
-    if (c === "buOi") return { text: fmtOiChangeShort(f.oiChange), tone: "flat" };
-    return { text: signed(f.priceChangePct, 1), tone: dir(f.priceChangePct) };
+    return { text: fmtOiChangeShort(f.oiChange), tone: "flat" };
   }
   const v = cellFor(c, leg, mode, ivOfStrike);
   return { text: v.text === "--" ? "" : v.text, tone: c === "ltpChg" ? v.tone : "flat" };
@@ -53,7 +56,7 @@ const dir = (n: number): Tone => (n > 0 ? "up" : n < 0 ? "down" : "flat");
  * spot), a put below it, and those cells have a barely-there tint. Open interest has a 2px rule under the figure in its cell, scaled to the largest
  * in view. A tap on any cell of a side opens that contract.
  */
-export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, mode, tab, onPick, handle, badge, sides = true }: { chain: OptionChain; atm: number | undefined; spot: number; change: number | null; pct: number | null; cols: ColId[]; mode: ChangeMode; tab: ChainTab; onPick: (strike: number, type: "CE" | "PE") => void; handle: React.Ref<ChainTableHandle>; /** shown between "Calls" and "Puts" (the market-state tag) */ badge?: React.ReactNode; /** the "Calls" and "Puts" labels above the table; not on a phone turned sideways, which has no height to spare */ sides?: boolean }) {
+export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, mode, tab, onPick, onRow, lead, handle, badge, sides = true }: { /** what scrolls away with the table, above it: the legend, Summary and Levels (not stuck to the screen; only the header row sticks) */ lead?: React.ReactNode; /** Buildup: a tap on a row (any cell of it) opens that strike's sheet; the other views open the contract of the cell tapped (onPick) */ onRow?: (strike: number) => void; chain: OptionChain; atm: number | undefined; spot: number; change: number | null; pct: number | null; cols: ColId[]; mode: ChangeMode; tab: ChainTab; onPick: (strike: number, type: "CE" | "PE") => void; handle: React.Ref<ChainTableHandle>; /** shown between "Calls" and "Puts" (the market-state tag) */ badge?: React.ReactNode; /** the "Calls" and "Puts" labels above the table; not on a phone turned sideways, which has no height to spare */ sides?: boolean }) {
   const box = useRef<HTMLDivElement | null>(null);
   const [cw, setCw] = useState(0);
   const rows = windowRows(chain.rows, atm);
@@ -65,7 +68,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const figureW = useMemo(() => {
     const w = {} as Record<ColId, number>;
     for (const c of cols) {
-      let m = c === "buPx" ? textWidth("Price", FIG) : textWidth(COL_META[c].label, FIG);
+      let m = textWidth(COL_META[c].label, FIG);
       for (const r of rows) for (const leg of [r.call, r.put]) m = Math.max(m, textWidth(textOf(c, leg, mode, strikeIv(r, atm)).text, FIG));
       w[c] = m;
     }
@@ -75,8 +78,8 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const strikeW = useMemo(() => Math.max(MIN_STRIKE, ...rows.map((r) => textWidth(String(r.strike), 14) + 6)), [rows]);
   const centreW = ltpW * 2 + strikeW;
   const figuresW = cols.reduce((n, c) => n + figureW[c], 0);
-  // the space round each figure: Buildup takes as much as fits on the screen without a column scrolling away
-  const pad = tab === "buildup" ? (PADS.buildup.find((p) => cw > 0 && SIDE * 2 + centreW + 2 * (figuresW + cols.length * p) <= cw) ?? 4) : PADS.roomy;
+  // the space round each figure: as much as fits on the screen without a column scrolling away
+  const pad = PADS.fit.find((p) => cw > 0 && SIDE * 2 + centreW + 2 * (figuresW + cols.length * p) <= cw) ?? (tab === "buildup" ? 4 : PADS.roomy);
   const widths = useMemo(() => {
     const w = {} as Record<ColId, number>;
     for (const c of cols) w[c] = figureW[c] + pad;
@@ -99,16 +102,18 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
     el.scrollLeft = el.scrollWidth > el.clientWidth ? Math.max(0, SIDE + leftW - Math.floor((el.clientWidth - centreW) / 2)) : 0;
     const row = el.querySelector<HTMLElement>('[data-spot="1"]');
     if (!row) return;
-    const head = el.querySelector<HTMLElement>('[data-head="1"]')?.offsetHeight ?? 0;
-    el.scrollTop = Math.max(0, row.offsetTop - head - (el.clientHeight - head - row.offsetHeight) / 2);
-  }, [leftW, centreW]);
+    const head = stuckHeight(el);
+    // Buildup opens with the at-the-money strike near the top (one strike above the spot line, so the move into it is seen); the other views put the spot in the middle
+    const strikeH = el.querySelector<HTMLElement>('[data-testid^="chain-strike-"]')?.offsetHeight ?? 40;
+    el.scrollTop = Math.max(0, tab === "buildup" ? row.offsetTop - head - strikeH : row.offsetTop - head - (el.clientHeight - head - row.offsetHeight) / 2);
+  }, [leftW, centreW, tab]);
   const goToStrike = useCallback(
     (strike: number): boolean => {
       const el = box.current;
       const cell = el?.querySelector<HTMLElement>(`[data-testid="chain-strike-${strike}"]`);
       if (!el || !cell) return false;
       settling.current = false; // from here the table is where this tap put it
-      const head = el.querySelector<HTMLElement>('[data-head="1"]')?.offsetHeight ?? 0;
+      const head = stuckHeight(el);
       el.scrollTop = Math.max(0, cell.offsetTop - head - (el.clientHeight - head - cell.offsetHeight) / 2);
       setFlash(strike);
       return true;
@@ -173,10 +178,13 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   // left and right together hold a cell at one x wherever the table is scrolled to: left stops it going left of it, right stops it staying to its right
   const pinStyle = (i: 0 | 1 | 2): React.CSSProperties => ({ position: "sticky", left: pinLeft[i], right: Math.max(0, cw - pinLeft[i] - pinWidth[i]) });
 
-  const head = "sticky top-0 z-20 flex tabular-nums h-[var(--chain-head)] items-center justify-end border-b border-slate-200 bg-surface text-right text-[12px] font-medium leading-[12px] text-chain-quiet";
+  const head = "sticky z-20 flex tabular-nums h-[var(--chain-head)] items-center justify-end border-b border-slate-200 bg-surface text-right text-[12px] font-medium leading-[12px] text-chain-quiet";
   const cell = "relative flex tabular-nums h-[var(--chain-row)] items-center justify-end border-b border-slate-100 bg-surface text-right";
 
+  // the header row sticks under the Calls / Puts line (which sticks at the top of the table's own scroll)
+  const stickTop = sides ? SIDES_H : 0;
   const px = { paddingInline: pad / 2 };
+  const pxHead = { ...px, top: stickTop };
   // the pinned centre has the same padding in every view, so its figures do not move when the view changes
   const pxc = { paddingInline: 3 };
   const tone = change == null || change === 0 ? "flat" : change > 0 ? "up" : "down";
@@ -210,13 +218,6 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
   const totalMin = SIDE * 2 + leftW + centreW + sideW;
   return (
     <>
-      {sides && (
-        <div data-testid="chain-sides" className="flex h-6 shrink-0 items-end justify-between px-3 text-[12px] font-medium text-slate-700">
-          <span>Calls</span>
-          {badge}
-          <span>Puts</span>
-        </div>
-      )}
       <div
         ref={box}
         data-testid="chain-scroll"
@@ -224,28 +225,47 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
         aria-label="Option chain"
         className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-surface"
         onClick={(e) => {
+          // Buildup: any cell of a row, the strike too, opens that strike's sheet
+          if (tab === "buildup" && onRow) {
+            const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]");
+            if (k) onRow(Number(k.dataset.k));
+            return;
+          }
           const t = (e.target as HTMLElement).closest<HTMLElement>("[data-t]");
           if (t) onPick(Number(t.dataset.k), t.dataset.t as "CE" | "PE");
         }}
       >
+        {/* the legend, Summary and Levels: part of what scrolls (held at the left when the table is wider than the screen), so nothing of them is stuck over a row */}
+        {lead != null && (
+          <div data-testid="chain-lead" className="sticky left-0" style={{ width: cw || "100%" }}>
+            {lead}
+          </div>
+        )}
+        {sides && (
+          <div data-sides="1" data-testid="chain-sides" className="sticky left-0 top-0 z-30 flex shrink-0 items-end justify-between bg-surface px-3 text-[12px] font-medium text-slate-700" style={{ height: SIDES_H, width: cw || "100%" }}>
+            <span>Calls</span>
+            {badge}
+            <span>Puts</span>
+          </div>
+        )}
         <div className="grid px-3" style={{ gridTemplateColumns: template, width: `max(100%, ${totalMin}px)` }}>
           {/* header */}
           {callSide.map((c) => (
-            <div key={"hc" + c} data-head="1" title={COL_META[c].hint} className={head} style={px}>
+            <div key={"hc" + c} data-head="1" title={COL_META[c].hint} className={head} style={pxHead}>
               {COL_META[c].label}
             </div>
           ))}
-          <div data-head="1" title="Call LTP" className={head + " z-30"} style={{ ...pinStyle(0), ...pxc }}>
+          <div data-head="1" title="Call LTP" className={head + " z-30"} style={{ ...pinStyle(0), ...pxc, top: stickTop }}>
             LTP
           </div>
-          <div data-head="1" className={head + " z-30 justify-center"} style={{ ...pinStyle(1), ...pxc }}>
+          <div data-head="1" className={head + " z-30 justify-center"} style={{ ...pinStyle(1), ...pxc, top: stickTop }}>
             Strike
           </div>
-          <div data-head="1" title="Put LTP" className={head + " z-30"} style={{ ...pinStyle(2), ...pxc }}>
+          <div data-head="1" title="Put LTP" className={head + " z-30"} style={{ ...pinStyle(2), ...pxc, top: stickTop }}>
             LTP
           </div>
           {putSide.map((c) => (
-            <div key={"hp" + c} data-head="1" title={COL_META[c].hint} className={head} style={px}>
+            <div key={"hp" + c} data-head="1" title={COL_META[c].hint} className={head} style={pxHead}>
               {COL_META[c].label}
             </div>
           ))}
@@ -253,12 +273,14 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
           {rows.map((r, i) => {
             const callItm = isItm(r.strike, spot, "CE");
             const putItm = isItm(r.strike, spot, "PE");
+            // Buildup marks the at-the-money strike's row
+            const atmRow = tab === "buildup" && r.strike === atm ? "1" : undefined;
             const outer = (side: "call" | "put", c: ColId) => {
               const leg = side === "call" ? r.call : r.put;
               const type = side === "call" ? "CE" : "PE";
               const v = textOf(c, leg, mode, strikeIv(r, atm));
               const itm = side === "call" ? callItm : putItm;
-              const common = { "data-k": r.strike, "data-t": type, "data-col": c, "data-flash": flash === r.strike ? "1" : undefined, "data-itm": itm ? "1" : undefined } as const;
+              const common = { "data-k": r.strike, "data-t": type, "data-col": c, "data-flash": flash === r.strike ? "1" : undefined, "data-itm": itm ? "1" : undefined, "data-atm": atmRow } as const;
               if (c === "buTag") {
                 const kind = legFigures(leg)?.kind ?? null;
                 const meta = kind ? BUILDUP_META[kind] : null;
@@ -274,10 +296,10 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
                   </div>
                 );
               }
-              if (c === "buOi" || c === "buPx") {
+              if (c === "buOi") {
                 return (
                   <div key={`${side}-${c}`} {...common} className={cell + " text-[12px] " + TONE[v.tone]} style={px}>
-                    <span data-testid={`${c === "buOi" ? "bu-oi" : "bu-px"}-${r.strike}-${type}`} aria-label={c === "buPx" && v.text ? v.text + " per cent" : undefined} className="whitespace-nowrap">
+                    <span data-testid={`bu-oi-${r.strike}-${type}`} className="whitespace-nowrap">
                       {v.text}
                     </span>
                   </div>
@@ -294,9 +316,12 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
               const leg = side === "call" ? r.call : r.put;
               const type = side === "call" ? "CE" : "PE";
               const itm = side === "call" ? callItm : putItm;
+              // Buildup: the LTP carries the price's direction (green up, red down) and is bold where the open interest is up
+              const fig = tab === "buildup" ? legFigures(leg) : null;
+              const ltpLook = fig ? TONE[dir(fig.priceChangePct)] + (fig.oiChange > 0 ? " font-bold" : " font-medium") : "text-slate-900 font-medium";
               return (
-                <div key={`${side}-ltp`} data-k={r.strike} data-t={type} data-col="ltp" data-flash={flash === r.strike ? "1" : undefined} data-itm={itm ? "1" : undefined} className={cell + " z-10"} style={{ ...pinStyle(side === "call" ? 0 : 2), ...pxc }}>
-                  <button type="button" aria-label={`Trade ${r.strike} ${type}`} data-testid={`chain-${type.toLowerCase()}-${r.strike}`} className="text-[14px] font-medium text-slate-900">
+                <div key={`${side}-ltp`} data-k={r.strike} data-t={type} data-col="ltp" data-flash={flash === r.strike ? "1" : undefined} data-itm={itm ? "1" : undefined} data-atm={atmRow} className={cell + " z-10"} style={{ ...pinStyle(side === "call" ? 0 : 2), ...pxc }}>
+                  <button type="button" aria-label={tab === "buildup" && onRow ? `Strike ${r.strike} ${type}: details` : `Trade ${r.strike} ${type}`} data-testid={`chain-${type.toLowerCase()}-${r.strike}`} className={"text-[14px] " + ltpLook}>
                     {leg.ltp > 0 ? leg.ltp.toFixed(2) : ""}
                   </button>
                 </div>
@@ -307,7 +332,7 @@ export default function PhoneChainTable({ chain, atm, spot, change, pct, cols, m
                 {i === slot && spotRow}
                 {callSide.map((c) => outer("call", c))}
                 {ltp("call")}
-                <div data-testid={`chain-strike-${r.strike}`} data-flash={flash === r.strike ? "1" : undefined} className={cell + " z-10 justify-center text-[14px] font-bold text-slate-900"} style={{ ...pinStyle(1), ...pxc }}>
+                <div data-testid={`chain-strike-${r.strike}`} data-k={tab === "buildup" ? r.strike : undefined} data-atm={atmRow} data-flash={flash === r.strike ? "1" : undefined} className={cell + " z-10 justify-center text-[14px] font-bold text-slate-900"} style={{ ...pinStyle(1), ...pxc }}>
                   {r.strike}
                 </div>
                 {ltp("put")}

@@ -240,10 +240,14 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       const head = (await page.locator('[data-head="1"]').first().boundingBox())!;
       const first = (await page.locator('[data-t="CE"][data-col="ltp"]').first().boundingBox())!;
       expect(first.y, "the first row starts under the header").toBeGreaterThanOrEqual(head.y + head.height - 0.5);
-      await scroll.evaluate((e) => (e.scrollTop = 200));
+      // the legend, Summary and Levels scroll with the table, so the header is not at the top until they have scrolled away; then it holds there, under the Calls / Puts line
+      await scroll.evaluate((e) => (e.scrollTop = 700));
       await page.waitForTimeout(100);
       const head2 = (await page.locator('[data-head="1"]').first().boundingBox())!;
-      expect(Math.abs(head2.y - head.y)).toBeLessThan(1);
+      const sides = (await page.getByTestId("chain-sides").boundingBox())!;
+      const box = (await scroll.boundingBox())!;
+      expect(Math.abs(sides.y - box.y), "the Calls / Puts line holds at the top").toBeLessThan(1);
+      expect(Math.abs(head2.y - (sides.y + sides.height)), "the header holds under it").toBeLessThan(1);
       expect(head.height).toBeLessThanOrEqual(33);
     });
 
@@ -466,15 +470,20 @@ test.describe("the contents", () => {
     await expect(page.getByTestId("chain-stat-vix")).toHaveText(String(c.vix!.toFixed(2)));
     await expect(page.getByTestId("chain-summary")).not.toContainText(/percentile/i);
     await expect(page.getByTestId("chain-summary").locator("[data-testid^=chain-stat-]")).toHaveCount(1); // the VIX: the other three are in the bar
-    expect((await rect(page, "chain-summary")).y, "above the table").toBeLessThan((await rect(page, "chain-scroll")).y);
+    await page.getByTestId("chain-scroll").evaluate((e) => (e.scrollTop = 0));
+    expect((await rect(page, "chain-summary")).y, "above the table's header").toBeLessThan((await page.locator('[data-head="1"]').first().boundingBox())!.y);
   });
 
   test("Summary and Levels are closed by default, open on a tap, and are closed again on the next visit", async ({ page }) => {
     await open(page, 390, 844);
     for (const id of ["chain-summary-toggle", "chain-levels-toggle"]) await expect(page.getByTestId(id)).toHaveAttribute("aria-expanded", "false");
-    const closedTop = (await rect(page, "chain-scroll")).y;
+    const headY = async () => { await page.getByTestId("chain-scroll").evaluate((e) => (e.scrollTop = 0)); return (await page.locator('[data-head="1"]').first().boundingBox())!.y; };
+    const closedTop = await headY();
     await page.getByTestId("chain-summary-toggle").click();
-    expect((await rect(page, "chain-scroll")).y, "opening it takes room from the table").toBeGreaterThan(closedTop + 20);
+    expect(await headY(), "opening it pushes the table down: it scrolls with the table, it is not stuck over it").toBeGreaterThan(closedTop + 20);
+    // and it is not stuck: scrolled away, it leaves the screen
+    await page.getByTestId("chain-scroll").evaluate((e) => (e.scrollTop = 900));
+    expect((await rect(page, "chain-summary")).y + (await rect(page, "chain-summary")).height, "scrolled off the top").toBeLessThan((await rect(page, "chain-scroll")).y + 1);
     await page.reload();
     await page.getByTestId("chain-spot-row").waitFor();
     await expect(page.getByTestId("chain-summary-toggle")).toHaveAttribute("aria-expanded", "false"); // not remembered across visits

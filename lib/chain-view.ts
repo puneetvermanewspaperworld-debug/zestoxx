@@ -7,19 +7,19 @@ import type { ChainRow, OptionChain, OptionLeg } from "./options";
 
 export type ChainTab = "oi" | "greeks" | "buildup";
 export type ChangeMode = "abs" | "pct";
-/** buTag, buOi and buPx are the Buildup view's three columns: the tag, the OI change and the price change % (see lib/chain-buildup.ts). */
-export type ColId = "oiChg" | "oi" | "volume" | "ltpChg" | "bid" | "ask" | "buTag" | "buOi" | "buPx" | "iv" | "delta" | "theta" | "vega" | "gamma";
+/** buTag and buOi are the Buildup view's two columns beside each LTP: the tag and the OI change (see lib/chain-buildup.ts). The price change is not a column: the LTP itself is coloured by it. */
+export type ColId = "oiChg" | "oi" | "volume" | "ltpChg" | "bid" | "ask" | "buTag" | "buOi" | "iv" | "delta" | "theta" | "vega" | "gamma";
 
 /** The columns each view can show, in the order they are offered. The first one chosen sits next to the LTP. */
 export const TAB_COLS: Record<ChainTab, ColId[]> = {
   oi: ["oiChg", "oi", "volume", "ltpChg", "bid", "ask"],
   greeks: ["iv", "delta", "theta", "vega", "gamma"],
-  // the Buildup view: the price change first (it sits beside the LTP), then the OI change, then the tag at the outer edge, on both sides
-  buildup: ["buPx", "buOi", "buTag"],
+  // the Buildup view: the OI change beside the LTP, then the tag at the outer edge, on both sides (call tag, call OI chg, call LTP, strike, put LTP, put OI chg, put tag)
+  buildup: ["buOi", "buTag"],
 };
 
 /** The fewest useful columns per side: what is shown until a choice is made (the OI tab: the OI, and the LTP that is always there; the changes are added with Columns). */
-export const DEFAULT_COLS: Record<ChainTab, ColId[]> = { oi: ["oi"], greeks: ["iv", "delta"], buildup: ["buPx", "buOi", "buTag"] };
+export const DEFAULT_COLS: Record<ChainTab, ColId[]> = { oi: ["oi"], greeks: ["iv", "delta"], buildup: ["buOi", "buTag"] };
 
 export const COL_META: Record<ColId, { label: string; hint: string }> = {
   oiChg: { label: "OI chg", hint: "Change in open interest since the previous session" },
@@ -30,7 +30,6 @@ export const COL_META: Record<ColId, { label: string; hint: string }> = {
   ask: { label: "Ask", hint: "Best ask, when the feed sends it" },
   buTag: { label: "Tag", hint: "Long buildup, short buildup, short covering or long unwinding, from the change in open interest and in the premium" },
   buOi: { label: "OI chg", hint: "Change in open interest since the previous session" },
-  buPx: { label: "Price %", hint: "Change in the premium since the previous close, in per cent" },
   iv: { label: "IV", hint: "IV from the out-of-the-money side" },
   delta: { label: "Delta", hint: "Change in premium for a ₹1 move in the underlying" },
   theta: { label: "Theta", hint: "Premium lost per day to time decay" },
@@ -122,7 +121,6 @@ export function cellFor(col: ColId, leg: OptionLeg, mode: ChangeMode, strikeIv?:
     }
     case "buTag":
     case "buOi":
-    case "buPx":
       return none; // drawn by the table from the leg's buildup, not as text
     case "oi":
       return leg.oi > 0 ? { text: fmtOiShort(leg.oi), tone: "flat" } : none;

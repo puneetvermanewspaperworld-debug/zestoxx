@@ -76,14 +76,12 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       await expect(tag(1520, "CE")).toHaveText("LU");
       await expect(tag(1520, "PE")).toHaveText("LU");
       for (const [k, t, kind] of [[1480, "CE", "long-buildup"], [1480, "PE", "short-buildup"], [1510, "CE", "short-covering"], [1520, "PE", "long-unwinding"]] as const) await expect(tag(k, t)).toHaveAttribute("data-kind", kind);
-      // the figures, in their own columns: the OI change keeps its unit, the price change is in per cent (the header says so)
+      // the figures, in their own columns: the OI change keeps its unit; the price change is not a column (it is the LTP's colour), so no "Price %" header
       await expect(page.getByTestId("bu-oi-1480-CE")).toHaveText("+5.0L");
-      await expect(page.getByTestId("bu-px-1480-CE")).toHaveText("+20.0");
       await expect(page.getByTestId("bu-oi-1510-CE")).toHaveText("−80.0k");
-      await expect(page.getByTestId("bu-px-1480-PE")).toHaveText("−20.0");
       await expect(page.getByTestId("bu-oi-1490-PE")).toHaveText("+7.0L");
-      await expect(page.getByTestId("bu-px-1480-CE")).toHaveAttribute("aria-label", "+20.0 per cent");
-      await expect(page.locator('[data-head="1"]', { hasText: /^Price\s*%$/ })).toHaveCount(2);
+      await expect(page.locator('[data-testid^="bu-px-"]')).toHaveCount(0);
+      await expect(page.locator('[data-head="1"]', { hasText: /Price/ })).toHaveCount(0);
       await expect(page.locator('[data-head="1"]', { hasText: /^OI chg$/ })).toHaveCount(2);
       await expect(page.locator('[data-head="1"]', { hasText: /^Tag$/ })).toHaveCount(2);
       // no change in the premium, or none in the OI: the figures are there (they are real) and there is no tag; the cell is blank, not "--"
@@ -92,7 +90,6 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         await expect(page.getByTestId(`bu-none-${k}-${t}`)).toHaveText("");
       }
       await expect(page.getByTestId("bu-oi-1530-CE")).toHaveText("0");
-      await expect(page.getByTestId("bu-px-1530-CE")).toHaveText("+20.0");
       // green is the price going up, red the price going down; bold is the open interest going up, regular its going down
       const look = (loc: ReturnType<Page["getByTestId"]>) => loc.evaluate((e) => { const cs = getComputedStyle(e); return cs.color + "|" + cs.fontWeight; });
       const GREEN = "rgb(4, 120, 87)"; // #047857
@@ -105,10 +102,16 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       expect(weight[2], "SC is regular").toBeLessThanOrEqual(400);
       expect(weight[3], "LU is regular").toBeLessThanOrEqual(400);
       expect(await look(tag(1480, "PE")), "the same kind looks the same on the put side").toBe(looks[1]);
-      for (const [code, l] of [["LB", looks[0]], ["SB", looks[1]], ["SC", looks[2]], ["LU", looks[3]]] as const) expect(await look(page.getByTestId(`legend-${code}`).locator("span").first()), `the legend's ${code}`).toBe(l);
-      // the price change is coloured by its direction too
-      expect((await look(page.getByTestId("bu-px-1480-CE"))).split("|")[0]).toBe(GREEN);
-      expect((await look(page.getByTestId("bu-px-1480-PE"))).split("|")[0]).toBe(RED);
+      for (const [code, l] of [["LB", looks[0]], ["SB", looks[1]], ["SC", looks[2]], ["LU", looks[3]]] as const) expect(await look(page.getByTestId(`legend-${code}`)), `the legend's ${code}`).toBe(l);
+      // the LTP carries the price change: green up, red down, and bold where the open interest is up
+      const ltp = (k: number, t: "ce" | "pe") => look(page.getByTestId(`chain-${t}-${k}`));
+      expect((await ltp(1480, "ce")).split("|")[0], "call 1480: price up").toBe(GREEN);
+      expect(Number((await ltp(1480, "ce")).split("|")[1]), "call 1480: OI up, bold").toBeGreaterThanOrEqual(600);
+      expect((await ltp(1480, "pe")).split("|")[0], "put 1480: price down").toBe(RED);
+      expect(Number((await ltp(1480, "pe")).split("|")[1]), "put 1480: OI up, bold").toBeGreaterThanOrEqual(600);
+      expect((await ltp(1510, "ce")).split("|")[0], "call 1510: price up, OI down").toBe(GREEN);
+      expect(Number((await ltp(1510, "ce")).split("|")[1]), "call 1510: OI down, not bold").toBeLessThanOrEqual(500);
+      expect((await ltp(1520, "ce")).split("|")[0], "call 1520: price down").toBe(RED);
     });
 
     test("the pinned centre and the spot row are kept, nothing scrolls sideways, and nothing overlaps", async ({ page }) => {
@@ -146,11 +149,55 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       }
     });
 
-    test("a tap on a Buildup cell opens the contract sheet like any other cell", async ({ page }) => {
+    test("a tap on a Buildup row opens that strike's sheet, both sides with their figures and the contract's actions; the whole contract sheet is one tap further", async ({ page }) => {
       await open(page, w, h);
       await buildup(page);
-      await page.getByTestId("bu-tag-1480-PE").click();
-      await expect(page.getByRole("dialog", { name: "RELIANCE 12 NOV 1480 PE" })).toBeVisible();
+      // any cell of the row: a tag, a figure, the strike
+      for (const id of ["bu-tag-1480-PE", "bu-oi-1480-CE", "chain-strike-1480", "chain-ce-1480"]) {
+        await page.getByTestId(id).click();
+        const sheet = page.getByRole("dialog", { name: "Strike 1480" });
+        await expect(sheet).toBeVisible();
+        await sheet.getByTestId("sheet-close").click();
+        await expect(sheet).toHaveCount(0);
+      }
+      await page.getByTestId("chain-strike-1480").click();
+      const sheet = page.getByRole("dialog", { name: "Strike 1480" });
+      // both sides: LTP, price %, OI, OI change, tag
+      await expect(sheet.getByTestId("strike-ce-ltp")).toHaveText("24.00");
+      await expect(sheet.getByTestId("strike-ce-px")).toHaveText("+20.0%");
+      await expect(sheet.getByTestId("strike-ce-oi")).toHaveText("6.00 L");
+      await expect(sheet.getByTestId("strike-ce-oichg")).toHaveText("+5.00 L");
+      await expect(sheet.getByTestId("strike-ce-tag")).toHaveText("LB");
+      await expect(sheet.getByTestId("strike-pe-ltp")).toHaveText("16.00");
+      await expect(sheet.getByTestId("strike-pe-px")).toHaveText("-20.0%");
+      await expect(sheet.getByTestId("strike-pe-oi")).toHaveText("5.00 L");
+      await expect(sheet.getByTestId("strike-pe-oichg")).toHaveText("+4.00 L");
+      await expect(sheet.getByTestId("strike-pe-tag")).toHaveText("SB");
+      // the sheet is whole on the screen, and its buttons are 44 px
+      const box = (await sheet.locator("> div").last().boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(w + 0.5);
+      for (const id of ["strike-ce-buy", "strike-ce-sell", "strike-ce-chart", "strike-ce-more", "strike-pe-buy", "strike-pe-sell", "strike-pe-chart", "strike-pe-more"]) expect((await sheet.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(43.5);
+      // the actions the contract's sheet has: Buy and Sell (the option order screen), View chart; and the whole sheet
+      await sheet.getByTestId("strike-pe-buy").click();
+      await expect(page.getByTestId("action-screen")).toBeVisible();
+      await page.getByTestId("action-back").click();
+      await expect(page.getByRole("dialog", { name: "Strike 1480" })).toBeVisible();
+      await page.getByRole("dialog", { name: "Strike 1480" }).getByTestId("strike-ce-more").click();
+      await expect(page.getByRole("dialog", { name: "RELIANCE 12 NOV 1480 CE" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Strike 1480" })).toHaveCount(0);
+    });
+
+    test("the at-the-money strike's row is marked and the table opens with it near the top", async ({ page }) => {
+      await open(page, w, h);
+      await buildup(page);
+      const atm = page.getByTestId("chain-strike-1500");
+      await expect(atm).toHaveAttribute("data-atm", "1");
+      await expect(page.locator('[data-atm="1"][data-k="1500"]')).toHaveCount(7); // the whole row: tag, OI change and LTP on each side, and the strike
+      const head = (await page.locator('[data-head="1"]').first().boundingBox())!;
+      const row = (await atm.boundingBox())!;
+      expect(row.y, "under the header").toBeGreaterThanOrEqual(head.y + head.height - 1);
+      expect(row.y - (head.y + head.height), "within the first three strikes under the header").toBeLessThan(130);
     });
 
     test("the largest OI change per category is in the Summary, for calls and for puts, by absolute size; a tie takes the lower strike; none says none", async ({ page }) => {
@@ -212,15 +259,29 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       await open(page, w, h);
       await expect(page.getByTestId("chain-legend")).toHaveCount(0); // only in the Buildup view
       await buildup(page);
+      // the table opens with the at-the-money strike near the top: the legend is above it, one scroll up
+      await page.getByTestId("chain-scroll").evaluate((e) => { e.scrollTop = 0; });
       const legend = page.getByTestId("chain-legend");
-      expect((await legend.boundingBox())!.height, "two lines at most").toBeLessThanOrEqual(36);
+      expect((await legend.boundingBox())!.height, "one compact row").toBeLessThanOrEqual(30);
       expect(await legend.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "nothing is cut off").toBe(true);
-      for (const code of ["LB", "SB", "SC", "LU"]) { const r = (await page.getByTestId(`legend-${code}`).boundingBox())!; expect(r.x).toBeGreaterThanOrEqual(11.5); expect(r.x + r.width).toBeLessThanOrEqual(w - 11.5); }
-      await expect(page.getByTestId("chain-legend-key")).toHaveText("Green: price up · Red: price down · Bold: OI up");
-      for (const [code, name] of [["LB", "Long Buildup"], ["SB", "Short Buildup"], ["SC", "Short Covering"], ["LU", "Long Unwinding"]]) await expect(page.getByTestId(`legend-${code}`)).toContainText(name);
-      await expect(page.getByTestId("legend-LB")).toHaveAttribute("title", /Premium up, open interest up/);
-      await expect(page.getByTestId("legend-LU")).toHaveAttribute("title", /Premium down, open interest down/);
-      await expect(page.getByTestId("chain-buildup-note")).toContainText("previous session");
+      const xs: number[] = [];
+      for (const code of ["LB", "SB", "SC", "LU"]) { const r = (await page.getByTestId(`legend-${code}`).boundingBox())!; expect(r.x).toBeGreaterThanOrEqual(11.5); expect(r.x + r.width).toBeLessThanOrEqual(w - 11.5); xs.push(r.y); await expect(page.getByTestId(`legend-${code}`)).toHaveText(code); }
+      expect(new Set(xs.map((y) => Math.round(y))).size, "the four tags share one line").toBe(1);
+      await expect(page.getByTestId("legend-LB")).toHaveAttribute("title", /Long Buildup: Premium up, open interest up/);
+      await expect(page.getByTestId("legend-LU")).toHaveAttribute("title", /Long Unwinding: Premium down, open interest down/);
+      // the names, the colour rule and the note are behind the small "?"
+      await expect(page.getByTestId("chain-legend-key")).toHaveCount(0);
+      const q = page.getByTestId("chain-legend-help");
+      expect((await q.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+      await q.click();
+      await expect(q).toHaveAttribute("aria-expanded", "true");
+      const key = page.getByTestId("chain-legend-key");
+      await expect(key).toContainText("Green: price up · Red: price down · Bold: OI up");
+      for (const name of ["Long Buildup", "Short Buildup", "Short Covering", "Long Unwinding"]) await expect(key).toContainText(name);
+      await expect(key).toContainText("previous session");
+      await expect(page.getByTestId("chain-buildup-note")).toHaveCount(0); // nothing out of the ordinary to say: the note is only in the "?"
+      await q.click();
+      await expect(key).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
   });
@@ -233,8 +294,10 @@ test.describe("where the tags come from", () => {
     await open(page, 390, 844, crafted, async (p) => { await p.clock.setSystemTime(new Date("2026-11-11T21:00:00+05:30")); });
     await buildup(page);
     await expect(page.getByTestId("chain-buildup-note")).toContainText("last session");
+    // said once: the Summary's top strikes do not say it again
     await page.getByTestId("chain-summary-toggle").click();
-    await expect(page.getByTestId("chain-tops")).toContainText("last session");
+    await expect(page.getByTestId("chain-tops")).not.toContainText("last session");
+    await expect(page.getByText("last session")).toHaveCount(1);
   });
 
   test("a simulated chain says its tags are generated", async ({ page }) => {
@@ -242,7 +305,7 @@ test.describe("where the tags come from", () => {
     await buildup(page);
     await expect(page.getByTestId("chain-buildup-note")).toContainText("Simulated chain");
     await page.getByTestId("chain-summary-toggle").click();
-    await expect(page.getByTestId("chain-tops")).toContainText("Simulated chain");
+    await expect(page.getByTestId("chain-tops")).not.toContainText("Simulated chain");
   });
 
   test("a chain with no strike that can be tagged says so, and the Summary says none everywhere", async ({ page }) => {
