@@ -4,7 +4,7 @@
  *
  *   needs: a production build running, e.g.  npm run build && npx next start -p 3101
  *   run:   PERF_BASE_URL=http://localhost:3101 PERF_TAG=before npm run perf
- *   out:   test-results/perf-<tag>.json (and a table on the console). Nothing here is committed or compared with a pass mark.
+ *   out:   test-results/perf-<tag>.json, or PERF_OUT (and a table on the console). Nothing here is committed or compared with a pass mark.
  *
  * What is measured, on a 390x844 phone (touch, 2x), with the CPU slowed 4x (Chrome's own throttle) and the market "open" (the page's clock is moved to
  * 11 Nov 2026, 13:50 IST, so the 3 s quote poll runs). The server answers every /api call from the same canned data (nothing leaves the machine, no real
@@ -392,7 +392,8 @@ function jsSizes() {
 
 async function main() {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  const file = `test-results/perf-${TAG}.json`;
+  // (Playwright empties test-results/ when a test run starts: PERF_OUT keeps a result somewhere else)
+  const file = process.env.PERF_OUT ?? `test-results/perf-${TAG}.json`;
   mkdirSync("test-results", { recursive: true });
   const prev = existsSync(file) && ONLY.length ? JSON.parse(readFileSync(file, "utf8")) : {};
   const save = () => writeFileSync(file, JSON.stringify(result, null, 2));
