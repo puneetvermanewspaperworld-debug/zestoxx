@@ -1,4 +1,5 @@
 import type { PriceAlert } from "@/lib/types";
+import { newId } from "@/lib/ids";
 
 /**
  * A price alert on a horizontal level. The terminal's alerts are plain `{ symbol, above | below, target }` records with no link to
@@ -24,7 +25,7 @@ export const sameLevel = (a: number, b: number): boolean => Math.abs(a - b) < 1e
 export const findLevelAlert = (alerts: readonly PriceAlert[], symbol: string, price: number): PriceAlert | undefined => alerts.find((a) => a.symbol === symbol && sameLevel(a.target, price));
 
 /** A new alert for a level, or null when the price is at the level or not known. */
-export function createLevelAlert(symbol: string, level: number, live: number | null | undefined, createdAt: string, id: number = Date.now() + Math.random()): PriceAlert | null {
+export function createLevelAlert(symbol: string, level: number, live: number | null | undefined, createdAt: string, id: number = newId()): PriceAlert | null {
   const condition = sideFor(live, level);
   return condition ? { id, symbol, condition, target: level, createdAt } : null;
 }

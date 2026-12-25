@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { newId } from "@/lib/ids";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { useWatchSymbols } from "@/components/useWatchSymbols";
 import { exchangeOf } from "@/lib/actions";
@@ -42,7 +43,7 @@ export default function AlertScreen({ symbol, editId, onClose, onLeave }: { symb
     // an alert whose target the price is already past would fire at once: say so instead
     if (price != null && condition === "above" && price >= target) return setError(`The price is already at or above ${fmt(target, type)}. Pick a target above the live price, ${fmt(price, type)}.`);
     if (price != null && condition === "below" && price <= target) return setError(`The price is already at or below ${fmt(target, type)}. Pick a target below the live price, ${fmt(price, type)}.`);
-    const a: PriceAlert = { id: Date.now() + Math.random(), symbol, condition, target, createdAt: new Date().toLocaleTimeString("en-IN") };
+    const a: PriceAlert = { id: newId(), symbol, condition, target, createdAt: new Date().toLocaleTimeString("en-IN") };
     setAlerts((cur) => [a, ...cur.filter((x) => x.id !== existing?.id)]);
     setDone({ what: existing ? "saved" : "set", text: `Alert me when ${sentence(condition, target)}` });
   };

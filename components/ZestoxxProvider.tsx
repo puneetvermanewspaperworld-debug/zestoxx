@@ -12,6 +12,7 @@ import React, {
 import { useRouter } from "next/navigation";
 import { SYMBOL_MAP, typeOf } from "@/lib/symbols";
 import { CRYPTO_POLL_MS, MIN_GAP_MS, equityPollMs, pollDelay } from "@/lib/quote-poll";
+import { newId } from "@/lib/ids";
 import { isMarketOpen } from "@/lib/market-calendar";
 import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isOnDemandId, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
@@ -313,7 +314,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       setOrderLog((log) =>
         [
           {
-            id: Date.now() + Math.random(),
+            id: newId(),
             symbol,
             side,
             qty,
@@ -354,7 +355,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
               const at = Date.now();
               queueMicrotask(() => {
                 setOpenOrders((cur) => cur.map((x) => (x.id === o.id ? { ...x, workingSince: at } : x)));
-                setToasts((t) => [...t, { id: Date.now() + Math.random(), text: `${stopLabel(o)} triggered on ${o.symbol} at ${fmt(p, type)}, under your limit of ${fmt(o.stopLimit ?? 0, type)}, so it did not sell. It waits, and sells at ${fmt(o.stopLimit ?? 0, type)} if the price comes back to it.` }]);
+                setToasts((t) => [...t, { id: newId(), text: `${stopLabel(o)} triggered on ${o.symbol} at ${fmt(p, type)}, under your limit of ${fmt(o.stopLimit ?? 0, type)}, so it did not sell. It waits, and sells at ${fmt(o.stopLimit ?? 0, type)} if the price comes back to it.` }]);
               });
               return;
             }
@@ -369,7 +370,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             setOpenOrders((cur) => cur.filter((x) => x.id !== o.id));
             const text = `${stopLabel(o)} triggered: ${o.side} ${o.qty} ${o.symbol} @ ${fmt(d.price, type)}`;
             queueMicrotask(() => {
-              setToasts((t) => [...t, { id: Date.now() + Math.random(), text }]);
+              setToasts((t) => [...t, { id: newId(), text }]);
               cancelPeersRef.current(o, stopLabel(o));
             });
             return;
@@ -398,7 +399,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             setToasts((t) => [
               ...t,
               {
-                id: Date.now() + Math.random(),
+                id: newId(),
                 text: `${a.symbol} is now ${a.condition} ${fmt(a.target, typeOf(a.symbol))}`,
               },
             ]);
@@ -612,10 +613,10 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           if (Array.isArray(saved.lists)) setLists(saved.lists);
           // Resting orders and SIPs are stored without client ids — mint fresh ones.
           if (Array.isArray(saved.openOrders)) {
-            setOpenOrders(saved.openOrders.map((o: Omit<OpenOrder, "id">) => ({ ...o, id: Date.now() + Math.random() })));
+            setOpenOrders(saved.openOrders.map((o: Omit<OpenOrder, "id">) => ({ ...o, id: newId() })));
           }
           if (Array.isArray(saved.sips)) {
-            setSips(saved.sips.map((p: Omit<SipPlan, "id">) => ({ ...p, id: Date.now() + Math.random() })));
+            setSips(saved.sips.map((p: Omit<SipPlan, "id">) => ({ ...p, id: newId() })));
           }
           if (saved.cash != null) setCash(saved.cash);
           if (saved.holdings) setHoldings(saved.holdings);
@@ -755,7 +756,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const orderType = mode === "gtd" ? "GTD" : "LIMIT";
       setOpenOrders((cur) => [
         {
-          id: Date.now() + Math.random(),
+          id: newId(),
           symbol,
           side,
           qty,
@@ -1034,7 +1035,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     setOrderLog((log) =>
       [
         ...orders.map((o) => ({
-          id: Date.now() + Math.random(),
+          id: newId(),
           symbol: o.symbol,
           side: o.side,
           qty: o.qty,
@@ -1091,7 +1092,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   }, [closeOrders]);
 
   const notify = useCallback(
-    (text: string) => setToasts((t) => [...t, { id: Date.now() + Math.random(), text }]),
+    (text: string) => setToasts((t) => [...t, { id: newId(), text }]),
     []
   );
 
@@ -1144,7 +1145,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       // an edit of a stop-loss keeps its limit and its pair, if the new trigger is still a stop-loss
       const keep = old && old.side === side && old.trigger === direction ? { stopLimit: old.stopLimit != null && old.stopLimit <= trigger ? old.stopLimit : undefined, pairId: old.pairId } : old?.pairId ? { pairId: old.pairId } : {};
       setOpenOrders((cur) => [
-        { id: Date.now() + Math.random(), symbol, side, qty, limitPrice: trigger, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, trigger: direction, placedAtMs: Date.now(), ...keep },
+        { id: newId(), symbol, side, qty, limitPrice: trigger, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, trigger: direction, placedAtMs: Date.now(), ...keep },
         ...cur,
       ]);
       return null;
@@ -1187,8 +1188,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const stamp = Date.now();
       const base = { symbol, side: "sell" as const, qty, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, placedAtMs: stamp, ...(pairId ? { pairId } : {}) };
       const made: OpenOrder[] = [];
-      if (stop) made.push({ id: stamp + Math.random(), ...base, limitPrice: stop.trigger, trigger: "below", ...(limit != null ? { stopLimit: limit } : {}) });
-      if (target) made.push({ id: stamp + Math.random(), ...base, limitPrice: target.trigger, trigger: "above" });
+      if (stop) made.push({ id: newId(), ...base, limitPrice: stop.trigger, trigger: "below", ...(limit != null ? { stopLimit: limit } : {}) });
+      if (target) made.push({ id: newId(), ...base, limitPrice: target.trigger, trigger: "above" });
       setOpenOrders((cur) => [...made, ...cur.map((o) => (lone && o.id === lone.id ? { ...o, pairId } : o))]);
       return null;
     },
@@ -1374,7 +1375,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     setSips((cur) => [
       ...cur,
       {
-        id: Date.now() + Math.random(),
+        id: newId(),
         symbol,
         amount,
         frequency,
