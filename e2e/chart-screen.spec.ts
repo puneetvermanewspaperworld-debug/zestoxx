@@ -511,7 +511,7 @@ for (const [w, h] of [
       await page.getByTestId("tab-chain").click();
       const chain = page.getByTestId("chain-tab");
       await expect(chain).toBeVisible();
-      const first = chain.getByTestId("chain-scroll").getByRole("button").first();
+      const first = chain.locator('[data-testid^="chain-ce-"]').first() /* a price in the table (the legend, Summary and Levels above it are in the same scroll) */;
       await expect(first).toBeVisible({ timeout: 15_000 });
       await first.click();
       // the contract's sheet (a bottom sheet as wide as the screen); Buy from it is the full-screen order
@@ -654,7 +654,7 @@ test.describe("sideways 844x390", () => {
     await page.getByTestId("sheet-close").click();
     await page.getByTestId("tab-chain").click();
     await expect(page.getByTestId("chain-tab")).toBeVisible();
-    const first = page.getByTestId("chain-tab").getByTestId("chain-scroll").getByRole("button").first();
+    const first = page.getByTestId("chain-tab").locator('[data-testid^="chain-ce-"]').first();
     await expect(first).toBeVisible({ timeout: 15_000 });
     await first.click();
     const d = await box(page, "contract-sheet");

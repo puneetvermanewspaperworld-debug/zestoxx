@@ -121,7 +121,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
         await view(page, id);
         if (id === "oi") await withChanges(page);
         await page.getByTestId("chain-scroll").evaluate((e) => (e.scrollLeft = 0));
-        const cols = id === "oi" ? ["oi", "oiChg", "ltp"] : ["buPx", "buOi", "buTag", "ltp"];
+        const cols = id === "oi" ? ["oi", "oiChg", "ltp"] : ["buOi", "buTag", "ltp"];
         for (const c of cols) {
           for (const side of ["CE", "PE"]) {
             const r = await page.locator(`[data-col="${c}"][data-t="${side}"]`).evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { left: Math.round(b.left * 2) / 2, w: Math.round(b.width * 2) / 2, jc: cs.justifyContent }; }));

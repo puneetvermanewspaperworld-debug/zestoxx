@@ -164,7 +164,7 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
       expect(await headers(page)).toEqual(["Delta", "IV", "LTP", "Strike", "LTP", "IV", "Delta"]);
       await expect(page.getByTestId("chain-change")).toHaveCount(0);
       await page.getByTestId("chain-view-buildup").click();
-      expect(await headers(page)).toEqual(["Tag", "OI chg", "Price %", "LTP", "Strike", "LTP", "Price %", "OI chg", "Tag"]);
+      expect(await headers(page)).toEqual(["Tag", "OI chg", "LTP", "Strike", "LTP", "OI chg", "Tag"]);
     });
 
     test("the first screen: more strike rows than before, the controls take less height, and nothing scrolls sideways", async ({ page }) => {

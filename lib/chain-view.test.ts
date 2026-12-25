@@ -26,9 +26,9 @@ test("what is shown is the choice that the chain has, in the order offered, and 
   assert.deepEqual(shownCols("oi", ["volume", "oi", "oiChg"], have as never), ["oiChg", "oi"]); // volume is not in this chain
   assert.deepEqual(shownCols("greeks", undefined, have as never), ["iv"]); // delta is not in this chain
   assert.deepEqual(DEFAULT_COLS.oi, ["oi"]); // the OI, and the LTP that is always there: the changes are added with Columns
-  // the Buildup view is always its three columns: the price change beside the LTP, the OI change, the tag at the outer edge
-  assert.deepEqual(shownCols("buildup", undefined, new Set()), ["buPx", "buOi", "buTag"]);
-  assert.deepEqual(shownCols("buildup", ["buTag"], new Set()), ["buPx", "buOi", "buTag"]);
+  // the Buildup view is always its two columns: the OI change beside the LTP, the tag at the outer edge (the price change is the LTP's colour)
+  assert.deepEqual(shownCols("buildup", undefined, new Set()), ["buOi", "buTag"]);
+  assert.deepEqual(shownCols("buildup", ["buTag"], new Set()), ["buOi", "buTag"]);
 });
 
 test("narrow figures keep their unit: lakh, crore and thousand, one decimal", () => {

@@ -336,6 +336,10 @@ body {
 [data-itm="1"] {
   background-color: var(--chain-itm);
 }
+/* Buildup marks the at-the-money strike's row: a light wash of the theme's colour (after the in-the-money tint, so it wins on the cells that have both) */
+[data-atm="1"] {
+  background-color: color-mix(in srgb, var(--color-primary-600) 11%, var(--color-surface));
+}
 /* A strike the chain was just scrolled to (from a top entry in its Summary): its row is tinted, then fades. */
 @keyframes zx-flash {
   0%,

@@ -17,6 +17,7 @@ import { ivRankView } from "@/lib/iv-rank-text";
 import { fmtIsoDate } from "@/lib/helpers";
 import { unavailableNote } from "@/lib/closed-notes";
 import PhoneChainTable, { type ChainTableHandle } from "./PhoneChainTable";
+import StrikeSheet from "./StrikeSheet";
 
 interface Prefs {
   tab: ChainTab;
@@ -65,6 +66,9 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [levelsOpen, setLevelsOpen] = useState(false);
   const table = useRef<ChainTableHandle | null>(null);
+  // Buildup: the strike whose sheet is open (a tap on a row), and the legend's "?"
+  const [strikeOpen, setStrikeOpen] = useState<number | null>(null);
+  const [legendOpen, setLegendOpen] = useState(false);
 
   const greeks = chain ? hasGreeks(chain) : false;
   const tab: ChainTab = prefs.tab === "greeks" && greeks ? "greeks" : prefs.tab === "buildup" ? "buildup" : "oi";
@@ -123,6 +127,92 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
     </span>
   );
 
+  // Summary and Levels: one line each, opened by a tap; they scroll with the table (they are not stuck over its rows)
+  const folds = chain && stats ? (
+        <div data-testid="chain-folds" className="flex shrink-0 flex-wrap px-3">
+          <button type="button" data-compact aria-expanded={summaryOpen} data-testid="chain-summary-toggle" onClick={() => setSummaryOpen((v) => !v)} className={fold + (landscape ? " order-1 w-1/2 pr-3" : " order-1 w-full")}>
+            <span className="shrink-0 text-[13px] font-bold text-slate-900">Summary</span>
+            <span data-testid="chain-summary-line" title="Who holds the open interest, and India VIX. PCR, Max Pain and ATM IV are in the bar at the bottom." className="min-w-0 flex-1 text-[11px] leading-tight text-chain-quiet">
+              {oneLine}
+            </span>
+            {chev(summaryOpen)}
+            {/* the thin bar: calls' share of the open interest against puts' (the same totals as the PCR) */}
+            {split && (
+              <span role="img" aria-label={splitText} title={splitText} data-testid="chain-oi-split" className="absolute inset-x-0 bottom-0 flex h-[3px] overflow-hidden rounded-full bg-slate-200">
+                <i className="block h-full bg-primary/60" style={{ width: `${(split.put * 100).toFixed(1)}%` }} />
+              </span>
+            )}
+          </button>
+          {summaryOpen && (
+            <div className={"w-full " + (landscape ? "order-3" : "order-2")}>
+              <Summary chain={chain} stats={stats} open={open} splitText={splitText} move={move} ivAnswer={ivAnswer} />
+              <TopStrikes tops={tops} note={tab === "buildup" ? null : buildupAny ? buildupNote(chain.source, open) : "No strike has both a change in open interest and a change in premium to tag yet."} onGo={(strike) => table.current?.goToStrike(strike)} />
+            </div>
+          )}
+          <div className={"flex items-center " + (landscape ? "order-2 w-1/2 border-l border-slate-200 pl-3" : "order-3 w-full")}>
+            <button type="button" data-compact aria-expanded={levelsOpen} data-testid="chain-levels-toggle" onClick={() => setLevelsOpen((v) => !v)} className={fold + " min-w-0 flex-1"}>
+              <span className="shrink-0 text-[13px] font-bold text-slate-900">Levels</span>
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+                <span data-testid="chain-levels-line" className="text-[11px] leading-tight text-chain-quiet">
+                  {levelsLine}
+                </span>
+                {!landscape && levelsTag}
+              </span>
+              {chev(levelsOpen)}
+            </button>
+            {landscape && tagEl && <span className="ml-3 shrink-0">{tagEl}</span>}
+          </div>
+          {levelsOpen && levels && (
+            <div data-testid="chain-levels" className="order-4 grid w-full grid-cols-2 gap-x-6 gap-y-1 pb-2 pt-1">
+              <Level kind="call" title="Highest call OI" side={levels.call} />
+              <Level kind="put" title="Highest put OI" side={levels.put} />
+              <p data-testid="chain-levels-note" className="col-span-2 text-[11px] leading-[16px] text-chain-quiet">
+                {LEVELS_NOTE} {windowText(levels.window)} <LearnMore id="oi-levels" />
+              </p>
+            </div>
+          )}
+        </div>
+  ) : null;
+  // Buildup's legend: the four tags in one row, a "?" for what they and the colours mean; the one note about where the tags come from only when it matters (market closed, simulated, nothing to tag)
+  const noteText = chain ? (buildupAny ? buildupNote(chain.source, open) : "No strike has both a change in open interest and a change in premium to tag yet.") : "";
+  const noteMatters = !!chain && (!buildupAny || chain.source === "simulated" || open === false);
+  const legend =
+    tab === "buildup" && chain ? (
+      <div data-testid="chain-buildup-help" className="px-3 pt-1">
+        <div className="flex items-center gap-2">
+          <div data-testid="chain-legend" className="flex min-w-0 flex-1 items-center gap-2">
+            {TOP_ORDER.map((k) => (
+              <span key={k} data-testid={`legend-${BUILDUP_META[k].code}`} title={BUILDUP_META[k].label + ": " + BUILDUP_META[k].meaning} className={"rounded border border-slate-200 px-1.5 text-[12px] leading-[22px] " + buildupMarkClass(k)}>
+                {BUILDUP_META[k].code}
+              </span>
+            ))}
+          </div>
+          <button type="button" data-compact aria-expanded={legendOpen} aria-controls="chain-legend-key" aria-label="What the tags and the colours mean" data-testid="chain-legend-help" onClick={() => setLegendOpen((v) => !v)} className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center text-chain-quiet">
+            <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[12px] font-semibold leading-none">?</span>
+          </button>
+        </div>
+        {noteMatters && (
+          <p data-testid="chain-buildup-note" className="pb-1 text-[11px] leading-[16px] text-chain-quiet">
+            {noteText}
+          </p>
+        )}
+        {legendOpen && (
+          <div id="chain-legend-key" data-testid="chain-legend-key" className="pb-1.5">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[12px] leading-[18px] text-chain-quiet">
+              {TOP_ORDER.map((k) => (
+                <li key={k} className="flex items-center gap-1.5 whitespace-nowrap">
+                  <span className={"text-[12px] " + buildupMarkClass(k)}>{BUILDUP_META[k].code}</span>
+                  {BUILDUP_META[k].label}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-0.5 text-[11px] leading-[16px] text-chain-quiet">Green: price up · Red: price down · Bold: OI up</p>
+            {!noteMatters && <p className="text-[11px] leading-[16px] text-chain-quiet">{noteText}</p>}
+          </div>
+        )}
+      </div>
+    ) : null;
+
   return (
     <div data-testid="chain-view" className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
       {/* the header row, and the controls (sideways: on the header's own line) */}
@@ -173,73 +263,12 @@ export default function ChainView({ chain, price, change, pct, onPick, top }: { 
       </div>
       {!landscape && <div aria-hidden className="mx-3 border-b border-slate-200" />}
 
-      {tab === "buildup" && chain && (
-        <div data-testid="chain-buildup-help" className="shrink-0 px-3 pt-2.5">
-          <div data-testid="chain-legend" className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] leading-[16px] text-chain-quiet">
-            {TOP_ORDER.map((k) => (
-              <span key={k} data-testid={`legend-${BUILDUP_META[k].code}`} title={BUILDUP_META[k].meaning} className="flex items-center gap-1.5 whitespace-nowrap">
-                <span className={"text-[12px] " + buildupMarkClass(k)}>{BUILDUP_META[k].code}</span>
-                {BUILDUP_META[k].label}
-              </span>
-            ))}
-          </div>
-          <p data-testid="chain-legend-key" className="mt-0.5 text-[11px] leading-[16px] text-chain-quiet">
-            Green: price up · Red: price down · Bold: OI up
-          </p>
-          <p data-testid="chain-buildup-note" className="text-[11px] leading-[16px] text-chain-quiet">
-            {buildupAny ? buildupNote(chain.source, open) : "No strike has both a change in open interest and a change in premium to tag yet."}
-          </p>
-        </div>
-      )}
 
-      {/* Summary and Levels: one line each, opened by a tap */}
-      {chain && stats && (
-        <div data-testid="chain-folds" className="flex shrink-0 flex-wrap px-3">
-          <button type="button" data-compact aria-expanded={summaryOpen} data-testid="chain-summary-toggle" onClick={() => setSummaryOpen((v) => !v)} className={fold + (landscape ? " order-1 w-1/2 pr-3" : " order-1 w-full")}>
-            <span className="shrink-0 text-[13px] font-bold text-slate-900">Summary</span>
-            <span data-testid="chain-summary-line" title="Who holds the open interest, and India VIX. PCR, Max Pain and ATM IV are in the bar at the bottom." className="min-w-0 flex-1 text-[11px] leading-tight text-chain-quiet">
-              {oneLine}
-            </span>
-            {chev(summaryOpen)}
-            {/* the thin bar: calls' share of the open interest against puts' (the same totals as the PCR) */}
-            {split && (
-              <span role="img" aria-label={splitText} title={splitText} data-testid="chain-oi-split" className="absolute inset-x-0 bottom-0 flex h-[3px] overflow-hidden rounded-full bg-slate-200">
-                <i className="block h-full bg-primary/60" style={{ width: `${(split.put * 100).toFixed(1)}%` }} />
-              </span>
-            )}
-          </button>
-          {summaryOpen && (
-            <div className={(levelsOpen && !landscape ? "max-h-[34dvh]" : "max-h-[48dvh]") + " w-full overflow-y-auto " + (landscape ? "order-3" : "order-2")}>
-              <Summary chain={chain} stats={stats} open={open} splitText={splitText} move={move} ivAnswer={ivAnswer} />
-              <TopStrikes tops={tops} note={buildupAny ? buildupNote(chain.source, open) : "No strike has both a change in open interest and a change in premium to tag yet."} onGo={(strike) => table.current?.goToStrike(strike)} />
-            </div>
-          )}
-          <div className={"flex items-center " + (landscape ? "order-2 w-1/2 border-l border-slate-200 pl-3" : "order-3 w-full")}>
-            <button type="button" data-compact aria-expanded={levelsOpen} data-testid="chain-levels-toggle" onClick={() => setLevelsOpen((v) => !v)} className={fold + " min-w-0 flex-1"}>
-              <span className="shrink-0 text-[13px] font-bold text-slate-900">Levels</span>
-              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-                <span data-testid="chain-levels-line" className="text-[11px] leading-tight text-chain-quiet">
-                  {levelsLine}
-                </span>
-                {!landscape && levelsTag}
-              </span>
-              {chev(levelsOpen)}
-            </button>
-            {landscape && tagEl && <span className="ml-3 shrink-0">{tagEl}</span>}
-          </div>
-          {levelsOpen && levels && (
-            <div data-testid="chain-levels" className="order-4 grid w-full grid-cols-2 gap-x-6 gap-y-1 pb-2 pt-1">
-              <Level kind="call" title="Highest call OI" side={levels.call} />
-              <Level kind="put" title="Highest put OI" side={levels.put} />
-              <p data-testid="chain-levels-note" className="col-span-2 text-[11px] leading-[16px] text-chain-quiet">
-                {LEVELS_NOTE} {windowText(levels.window)} <LearnMore id="oi-levels" />
-              </p>
-            </div>
-          )}
-        </div>
-      )}
+      {chain ? <PhoneChainTable lead={<>{legend}{folds}</>} onRow={tab === "buildup" ? setStrikeOpen : undefined} chain={chain} atm={stats?.atmStrike} spot={price > 0 ? price : chain.spot} change={change} pct={pct} cols={cols} mode={prefs.mode} tab={tab} handle={table} onPick={onPick} sides={!landscape} badge={tagEl} /> : <div data-testid="chain-loading" className="min-h-0 flex-1 animate-pulse bg-slate-50" aria-busy="true" />}
 
-      {chain ? <PhoneChainTable chain={chain} atm={stats?.atmStrike} spot={price > 0 ? price : chain.spot} change={change} pct={pct} cols={cols} mode={prefs.mode} tab={tab} handle={table} onPick={onPick} sides={!landscape} badge={tagEl} /> : <div data-testid="chain-loading" className="min-h-0 flex-1 animate-pulse bg-slate-50" aria-busy="true" />}
+      {chain && strikeOpen != null && tab === "buildup" && (
+        <StrikeSheet chain={chain} strike={strikeOpen} onClose={() => setStrikeOpen(null)} onOpenContract={(type) => { const k = strikeOpen; setStrikeOpen(null); onPick(k, type); }} />
+      )}
 
       {/* PCR, Max Pain and ATM IV (and the IV percentile, once there are 20 days of history to rank it against): always in view, at the bottom of the chain */}
       {chain && stats && <StatBar chain={chain} stats={stats} open={open} ivPct={ivPct} landscape={landscape} />}
@@ -354,7 +383,7 @@ function Summary({ chain, stats, open, splitText, move, ivAnswer }: { chain: Opt
  * category against Calls and Puts. "Largest" is by size, up or down, among the strikes the table shows; a tie goes to the lower strike. Tapping a
  * strike finds it in the table. The one line that says what it is sits behind the info icon.
  */
-function TopStrikes({ tops, note, onGo }: { tops: { call: TopPerCategory; put: TopPerCategory }; note: string; onGo: (strike: number) => void }) {
+function TopStrikes({ tops, note, onGo }: { tops: { call: TopPerCategory; put: TopPerCategory }; note: string | null; onGo: (strike: number) => void }) {
   const [info, setInfo] = useState(false);
   const cell = (t: TopPerCategory, k: (typeof TOP_ORDER)[number], type: "CE" | "PE") => {
     const e = t[k];
@@ -401,9 +430,11 @@ function TopStrikes({ tops, note, onGo }: { tops: { call: TopPerCategory; put: T
           </React.Fragment>
         ))}
       </div>
-      <p data-testid="chain-tops-note" className="pt-1.5 text-[11px] leading-[16px] text-chain-quiet">
-        {note}
-      </p>
+      {note != null && (
+        <p data-testid="chain-tops-note" className="pt-1.5 text-[11px] leading-[16px] text-chain-quiet">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
