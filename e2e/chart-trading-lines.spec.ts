@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { simulateChain, type OptionChain } from "../lib/options";
 import { makeContractId } from "../lib/contract";
 import { pnlText } from "../lib/chart/trade-lines";
-import { account, openApp, phone, type PortfolioBlob } from "./action-helpers";
+import { account, openApp, phone, setExit, type PortfolioBlob } from "./action-helpers";
 import { OPEN, openTrade } from "./chart-helpers";
 
 /**
@@ -180,9 +180,9 @@ for (const [w, h] of SIZES) {
     test("the lines follow the account: a stop-loss placed on the existing order screen appears, and changing it on the existing GTT screen moves it", async ({ page }) => {
       await trade(page, account({ holdings: { RELIANCE: { qty: 10, avgPrice: 1520 } } }), look("light"));
       await expectClear(page, 1);
-      // Sell, then the order screen's own Stop-loss
+      // Sell, then the order ticket's own Stop-loss switch (under "More options")
       await page.getByTestId("paper-sell").tap();
-      await page.getByTestId("mode-stoploss").tap();
+      await setExit(page, "stoploss");
       await page.getByTestId("order-trigger").fill("1490");
       await page.getByTestId("action-submit").tap();
       await expect(page.getByTestId("result-status")).toHaveText("Stop-loss placed");
