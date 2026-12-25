@@ -5,9 +5,9 @@ import DataBadge from "@/components/DataBadge";
 import { BADGE_BG, BADGE_TEXT, tintRgb } from "@/components/buildup-style";
 import { fmtOiChange } from "@/lib/helpers";
 import LearnMore from "@/components/LearnMore";
-import { NO_LEVEL_REASON, distanceText, type OiLevelRead } from "@/lib/oi-levels";
+import { LEVELS_NOTE, NO_LEVEL_REASON, distanceText, windowText, type OiLevelRead, type OiLevels } from "@/lib/oi-levels";
 import { BAND, fmtAxisOi, niceScale, oiChangeChart, stateTotal, type LevelRule, type OiBar, type OiStrike } from "@/lib/oi-change";
-import { BUILDUP_META, BUILDUP_ORDER, type ChainRow } from "@/lib/options";
+import { BUILDUP_META, BUILDUP_ORDER, type Buildup, type BuildupBreakdown, type ChainRow } from "@/lib/options";
 
 const spotText = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const pctText = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
@@ -44,20 +44,6 @@ function readoutText(s: OiStrike | undefined, side: Side): string {
   const prem = b.priceChangePct == null ? "premium change not available" : `premium ${pctText(b.priceChangePct)}`;
   const state = b.kind ? BUILDUP_META[b.kind].label : "no state (hardly traded, or its price or open interest did not move)";
   return `${head} · OI ${fmtOiChange(b.oiChange)} · ${prem} · ${state}`;
-}
-
-function Fig({ label, value, sub, sub2, tag, testid }: { label: string; value: string; sub?: string; sub2?: string; tag?: string; testid: string }) {
-  return (
-    <div data-testid={testid} className="rounded-lg border border-slate-200 bg-surface px-3 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-1">
-        <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{label}</span>
-        {tag && <span data-testid={`${testid}-tag`} className="rounded bg-slate-100 px-1 py-px text-[11px] font-bold uppercase tracking-wide text-slate-600">{tag}</span>}
-      </div>
-      <div className="mt-1 font-mono text-[16px] font-semibold leading-none text-slate-900">{value}</div>
-      <div className="mt-1.5 min-h-[14px] break-words font-mono text-[10.5px] leading-tight text-slate-500">{sub}</div>
-      {sub2 && <div className="mt-0.5 break-words font-mono text-[10.5px] leading-tight text-slate-500">{sub2}</div>}
-    </div>
-  );
 }
 
 /** "OI 12.3L · 0.9% above": the same line the Options page's Levels show under a strike */
@@ -376,58 +362,152 @@ interface OiParts {
   rows: ChainRow[];
   spot: number;
   levelRule: LevelRule;
-  /** where the figures come from (Live, Simulated, Market closed), shown beside the highest open interest */
-  sourceTag?: string | null;
 }
 
-/** The figures under the chart's title: the net call and put open interest change, the spot, the at-the-money strike and the strikes with the most call and put open interest. */
-export function OiOverviewCards({ rows, spot, levelRule, sourceTag = null }: OiParts) {
-  const data = useMemo(() => oiChangeChart(rows, spot, BAND, levelRule), [rows, spot, levelRule]);
-  if (!data) return null;
-  const { overview: ov } = data;
+/** One line of the slim list: the label on the left, the figure on the right (a small note beside it when there is one). */
+function FigRow({ testid, label, children, note }: { testid: string; label: string; children: React.ReactNode; note?: string }) {
   return (
-    <div data-testid="oi-overview" className="space-y-2">
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Fig testid="oi-net-call" label="Net call OI change" value={ov.netCallOiChange == null ? "--" : fmtOiChange(ov.netCallOiChange)} sub={ov.callStrikes ? `${ov.callStrikes} strikes` : undefined} />
-      <Fig testid="oi-net-put" label="Net put OI change" value={ov.netPutOiChange == null ? "--" : fmtOiChange(ov.netPutOiChange)} sub={ov.putStrikes ? `${ov.putStrikes} strikes` : undefined} />
-      <Fig testid="oi-spot-fig" label="Spot" value={spotText(ov.spot)} sub="now" />
-      <Fig testid="oi-atm-fig" label="ATM strike" value={String(ov.atmStrike)} />
-      <Fig testid="oi-highest-call" label="Highest call OI" value={ov.levels?.call.top ? String(ov.levels.call.top.strike) : "--"} sub={ov.levels?.call.top ? levelRead(ov.levels.call.top) : NO_LEVEL_REASON} sub2={ov.levels?.call.second ? `Next ${ov.levels.call.second.strike} · ${levelRead(ov.levels.call.second)}` : undefined} tag={sourceTag ?? undefined} />
-      <Fig testid="oi-highest-put" label="Highest put OI" value={ov.levels?.put.top ? String(ov.levels.put.top.strike) : "--"} sub={ov.levels?.put.top ? levelRead(ov.levels.put.top) : NO_LEVEL_REASON} sub2={ov.levels?.put.second ? `Next ${ov.levels.put.second.strike} · ${levelRead(ov.levels.put.second)}` : undefined} tag={sourceTag ?? undefined} />
-    </div>
+    <div data-testid={testid} className="flex items-baseline justify-between gap-3 py-2">
+      <span className="text-[12px] text-slate-500">{label}</span>
+      <span className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 text-right">
+        {note && <span className="text-[11px] text-slate-400">{note}</span>}
+        <span className="font-mono text-[13px] font-semibold text-slate-900">{children}</span>
+      </span>
     </div>
   );
 }
 
-/** How many contracts are in each buildup state, calls and puts, and how many of the strikes counted were classified. */
-export function OiStatesTable({ rows, spot, levelRule }: OiParts) {
+/** A highest-OI row: the strike, its open interest and how far it is from the spot, the next strike as a smaller line under it. */
+function LevelRow({ kind, side, tag, whole }: { kind: "call" | "put"; side: OiLevels["call"] | undefined; tag: string | null; whole: OiLevels["call"] | null }) {
+  const top = side?.top ?? null;
+  const next = side?.second ?? null;
+  // a time window reads the strikes from the window's own minute data; the whole chain as it stands now can name another strike: both are said
+  const other = whole?.top && top && whole.top.strike !== top.strike ? whole.top : null;
+  return (
+    <div data-testid={`oi-highest-${kind}`} className="py-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <span className="flex items-center gap-1.5 text-[12px] text-slate-500">
+          {kind === "call" ? "Highest call OI" : "Highest put OI"}
+          {tag && (
+            <span data-testid={`oi-highest-${kind}-tag`} className="rounded bg-slate-100 px-1 py-px text-[11px] font-bold uppercase tracking-wide text-slate-600">
+              {tag}
+            </span>
+          )}
+        </span>
+        <span className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 text-right">
+          <span className="font-mono text-[13px] font-semibold text-slate-900">{top ? String(top.strike) : "--"}</span>
+          <span className="font-mono text-[11px] text-slate-500">{top ? levelRead(top) : NO_LEVEL_REASON}</span>
+        </span>
+      </div>
+      {next && <div className="mt-0.5 break-words text-right font-mono text-[11px] leading-tight text-slate-500">Next {next.strike} · {levelRead(next)}</div>}
+      {other && (
+        <div data-testid={`oi-whole-${kind}`} className="mt-0.5 break-words text-right font-mono text-[11px] leading-tight text-slate-400">
+          Whole chain now: {other.strike} · {levelRead(other)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The figures above the chart, as one slim list (label on the left, value on the right, thin lines between): the net call and put open interest change, the
+ * spot with the at-the-money strike, and the strikes with the most call and put open interest, said once. A "Market closed" (or "Simulated") chip sits on
+ * those two rows only when the figures are not live. `wholeChain` is the same levels read from the whole chain as it stands, for a time window that names another strike.
+ */
+export function OiFigures({ rows, spot, levelRule, sourceTag = null, wholeChain = null }: OiParts & { sourceTag?: string | null; wholeChain?: OiLevels | null }) {
+  const data = useMemo(() => oiChangeChart(rows, spot, BAND, levelRule), [rows, spot, levelRule]);
+  if (!data) return null;
+  const { overview: ov } = data;
+  const tag = sourceTag && sourceTag !== "Live" ? sourceTag : null;
+  return (
+    <div data-testid="oi-overview" className="rounded-lg border border-slate-200 bg-surface px-3">
+      <div className="divide-y divide-slate-100">
+        <FigRow testid="oi-net-call" label="Net call OI change" note={ov.callStrikes ? `${ov.callStrikes} strikes` : undefined}>
+          {ov.netCallOiChange == null ? "--" : fmtOiChange(ov.netCallOiChange)}
+        </FigRow>
+        <FigRow testid="oi-net-put" label="Net put OI change" note={ov.putStrikes ? `${ov.putStrikes} strikes` : undefined}>
+          {ov.netPutOiChange == null ? "--" : fmtOiChange(ov.netPutOiChange)}
+        </FigRow>
+        <FigRow testid="oi-spot-atm" label="Spot · ATM strike">
+          <span data-testid="oi-spot-fig">{spotText(ov.spot)}</span>
+          <span className="font-normal text-slate-400"> · </span>
+          <span data-testid="oi-atm-fig">{String(ov.atmStrike)}</span>
+        </FigRow>
+        <LevelRow kind="call" side={ov.levels?.call} tag={tag} whole={wholeChain?.call ?? null} />
+        <LevelRow kind="put" side={ov.levels?.put} tag={tag} whole={wholeChain?.put ?? null} />
+      </div>
+      {ov.levels && (
+        <p data-testid="strip-levels-note" className="border-t border-slate-100 py-2 text-[11px] leading-snug text-slate-500">
+          {LEVELS_NOTE} {windowText(ov.levels.window)} <LearnMore id="oi-levels" />
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * How the strikes divide among the four buildup states, in one block: a bar of the shares, then a row for each state (its colour and name, its share, how many
+ * calls and how many puts are in it), the leading state in bold. The share follows the "By contracts / By OI change" switch; the counts are the number of contracts.
+ * The footer says how many of the strikes counted were classified.
+ */
+export function OiStatesBlock({ rows, spot, levelRule, shares, basis, total }: OiParts & { shares: Record<Buildup, number> | null; basis: "contracts" | "oi"; total: BuildupBreakdown["totalContracts"] }) {
   const data = useMemo(() => oiChangeChart(rows, spot, BAND, levelRule), [rows, spot, levelRule]);
   if (!data) return null;
   const { overview: ov } = data;
   const callTotal = stateTotal(ov.calls);
   const putTotal = stateTotal(ov.puts);
+  const has = shares != null && total > 0;
+  const dominant = has ? BUILDUP_ORDER.reduce((a, k) => (shares[k] > shares[a] ? k : a), BUILDUP_ORDER[0]) : null;
+  const COLS = "grid-cols-[minmax(0,1fr)_52px_48px_44px]";
   return (
-        <div data-testid="oi-states" className="overflow-hidden rounded-lg border border-slate-200 bg-surface">
-        <div className="grid grid-cols-[1fr_56px_56px] border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-          <span>Contracts in each state</span>
-          <span className="text-right">Calls</span>
-          <span className="text-right">Puts</span>
+    <div data-testid="oi-states" className="overflow-hidden rounded-lg border border-slate-200 bg-surface">
+      {has && (
+        <div className="px-3 pt-3">
+          <div
+            data-testid="oi-share-bar"
+            className="flex h-2.5 w-full gap-px overflow-hidden rounded-full bg-slate-100"
+            role="img"
+            aria-label={BUILDUP_ORDER.map((k) => `${BUILDUP_META[k].label} ${shares[k].toFixed(0)} percent`).join(", ")}
+          >
+            {BUILDUP_ORDER.map((k) =>
+              shares[k] > 0 ? <div key={k} className={BUILDUP_META[k].swatch} style={{ width: `${shares[k]}%` }} title={`${BUILDUP_META[k].label}: ${shares[k].toFixed(1)}%`} /> : null
+            )}
+          </div>
         </div>
-        {BUILDUP_ORDER.map((k) => (
-          <div key={k} data-testid={`oi-state-${k}`} className="grid min-h-[30px] grid-cols-[1fr_56px_56px] items-center border-b border-slate-100 px-3 text-[12px] last:border-b-0">
-            <span className="flex items-center gap-1.5 text-slate-700">
+      )}
+      <div className={"mt-2 grid items-center border-y border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-normal text-slate-500 " + COLS}>
+        <span>State</span>
+        <span className="text-right">Share</span>
+        <span className="text-right">Calls</span>
+        <span className="text-right">Puts</span>
+      </div>
+      {BUILDUP_ORDER.map((k) => {
+        const lead = k === dominant;
+        return (
+          <div key={k} data-testid={`oi-state-${k}`} data-leading={lead ? "1" : undefined} className={"grid min-h-[32px] items-center border-b border-slate-100 px-3 text-[12px] last:border-b-0 " + COLS}>
+            <span className={"flex min-w-0 items-center gap-1.5 " + (lead ? "font-bold text-slate-900" : "text-slate-700")}>
               <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: `rgb(${tintRgb(k)} / 0.92)` }} aria-hidden />
-              {BUILDUP_META[k].label}
+              <span className="min-w-0 break-words">{BUILDUP_META[k].label}</span>
+              <span className="shrink-0 font-mono text-[10px] font-medium text-slate-400">{BUILDUP_META[k].code}</span>
+            </span>
+            <span data-testid={`oi-state-${k}-share`} className={"text-right font-mono " + (lead ? "font-bold text-slate-900" : "font-medium text-slate-700")}>
+              {has ? `${shares[k].toFixed(0)}%` : "--"}
             </span>
             <span data-testid={`oi-state-${k}-calls`} className="text-right font-mono font-semibold text-slate-900">{ov.calls[k]}</span>
             <span data-testid={`oi-state-${k}-puts`} className="text-right font-mono font-semibold text-slate-900">{ov.puts[k]}</span>
           </div>
-        ))}
-        <div className="grid min-h-[28px] grid-cols-[1fr_56px_56px] items-center border-t border-slate-200 bg-slate-50 px-3 text-[11px] text-slate-500">
-          <span>Strikes classified</span>
-          <span className="text-right font-mono">{callTotal}/{ov.callStrikes}</span>
-          <span className="text-right font-mono">{putTotal}/{ov.putStrikes}</span>
-        </div>
+        );
+      })}
+      <div className={"grid min-h-[26px] items-center border-t border-slate-200 bg-slate-50 px-3 text-[11px] text-slate-500 " + COLS}>
+        <span className="col-span-2">Strikes classified</span>
+        <span className="text-right font-mono">{callTotal}/{ov.callStrikes}</span>
+        <span className="text-right font-mono">{putTotal}/{ov.putStrikes}</span>
       </div>
+      {has && (
+        <p className="px-3 py-1.5 text-[11px] leading-snug text-slate-400">
+          {basis === "contracts" ? "Share of liquid contracts in each class." : "Share of the total open interest moved, so heavier positioning counts for more."}
+        </p>
+      )}
+    </div>
   );
 }

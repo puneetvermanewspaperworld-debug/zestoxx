@@ -6,7 +6,7 @@ import { CircleHelp, X } from "lucide-react";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import LearnMore from "@/components/LearnMore";
 import OptionsStatsStrip from "@/components/OptionsStatsStrip";
-import OiChangeChart, { OiOverviewCards, OiStatesTable } from "@/components/OiChangeChart";
+import OiChangeChart, { OiFigures, OiStatesBlock } from "@/components/OiChangeChart";
 import UnderlyingPicker from "@/components/UnderlyingPicker";
 import { optionName, useVisitUnderlying } from "@/lib/visit-underlying";
 import { BADGE_BG, BADGE_TEXT, tintRgb } from "@/components/buildup-style";
@@ -15,7 +15,7 @@ import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmtIsoDate, fmtOiChange, fmtWeekdayDate } from "@/lib/helpers";
 import { latestSessionDate } from "@/lib/market-calendar";
 import { nearMoney, type LevelRule } from "@/lib/oi-change";
-import { daysToExpiryAt } from "@/lib/oi-levels";
+import { daysToExpiryAt, oiLevels } from "@/lib/oi-levels";
 import { chainSourceTag } from "@/lib/chain-source";
 import { chainStats } from "@/lib/options";
 import { useMarketStatus } from "@/lib/useMarketStatus";
@@ -28,8 +28,6 @@ import {
   buildupBreakdown,
   buildupGrid,
   atmRow,
-  type Buildup,
-  type BuildupBreakdown,
   type ChainRow,
   type GridRow,
   type LegBuildup,
@@ -218,73 +216,6 @@ function Heatmap({ grid, maxOi, since }: { grid: GridRow[]; maxOi: number; since
   );
 }
 
-function Summary({
-  breakdown,
-  shares,
-  basis,
-}: {
-  breakdown: BuildupBreakdown;
-  shares: Record<Buildup, number>;
-  basis: Basis;
-}) {
-  const dominant = BUILDUP_ORDER.reduce((a, k) => (shares[k] > shares[a] ? k : a), BUILDUP_ORDER[0]);
-  return (
-    <div>
-      <div
-        className="flex h-2.5 w-full gap-px overflow-hidden rounded-full bg-slate-100"
-        role="img"
-        aria-label={BUILDUP_ORDER.map((k) => `${BUILDUP_META[k].label} ${shares[k].toFixed(0)} percent`).join(", ")}
-      >
-        {BUILDUP_ORDER.map((k) =>
-          shares[k] > 0 ? (
-            <div
-              key={k}
-              className={BUILDUP_META[k].swatch}
-              style={{ width: `${shares[k]}%` }}
-              title={`${BUILDUP_META[k].label}: ${shares[k].toFixed(1)}%`}
-            />
-          ) : null
-        )}
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {BUILDUP_ORDER.map((k) => {
-          const top = k === dominant;
-          return (
-            <div
-              key={k}
-              className={
-                "relative overflow-hidden rounded-lg border bg-surface py-2.5 pl-4 pr-3 " +
-                (top ? "border-slate-300 shadow-sm" : "border-slate-200")
-              }
-            >
-              <span className={"absolute inset-y-0 left-0 w-1 " + BUILDUP_META[k].swatch} aria-hidden />
-              <div className="flex items-center justify-between gap-1">
-                <span className="min-w-0 break-words text-[11px] font-medium text-slate-500">{BUILDUP_META[k].label}</span>
-                <span className="rounded bg-slate-100 px-1 font-mono text-[9.5px] font-semibold text-slate-500">
-                  {BUILDUP_META[k].code}
-                </span>
-              </div>
-              <div className="mt-1.5 flex items-baseline gap-0.5 font-display font-semibold leading-none text-slate-900">
-                <span className="text-[24px]">{shares[k].toFixed(0)}</span>
-                <span className="text-[13px] text-slate-400">%</span>
-              </div>
-              <div className="mt-1 text-[10.5px] text-slate-400">
-                {breakdown.contracts[k]} contract{breakdown.contracts[k] === 1 ? "" : "s"}
-                {top && <span className="ml-1 font-semibold text-slate-500">· leading</span>}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <p className="mt-1.5 text-[10.5px] text-slate-400">
-        {basis === "contracts"
-          ? "Share of liquid contracts in each class."
-          : "Share of the total open interest moved, so heavier positioning counts for more."}
-      </p>
-    </div>
-  );
-}
-
 export default function BuildupView() {
   const { live } = useZestoxx();
   // the underlying of this visit, the same on Buildup, the Option chain and the F&O analyzer (the Nifty 50 until one is picked)
@@ -320,6 +251,8 @@ export default function BuildupView() {
   const levelRows = !windowed ? chain?.rows : undefined;
   const levelRule = useMemo<LevelRule>(() => ({ atmIv, days: chain ? daysToExpiryAt(chain.expiry, readAt) : 0, rows: levelRows }), [atmIv, chain, readAt, levelRows]);
   const liveWin = win?.source === "live" ? win : null;
+  // the same levels read from the whole chain as it stands now: a time window reads its own minute data, which can name another strike, and the page says so
+  const wholeChain = useMemo(() => (windowed && chain ? oiLevels(chain.rows, chain.spot, atmIv, daysToExpiryAt(chain.expiry, readAt)) : null), [windowed, chain, atmIv, readAt]);
   const chainView = useMemo<View | null>(() => {
     if (!chain) return null;
     return {
@@ -416,9 +349,9 @@ export default function BuildupView() {
           <div className="m-4 h-[320px] animate-pulse rounded-lg bg-slate-50" aria-busy="true" />
         ) : (
           <div className="space-y-6 p-4">
-            <OptionsStatsStrip chain={chain} readAt={readAt} />
+            <OptionsStatsStrip chain={chain} readAt={readAt} hideLevels />
 
-            {shown && !(windowed && win?.source === "unavailable") && <OiOverviewCards rows={shown.rows} spot={chain.spot} levelRule={levelRule} sourceTag={sourceTag} />}
+            {shown && !(windowed && win?.source === "unavailable") && <OiFigures rows={shown.rows} spot={chain.spot} levelRule={levelRule} sourceTag={sourceTag} wholeChain={wholeChain} />}
 
             {shown && !(windowed && win?.source === "unavailable") && (
               <OiChangeChart
@@ -490,18 +423,15 @@ export default function BuildupView() {
                     </div>
                   </div>
 
-                  {breakdown.totalContracts > 0 ? (
-                    <Summary breakdown={breakdown} shares={shares} basis={basis} />
-                  ) : (
-                    <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-[12.5px] text-slate-400">
+                  {breakdown.totalContracts === 0 && (
+                    <div className="mb-3 rounded-lg border border-dashed border-slate-200 p-6 text-center text-[12.5px] text-slate-400">
                       {windowed
                         ? "No contract near the money traded with a change in this window — try a longer one."
                         : "Buildups compare today's premium and OI with the previous session, so they appear once contracts start trading."}
                     </div>
                   )}
+                  {shown && <OiStatesBlock rows={shown.rows} spot={chain.spot} levelRule={levelRule} shares={shares} basis={basis} total={breakdown.totalContracts} />}
                 </section>
-
-                {shown && <OiStatesTable rows={shown.rows} spot={chain.spot} levelRule={levelRule} />}
 
                 {grid.length > 0 && <Heatmap grid={grid} maxOi={maxOi} since={sinceLabel} />}
               </div>

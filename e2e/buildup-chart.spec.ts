@@ -376,24 +376,22 @@ test.describe("a wide screen", () => {
 test.describe("Buildup and Options Levels name the same strikes", () => {
   test.use(phone(390, 844));
 
-  test("the Highest call OI and Highest put OI cards under the chart are the Levels' strikes, with the same wording, window and source tag", async ({ page }) => {
+  test("the Highest call OI and Highest put OI rows (said once, in the slim list under the summary) are the Levels' strikes, with the same wording and window", async ({ page }) => {
     await open(page);
     const exp = expected(chainFor().rows);
     for (const kind of ["call", "put"] as const) {
-      const levels = page.getByTestId(`strip-level-${kind}`); // the Levels at the top of the page (the Options page's component)
-      const chart = page.getByTestId(`oi-highest-${kind}`); // the chart's overview
-      const strike = String((kind === "call" ? exp.overview.mostCallOi : exp.overview.mostPutOi)!.strike);
-      await expect(levels).toContainText(kind === "call" ? "Highest call OI" : "Highest put OI");
-      await expect(chart).toContainText(kind === "call" ? "Highest call OI" : "Highest put OI");
-      await expect(levels).toContainText(strike);
-      await expect(chart).toContainText(strike);
-      // the same read line ("OI 12.3L · 0.9% above") and the same source tag
-      const read = (await levels.innerText()).match(/OI [\d.,]+ ?[A-Za-z]* · [^\n]+/)![0];
-      expect(await chart.innerText()).toContain(read);
-      const tag = (await levels.innerText()).split("\n").find((l) => /^(LIVE|SIMULATED|MARKET CLOSED|PRICES MAY BE OLD)$/i.test(l.trim()));
-      await expect(page.getByTestId(`oi-highest-${kind}-tag`)).toHaveText(new RegExp(`^${tag!.trim()}$`, "i"));
+      const row = page.getByTestId(`oi-highest-${kind}`);
+      const lv = kind === "call" ? exp.overview.levels!.call : exp.overview.levels!.put;
+      await expect(page.getByText(kind === "call" ? "Highest call OI" : "Highest put OI", { exact: true })).toHaveCount(1);
+      await expect(page.getByTestId(`strip-level-${kind}`)).toHaveCount(0); // (the summary strip leaves them to this list)
+      await expect(row).toContainText(String(lv.top!.strike));
+      // the same read line ("OI 12.3L · 0.9% above") the Options page's Levels carry, and the next strike as a smaller line
+      await expect(row).toContainText(`OI ${fmtOiChange(lv.top!.oi).replace(/^\+/, "")} · `);
+      if (lv.second) await expect(row).toContainText(`Next ${lv.second.strike}`);
+      // a live, open market: no chip
+      await expect(page.getByTestId(`oi-highest-${kind}-tag`)).toHaveCount(0);
     }
-    // how the strikes are read is said once, in the Levels note at the top (the chart's footnote keeps one line and a Learn more to the FAQ answer)
+    // how the strikes are read is said once, in the Levels note under the list (the chart's footnote keeps one line and a Learn more to the FAQ answer)
     await expect(page.getByTestId("strip-levels-note")).toContainText("Read within");
     await expect(page.getByTestId("oi-legend-line").getByTestId("learn-more-oi-change-chart")).toBeVisible();
   });
