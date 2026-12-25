@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMarket, openTrade } from "./chart-helpers";
+import { mockMarket, openTrade, openDrawingTools } from "./chart-helpers";
 import { measureShare } from "./screen-share";
 import { simulateChain } from "../lib/options";
 import { legacyLook } from "./legacy-look";
@@ -7,7 +7,7 @@ import { gotoHydrated } from "./hydrate";
 
 /**
  * The Trade chart screen on a phone. From the top: one header row, one interval bar (with the chart type, the studies and More at its end),
- * the chart with a full-height tool rail at its left, a studies legend in its top-left corner and a slim status bar under it, and a pull-up
+ * the chart (the full-height tool rail opens over its left edge from a button in the tool row), a studies legend in its top-left corner and a slim status bar under it, and a pull-up
  * drawer (Trade, Open Orders, Positions) that is collapsed to the two order buttons. The chart takes everything between the header and
  * the collapsed drawer, upright and sideways; the page does not scroll. The chart page is dark unless the light theme is chosen.
  */
@@ -159,13 +159,18 @@ for (const [w, h] of [
       await expect.poll(async () => JSON.parse((await page.getByTestId("trade-chart").getAttribute("data-series")) ?? "{}").compare).toBeGreaterThan(0);
     });
 
-    test("the tool rail is a full-height column at the left of the plot, every button 44 px, scrolling, in the order asked for", async ({ page }) => {
+    test("the tool rail is behind one button; open, it is a full-height column over the chart's left edge (the chart keeps its width), every button 44 px, scrolling, in the order asked for", async ({ page }) => {
       await openTrade(page, "RELIANCE");
+      await expect(page.getByTestId("tool-rail")).toHaveCount(0);
+      const closedWidth = (await box(page, "trade-chart")).width;
+      await openDrawingTools(page);
       const rail = page.getByTestId("tool-rail");
       const rb = (await rail.boundingBox())!;
       const plot = await box(page, "trade-chart");
-      // beside the plot (it takes room, it does not cover candles) and as tall as it
-      expect(plot.x).toBeGreaterThanOrEqual(rb.x + rb.width - 1);
+      // over the plot's left edge, inside it, and as tall as it; the chart is as wide as it was
+      expect(plot.width).toBeCloseTo(closedWidth, 0);
+      expect(rb.x).toBeLessThanOrEqual(plot.x + 1);
+      expect(rb.x + rb.width).toBeLessThan(plot.x + plot.width);
       expect(Math.abs(rb.y - plot.y)).toBeLessThan(4);
       expect(rb.height).toBeGreaterThanOrEqual(plot.height - 2);
       expect(await rail.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
@@ -184,61 +189,97 @@ for (const [w, h] of [
 
     test("the rail's actions: magnet, stay, lock all, hide all and delete work, and delete shows the count", async ({ page }) => {
       await openTrade(page, "RELIANCE");
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toBeDisabled();
+      await openDrawingTools(page);
       await expect(page.getByTestId("lock-all")).toBeDisabled();
+      await openDrawingTools(page);
       await page.getByTestId("magnet").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("magnet")).toHaveAttribute("aria-pressed", "true");
+      await openDrawingTools(page);
       await page.getByTestId("stay").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("stay")).toHaveAttribute("aria-pressed", "true");
+      await openDrawingTools(page);
       await page.getByTestId("stay").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("stay")).toHaveAttribute("aria-pressed", "false");
       // draw two levels
+      await openDrawingTools(page);
       await page.getByTestId("tool-hline").scrollIntoViewIfNeeded();
+      await openDrawingTools(page);
       await page.getByTestId("tool-hline").click();
       const layer = (await page.getByTestId("drawing-layer").boundingBox())!;
       // (the style bar of a selected drawing floats at the foot of the plot, so the taps are in its upper half)
       await page.touchscreen.tap(layer.x + layer.width * 0.4, layer.y + layer.height * 0.3);
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("data-count", "1");
+      await openDrawingTools(page);
       await page.getByTestId("tool-hline").click();
       await page.touchscreen.tap(layer.x + layer.width * 0.4, layer.y + layer.height * 0.45);
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("data-count", "2");
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete").getByText("2")).toBeVisible();
+      await openDrawingTools(page);
       await page.getByTestId("lock-all").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("lock-all")).toHaveAttribute("aria-pressed", "true");
+      await openDrawingTools(page);
       await page.getByTestId("lock-all").click();
+      await openDrawingTools(page);
       await page.getByTestId("hide-all").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("hide-all")).toHaveAttribute("aria-pressed", "true");
+      await openDrawingTools(page);
       await page.getByTestId("hide-all").click();
       // delete: the selected drawing (the last one drawn is selected), and with nothing selected, all of them
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("aria-label", "Delete the selected drawing");
+      await openDrawingTools(page);
       await page.getByTestId("rail-delete").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("data-count", "1");
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("aria-label", "Delete all drawings (1)");
       // with nothing selected one tap does not delete: it asks first
+      await openDrawingTools(page);
       await page.getByTestId("rail-delete").click();
       await expect(page.getByTestId("delete-all-sheet")).toBeVisible();
       await expect(page.getByTestId("delete-all-sheet")).toContainText("Delete all drawings?");
       for (const id of ["delete-all-confirm", "delete-all-cancel"]) expect((await page.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(43.5);
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("data-count", "1");
       await page.getByTestId("delete-all-cancel").click();
       await expect(page.getByTestId("delete-all-sheet")).toHaveCount(0);
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("data-count", "1"); // cancelled: still there
+      await openDrawingTools(page);
       await page.getByTestId("rail-delete").click();
       await page.getByTestId("delete-all-confirm").click();
       await expect(page.getByTestId("delete-all-sheet")).toHaveCount(0);
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("data-count", "0");
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toBeDisabled();
       // undo brings the last deletions back, one step at a time
+      await openDrawingTools(page);
       await page.getByTestId("rail-undo").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("data-count", "1");
+      await openDrawingTools(page);
       await page.getByTestId("rail-undo").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-delete")).toHaveAttribute("data-count", "2");
     });
 
     test("zoom: drag across the plot and the chart shows only those bars", async ({ page }) => {
       await openTrade(page, "RELIANCE");
       const before = await view(page);
+      await openDrawingTools(page);
       await page.getByTestId("rail-zoom").click();
+      await openDrawingTools(page);
       await expect(page.getByTestId("rail-zoom")).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByTestId("zoom-layer")).toBeVisible();
       const plot = await box(page, "trade-chart");
@@ -288,6 +329,7 @@ for (const [w, h] of [
       await openTrade(page, "RELIANCE");
       const edge = (await axisLeft(page)) - 2;
       // a drawing selected: its style bar floats at the foot of the plot
+      await openDrawingTools(page);
       await page.getByTestId("tool-hline").click();
       const layer = (await page.getByTestId("drawing-layer").boundingBox())!;
       await page.touchscreen.tap(layer.x + layer.width * 0.4, layer.y + layer.height * 0.5);
@@ -556,6 +598,7 @@ test.describe("sideways 844x390", () => {
     await expect(page.getByTestId("drawer-collapsed")).toHaveCount(0);
     await expect(page.getByTestId("drawer")).toHaveCount(0);
     // the rail is a full-height column, the status bar and the licence line are the last things on the screen
+    await openDrawingTools(page);
     const rail = await box(page, "tool-rail");
     const plot = await box(page, "trade-chart");
     expect(Math.abs(rail.y - plot.y)).toBeLessThan(4);

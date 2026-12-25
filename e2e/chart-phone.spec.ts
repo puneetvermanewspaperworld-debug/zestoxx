@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
-import { RELIANCE_BARS, openTrade, spot, stored, waitStored } from "./chart-helpers";
+import { RELIANCE_BARS, openTrade, spot, stored, waitStored, openDrawingTools } from "./chart-helpers";
 import { legacyLook } from "./legacy-look";
 
 /** Where this spec leaves its screenshots: test-results/ is git-ignored, so running the tests never changes a tracked file (docs/ keeps the reference copies). */
@@ -66,20 +66,26 @@ async function openPhone(page: Page) {
   await show(page);
 }
 const pickTool = async (page: Page, tool: string) => {
+  await openDrawingTools(page);
   await page.getByTestId(`tool-${tool}`).tap();
 };
 
-test("the tool rail is always open beside the plot on a phone, and every button is a 44 px target", async ({ page }) => {
+test("the tool rail opens over the plot from the Drawing tools button on a phone, and every button is a 44 px target", async ({ page }) => {
   await openPhone(page);
+  await expect(page.getByTestId("tool-rail")).toHaveCount(0); // closed until asked for: the chart has the whole width
+  await openDrawingTools(page);
   await expect(page.getByTestId("tool-rail")).toHaveAttribute("data-open", "1");
   await expect(page.getByTestId("quick-bar")).toHaveCount(0); // the quick bar comes with a tool or a selected drawing, not before: it must not sit over the plot for nothing
   for (const id of ["select", "trend", "channel", "fib", "text", "brush", "measure", "hline", "ray", "rect"]) {
+    await openDrawingTools(page);
     const b = await page.getByTestId(`tool-${id}`).evaluate((e) => ({ w: (e as HTMLElement).offsetWidth, h: (e as HTMLElement).offsetHeight }));
     expect(b.w, id).toBeGreaterThanOrEqual(44);
     expect(b.h, id).toBeGreaterThanOrEqual(44);
   }
+  await openDrawingTools(page);
   await page.getByTestId("tool-trend").tap();
   await expect(page.getByTestId("quick-bar")).toBeVisible();
+  await openDrawingTools(page); // choosing the tool closed them
   for (const id of ["done", "rail-undo", "rail-redo", "magnet", "stay", "lock-all", "hide-all", "rail-delete", "rail-zoom"]) {
     const b = await page.getByTestId(id).evaluate((e) => ({ w: (e as HTMLElement).offsetWidth, h: (e as HTMLElement).offsetHeight }));
     expect(b.w, id).toBeGreaterThanOrEqual(44);
@@ -209,8 +215,10 @@ test("the quick bar (delete the selected drawing, done) and the rail's undo and 
   await waitStored(page, 0);
   // with nothing selected and no tool the quick bar is away; undo and redo are in the rail
   await expect(page.getByTestId("quick-bar")).toHaveCount(0);
+  await openDrawingTools(page);
   await page.getByTestId("rail-undo").tap();
   await waitStored(page, 1);
+  await openDrawingTools(page);
   await page.getByTestId("rail-redo").tap();
   await waitStored(page, 0);
   await pickTool(page, "trend");
@@ -223,6 +231,7 @@ test("the quick bar (delete the selected drawing, done) and the rail's undo and 
 test("390 px screenshot with several drawings", async ({ page }) => {
   await openPhone(page);
   await pickTool(page, "hline");
+  await openDrawingTools(page);
   await page.getByTestId("stay").tap(); // stay in drawing mode: switch tools without reopening anything
   await tapAt(page, 258, 0.45);
   await pickTool(page, "trend");
@@ -477,12 +486,17 @@ test("on a phone: the settings sheet, the dark theme, a starred tool and the new
   await page.getByTestId("interval-2h").tap();
   await expect(page.getByTestId("interval-button")).toHaveText(/2h/);
   // star a tool with the pin mode: the rail grows by the stars and nothing overflows
+  await openDrawingTools(page);
   await page.getByTestId("tool-pin-mode").tap();
+  await openDrawingTools(page);
   await page.getByTestId("tool-star-fib").scrollIntoViewIfNeeded();
+  await openDrawingTools(page);
   const star = (await page.getByTestId("tool-star-fib").boundingBox())!;
   expect(star.width).toBeGreaterThanOrEqual(44);
   expect(star.height).toBeGreaterThanOrEqual(44);
+  await openDrawingTools(page);
   await page.getByTestId("tool-star-fib").tap();
+  await openDrawingTools(page);
   await page.getByTestId("tool-pin-mode").tap();
   const rows = await page.locator('[data-testid^="tool-row-"]').evaluateAll((els) => els.slice(0, 2).map((e) => e.getAttribute("data-testid")));
   expect(rows).toEqual(["tool-row-select", "tool-row-fib"]);

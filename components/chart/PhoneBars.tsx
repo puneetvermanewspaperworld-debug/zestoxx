@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Bell, CalendarRange, ChevronDown, Ellipsis, GitCompareArrows, Scan } from "lucide-react";
+import { Bell, CalendarRange, ChevronDown, Ellipsis, GitCompareArrows, PencilRuler, Scan } from "lucide-react";
 import { RANGES, type IntervalId, type RangeId, pickInterval, pickRange } from "@/lib/chart/intervals";
 import type { ChartSettings } from "@/lib/chart/settings";
 import { ATTRIBUTION_LINK_TEXT, ATTRIBUTION_NOTICE, TRADINGVIEW_URL } from "@/lib/chart/notice";
@@ -203,13 +203,20 @@ function MoreSheet({ p, extras, onClose }: { p: ChartControlsProps; extras: Phon
  * The interval bar with the chart type, the studies and More as icons at its end: one row, no second row of buttons. On a narrow screen the
  * intervals scroll sideways and the three icons stay put.
  */
-export function PhoneTopBar({ p, extras, lead, trail }: { p: ChartControlsProps; extras: PhoneExtras; /** landscape: the back button and symbol, at the start of the same row */ lead?: React.ReactNode; /** landscape: the order buttons, at its end */ trail?: React.ReactNode }) {
+export function PhoneTopBar({ p, extras, lead, trail, tools }: { p: ChartControlsProps; extras: PhoneExtras; /** landscape: the back button and symbol, at the start of the same row */ lead?: React.ReactNode; /** landscape: the order buttons, at its end */ trail?: React.ReactNode; /** the button for the drawing tools' overlay: whether it is open, whether a drawing tool is in use, and the switch (none: the chart has no drawing tools) */ tools?: { open: boolean; inUse: boolean; toggle: () => void } }) {
   const [more, setMore] = useState(false);
   return (
     <div role="toolbar" aria-label="Chart controls" data-testid="chart-controls" className="flex shrink-0 items-center gap-0.5 border-b border-slate-100 bg-surface px-0.5">
       {lead}
       <IntervalBar feed={p.feed} update={p.update} />
       <div className="flex shrink-0 items-center gap-0.5 border-l border-slate-100 pl-0.5">
+        {tools && (
+          <button type="button" onClick={tools.toggle} aria-pressed={tools.open} aria-label="Drawing tools" title="Drawing tools" data-testid="tools-button" className={controlBtn(tools.open) + " relative"}>
+            <PencilRuler size={18} aria-hidden />
+            {/* a tool is chosen while the overlay is closed: a dot says so */}
+            {tools.inUse && !tools.open && <span aria-hidden data-testid="tools-in-use" className="pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500" />}
+          </button>
+        )}
         <TypeMenu {...p} compact />
         <StudiesMenu api={p.studies} openFor={p.studyRequest} onClosed={p.onStudyMenuClosed} compact />
         <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-label="More chart options" data-testid="more-button" className={controlBtn(more)}>

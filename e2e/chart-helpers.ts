@@ -170,6 +170,7 @@ export const at = (box: { x: number; y: number; width: number; height: number },
 
 /** pick a tool and tap the given points (fractions of the plot area) */
 export async function place(page: Page, tool: string, pts: [number, number][]) {
+  await openDrawingTools(page);
   await page.getByTestId(`tool-${tool}`).click();
   const box = await layerBox(page);
   for (const [fx, fy] of pts) {
@@ -202,10 +203,24 @@ export async function spot(page: Page, barIndex: number, price: number) {
 
 /** tap a tool, then tap each (bar index, price) */
 export async function placeAt(page: Page, tool: string, pts: [number, number][]) {
+  await openDrawingTools(page);
   await page.getByTestId(`tool-${tool}`).click();
   for (const [i, p] of pts) {
     const s = await spot(page, i, p);
     await page.mouse.click(s.x, s.y);
     await page.waitForTimeout(60);
   }
+}
+
+/**
+ * On a phone the drawing tools sit behind the "Drawing tools" button of the chart's tool row and open over the chart's left edge (they close again when a tool is
+ * chosen). Open them if they are not open; a wide screen has them beside the chart all the time, so there is nothing to do.
+ */
+export async function openDrawingTools(page: Page): Promise<void> {
+  const rail = page.getByTestId("tool-rail");
+  if (await rail.isVisible()) return;
+  const button = page.getByTestId("tools-button");
+  if (!(await button.isVisible())) return;
+  await button.click();
+  await expect(rail).toBeVisible();
 }
