@@ -8,12 +8,18 @@ import { NAV } from "./nav";
 import { useZestoxx } from "./ZestoxxProvider";
 import { useUnseenAlerts } from "@/lib/alerts/useAlerts";
 
+/**
+ * The sidebar is in the page on a phone too (hidden by CSS), and the page re-reads the shared account on every price tick. It is drawn only when what it shows
+ * changed (the selected symbol, the open page, the alert count), not on every tick: its 18 links and icons were most of what a tick redrew on a phone.
+ */
 export default function Sidebar() {
   const pathname = usePathname();
   const { selected } = useZestoxx();
   const unseen = useUnseenAlerts();
-  const segment = pathname.split("/")[2] || "dashboard";
+  return <SidebarBody selected={selected} segment={pathname.split("/")[2] || "dashboard"} unseen={unseen} />;
+}
 
+const SidebarBody = React.memo(function SidebarBody({ selected, segment, unseen }: { selected: string; segment: string; unseen: number }) {
   return (
     <div className="hidden w-[168px] shrink-0 flex-col border-r border-slate-200 bg-surface md:flex">
       <Link href="/" className="flex items-center gap-2 px-4 py-4">
@@ -62,4 +68,4 @@ export default function Sidebar() {
       </Link>
     </div>
   );
-}
+});
