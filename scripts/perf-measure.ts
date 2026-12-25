@@ -527,6 +527,24 @@ async function main() {
         row.taps[label] = { tapToDrawnMs: median(ms), eventTimingMs: median(ev), samples: ms };
       }
     }
+    // the first Buy of a visit, on a fresh page each time, a second after the sheet is up: the order screen's code may not be part of the page
+    if (s.id === "watchlist") {
+      const ms: number[] = [];
+      const ev: number[] = [];
+      for (let i = 0; i < RUNS; i++) {
+        const f = await newPage(browser);
+        await load(f, s.url, s.ready);
+        await tapUntil(f, '[data-testid="wl-open-RELIANCE"]', '[data-testid="symbol-sheet"]');
+        await sleep(1000);
+        const r = await tapUntil(f, '[data-testid="sheet-buy"]', '[data-testid="action-submit"]').catch(() => null);
+        if (r) {
+          ms.push(r1(r.ms));
+          ev.push(r1(r.eventMs));
+        }
+        await f.ctx.close();
+      }
+      row.taps = { ...row.taps, "sheet Buy -> order screen (first)": { tapToDrawnMs: median(ms), eventTimingMs: median(ev), samples: ms } };
+    }
     result.screens[s.id] = row;
     save();
     await c.ctx.close();
