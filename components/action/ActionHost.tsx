@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useScreenMode } from "@/lib/useScreenMode";
 import { useAction } from "./useAction";
@@ -20,6 +21,13 @@ const load = {
 /** Fetch every screen now, one at a time, each when the browser has nothing else to do. */
 export function preloadActionScreens(): void {
   Object.values(load).forEach((fetchScreen) => whenIdle(() => void fetchScreen()));
+}
+/** For a sheet that leads on to an order screen or a chart: when it opens, fetch what its buttons will need, so that a tap on one does not wait for code (on a page PhoneWarmup does not warm, this is the only warning there is). */
+export function usePreloadActionScreens(chart = false): void {
+  useEffect(() => {
+    preloadActionScreens();
+    if (chart) whenIdle(() => void import("@/components/chart/ChartWithTools"));
+  }, [chart]);
 }
 export const whenIdle = (cb: () => void): void => (typeof requestIdleCallback === "function" ? void requestIdleCallback(cb, { timeout: 4000 }) : void setTimeout(cb, 1500));
 

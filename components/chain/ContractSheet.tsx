@@ -5,6 +5,7 @@ import { BarChart3 } from "lucide-react";
 import Sheet from "@/components/chart/Sheet";
 import DataBadge from "@/components/DataBadge";
 import { useAction } from "@/components/action/useAction";
+import { usePreloadActionScreens } from "@/components/action/ActionHost";
 import { ActionButton, Message, Side, tone } from "@/components/phone/SymbolSheet";
 import { contractLabel } from "@/lib/movers";
 import { DEPTH_NOT_AVAILABLE, DEPTH_WHEN_OPEN } from "@/lib/depth-state";
@@ -29,6 +30,7 @@ const money = (n: number) => n.toFixed(2);
  */
 export default function ContractSheet({ chain, strike, type, onClose }: { chain: OptionChain; strike: number; type: "CE" | "PE"; onClose: () => void }) {
   const { openAction } = useAction();
+  usePreloadActionScreens(true);
   const market = useMarketStatus();
   const row = chain.rows.find((r) => r.strike === strike);
   const leg = row ? (type === "CE" ? row.call : row.put) : null;

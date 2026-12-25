@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BarChart3, Bell, CandlestickChart, FileText, SlidersHorizontal, Target } from "lucide-react";
 import { useAction } from "@/components/action/useAction";
+import { usePreloadActionScreens } from "@/components/action/ActionHost";
 import AlertSetup from "@/components/alerts/AlertSetup";
 import Sheet from "@/components/chart/Sheet";
 import { useZestoxx } from "@/components/ZestoxxProvider";
@@ -69,6 +70,7 @@ export default function SymbolSheet({ symbol, quote, onClose }: { symbol: string
   const { setSelected, notes, live, quoteStateOf, chgFor, hasFeedQuote, quoteAtFor } = useZestoxx();
   const tradable = isTradableId(symbol);
   const own = !!SYMBOL_MAP[symbol];
+  usePreloadActionScreens();
   useWatchSymbols([symbol]);
   const state = own ? undefined : quoteStateOf(symbol);
   const noTrades = state === "none";
