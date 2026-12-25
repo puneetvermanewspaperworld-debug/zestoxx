@@ -5,6 +5,7 @@ import PayoffChart, { chartRange } from "@/components/fno/PayoffChart";
 import LegGreeks from "@/components/fno/LegGreeks";
 import Fold from "@/components/fno/Fold";
 import PremiumFold from "@/components/fno/PremiumFold";
+import RiskRewardSection from "@/components/fno/RiskReward";
 import StrikeCompare, { type CmpState } from "@/components/fno/StrikeCompare";
 import { RATES } from "@/lib/fno/charges";
 import {
@@ -695,6 +696,8 @@ function Analysis({
           ))}
         </ul>
       </section>
+
+      <RiskRewardSection legs={P} className={card + " min-w-0"} />
 
       <div className="grid grid-cols-1 gap-3 max-md:gap-0 lg:grid-cols-2">
         <Fold label="Greeks" title="How the position behaves" className={card + " min-w-0"}>

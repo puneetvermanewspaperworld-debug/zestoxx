@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RATIO_CHOICES, entryOf, ratioValue, riskReward, sideProblem, stopFor, targetFor } from "./risk-reward";
+import { RATIO_CHOICES, entryOf, positionOf, ratioValue, riskReward, sideProblem, stopFor, targetFor } from "./risk-reward";
 
 test("the ratio chips are 1:1, 1:2, 1:3 and custom; a custom ratio must be a positive number", () => {
   assert.deepEqual(RATIO_CHOICES, ["1:1", "1:2", "1:3", "custom"]);
@@ -73,4 +73,26 @@ test("the entry of a position: one quantity across the legs; a debit is long, a 
   assert.equal(entryOf([{ qty: 65, amount: 1 }, { qty: 130, amount: 1 }], 1), null);
   assert.equal(entryOf([{ qty: 65, amount: 1 }], 0), null);
   assert.equal(entryOf([], 5), null);
+});
+
+test("positionOf: a single option, a spread, a straddle with equal lots and a future each have one entry price; unequal lots, mixed kinds and cancelling legs do not", () => {
+  const o = (side: "B" | "S", qty: number, entry: number) => ({ side, qty, entry, isOpt: true });
+  const f = (side: "B" | "S", qty: number, entry: number) => ({ side, qty, entry, isOpt: false });
+  // a long call at 100 for 65 units
+  assert.deepEqual(positionOf([o("B", 65, 100)]), { kind: "ok", entry: 100, qty: 65, side: "long", instrument: "premium" });
+  // a bull call spread: pay 100, receive 50: a debit of 50 per unit
+  assert.deepEqual(positionOf([o("B", 65, 100), o("S", 65, 50)]), { kind: "ok", entry: 50, qty: 65, side: "long", instrument: "premium" });
+  // a long straddle: the package costs 100 + 80 per unit
+  assert.deepEqual(positionOf([o("B", 65, 100), o("B", 65, 80)]), { kind: "ok", entry: 180, qty: 65, side: "long", instrument: "premium" });
+  // a short straddle is a credit: short
+  assert.deepEqual(positionOf([o("S", 65, 100), o("S", 65, 80)]), { kind: "ok", entry: 180, qty: 65, side: "short", instrument: "premium" });
+  // futures: the futures price, long or short
+  assert.deepEqual(positionOf([f("B", 65, 25300)]), { kind: "ok", entry: 25300, qty: 65, side: "long", instrument: "futures" });
+  assert.deepEqual(positionOf([f("S", 130, 25300)]), { kind: "ok", entry: 25300, qty: 130, side: "short", instrument: "futures" });
+  // the reasons it has none
+  assert.deepEqual(positionOf([o("B", 65, 100), o("B", 130, 80)]), { kind: "none", why: "quantities" });
+  assert.deepEqual(positionOf([o("B", 65, 100), f("B", 65, 25300)]), { kind: "none", why: "mixed" });
+  assert.deepEqual(positionOf([o("B", 65, 100), o("S", 65, 100)]), { kind: "none", why: "cancel" });
+  assert.deepEqual(positionOf([o("B", 65, 0)]), { kind: "none", why: "price" });
+  assert.deepEqual(positionOf([]), { kind: "none", why: "empty" });
 });

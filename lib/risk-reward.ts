@@ -78,3 +78,30 @@ export function entryOf(legs: { qty: number; amount: number }[], net: number): {
   if (!(qty > 0) || legs.some((l) => l.qty !== qty)) return null;
   return { entry: Math.abs(net) / qty, qty, side: net > 0 ? "long" : "short" };
 }
+
+/** The legs of the analyzer, as far as one entry price goes: the side, the quantity (lots times the lot size) and the price per unit the leg is entered at. */
+export interface EntryLeg {
+  side: "B" | "S";
+  qty: number;
+  entry: number;
+  isOpt: boolean;
+}
+
+export type Position = { kind: "ok"; entry: number; qty: number; side: Side; instrument: "premium" | "futures" } | { kind: "none"; why: "quantities" | "mixed" | "cancel" | "price" | "empty" };
+
+/**
+ * The trade the analyzer holds, read as one position with one entry price per unit: the net premium over the quantity for options, the futures price for
+ * a futures leg. It has one when every leg has the same quantity (a spread, a straddle with the same lots on both sides and a single option are all
+ * "one position": the entry is what the package costs, or brings in, per unit). It has none when the legs have different quantities, when futures and
+ * options are mixed (a premium and a futures price are not the same kind of price), when what is paid and received cancel, or when there is no price.
+ */
+export function positionOf(legs: EntryLeg[]): Position {
+  if (legs.length === 0) return { kind: "none", why: "empty" };
+  const qty = legs[0].qty;
+  if (!(qty > 0) || legs.some((l) => l.qty !== qty)) return { kind: "none", why: "quantities" };
+  if (legs.some((l) => l.isOpt !== legs[0].isOpt)) return { kind: "none", why: "mixed" };
+  if (legs.some((l) => !(l.entry > 0))) return { kind: "none", why: "price" };
+  const net = legs.reduce((s, l) => s + (l.side === "B" ? 1 : -1) * l.entry * l.qty, 0);
+  if (!(Math.abs(net) > 0.005)) return { kind: "none", why: "cancel" };
+  return { kind: "ok", entry: Math.abs(net) / qty, qty, side: net > 0 ? "long" : "short", instrument: legs[0].isOpt ? "premium" : "futures" };
+}
