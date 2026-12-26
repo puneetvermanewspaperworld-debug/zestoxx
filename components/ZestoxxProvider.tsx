@@ -15,7 +15,8 @@ import { CRYPTO_POLL_MS, MIN_GAP_MS, equityPollMs, pollDelay } from "@/lib/quote
 import { newId } from "@/lib/ids";
 import { pollWhileVisible } from "@/lib/visible-poll";
 import { isMarketOpen } from "@/lib/market-calendar";
-import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isOnDemandId, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
+import { infoFor, isDynamicEquity, isOnDemandId, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
+import { quoteIdsFor } from "@/lib/quote-ids";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
 import { storage } from "@/lib/storage";
 import { recordAccountFire } from "@/lib/alerts/store";
@@ -149,6 +150,10 @@ interface ZestoxxContextValue {
   quoteStateOf: (id: string) => QuoteState | "unavailable" | undefined;
   /** When the price held for a symbol was read from the feed (ms since the epoch); undefined when it has none. The screens say so when it is older than 10 s. */
   quoteAtFor: (id: string) => number | undefined;
+  /** the symbols the app asks /api/quotes about whatever is on screen (held, a resting order or an alert on them): a list showing one takes this price, and does not ask for it again */
+  sharedQuoteIds: ReadonlySet<string>;
+  /** the name the quote feed gave a symbol the app does not chart on its own; undefined until it has answered */
+  quoteNameFor: (id: string) => string | undefined;
   /** the guest's notes on symbols */
   notes: Record<string, string>;
   setNote: (symbol: string, text: string) => void;
@@ -822,16 +827,19 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   }, [alerts]);
 
   const quoteIds = useCallback((): string[] => {
-    const ids: string[] = [];
-    const add = (id: string) => {
-      if (isOnDemandId(id) && !ids.includes(id)) ids.push(id);
-    };
-    for (const list of watched.current.values()) list.forEach(add);
-    Object.keys(holdingsRef.current).forEach(add);
-    openOrdersRef.current.forEach((o) => add(o.symbol));
-    alertsRef.current.forEach((a) => add(a.symbol));
-    return ids.slice(0, MAX_QUOTE_SYMBOLS);
+    return quoteIdsFor(
+      Object.keys(holdingsRef.current),
+      openOrdersRef.current.map((o) => o.symbol),
+      alertsRef.current.map((a) => a.symbol),
+      [...watched.current.values()].flat()
+    ).ids;
   }, []);
+  /** the symbols asked about whatever is on screen (held, with a resting order or an alert): a list that shows one of them uses this price instead of asking for it again */
+  const sharedQuoteIds = useMemo<ReadonlySet<string>>(
+    () => new Set(quoteIdsFor(Object.keys(holdings), openOrders.map((o) => o.symbol), alerts.map((a) => a.symbol), []).shared),
+    [holdings, openOrders, alerts]
+  );
+  const quoteNameFor = useCallback((id: string) => dynNames[id], [dynNames]);
 
   const pollQuotes = useCallback(async () => {
     if (quoteBusy.current || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
@@ -1559,6 +1567,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     watchQuotes,
     quoteStateOf,
     quoteAtFor,
+    sharedQuoteIds,
+    quoteNameFor,
     addToAnyList,
     removeFromAnyList,
     moveInList,

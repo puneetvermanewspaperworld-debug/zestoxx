@@ -9,6 +9,8 @@ import { useWatchRows } from "@/lib/useWatchlist";
 import { QUOTE_FEED_INDICES } from "@/lib/watchlists";
 import type { AssetType } from "@/lib/types";
 
+const EMPTY_ROWS: ReadonlyMap<string, { symbol: string; name?: string; ltp?: number; changePct?: number; at?: number }> = new Map();
+
 export interface RowQuote {
   name: string;
   type: AssetType;
@@ -37,11 +39,17 @@ const fromMarketFeed = (s: string): boolean => !!SYMBOL_MAP[s] || s in QUOTE_FEE
  * the screen can label it; the live price replaces it the moment one arrives. This hook then also keeps that record up to date.
  */
 export function useRowQuotes(symbols: string[], opts: { lastKnown?: boolean } = {}): Record<string, RowQuote> {
-  const { live, chgFor, hasFeedQuote, quoteAtFor } = useZestoxx();
+  const { live, chgFor, hasFeedQuote, quoteAtFor, sharedQuoteIds, quoteNameFor } = useZestoxx();
   const lastKnown = !!opts.lastKnown;
-  const others = useMemo(() => symbols.filter((s) => !fromMarketFeed(s)), [symbols]);
+  // A symbol the app already asks the quote feed about whatever is on screen (held, or with a resting order or an alert on it: ZestoxxProvider, every 3 s) is priced from that
+  // answer and is not asked for a second time here; the others are asked of /api/watchlist as before.
+  const others = useMemo(() => symbols.filter((s) => !fromMarketFeed(s) && !sharedQuoteIds.has(s)), [symbols, sharedQuoteIds]);
   const { res } = useWatchRows(others.length ? `symbols=${others.map(encodeURIComponent).join(",")}` : null);
-  const rows = useMemo(() => (res && res.source === "live" ? new Map(res.rows.map((r) => [r.symbol, r])) : new Map()), [res]);
+  const fresh = useMemo(() => (res && res.source === "live" ? new Map(res.rows.map((r) => [r.symbol, r])) : null), [res]);
+  // (the list asked for changes when something is bought or sold: until the answer for the new one is in, the last answer is kept, so no other row goes blank for a moment)
+  const [kept, setKept] = useState(fresh);
+  if (fresh && fresh !== kept) setKept(fresh);
+  const rows = fresh ?? (res === null ? kept : null) ?? EMPTY_ROWS;
 
   // the clock the labels are judged by ("current" or "received 10:04"), moved on every few seconds
   const [now, setNow] = useState(() => Date.now());
@@ -62,6 +70,11 @@ export function useRowQuotes(symbols: string[], opts: { lastKnown?: boolean } = 
       const readAt = real ? quoteAtFor(s) : undefined;
       const old = quoteIsOld(readAt, now); // a price the feed read more than 10 s ago is shown with the time it was read
       base[s] = { name: info?.name ?? QUOTE_FEED_INDICES[s], type: typeOfWatch(s), price: real ? live[s] : null, changePct: real ? chgFor(s) : null, asOf: old ? (readAt as number) : null, stamp: old ? quoteAgeLabel(readAt, now) : null };
+    } else if (sharedQuoteIds.has(s)) {
+      const real = hasFeedQuote(s) && live[s] > 0;
+      const readAt = real ? quoteAtFor(s) : undefined;
+      const old = quoteIsOld(readAt, now);
+      base[s] = { name: quoteNameFor(s) ?? s.replace(/^IDX /, ""), type: typeOfWatch(s), price: real ? live[s] : null, changePct: real ? chgFor(s) : null, asOf: old ? (readAt as number) : null, stamp: old ? quoteAgeLabel(readAt, now) : null };
     } else {
       const r = rows.get(s);
       const old = quoteIsOld(r?.at, now);
