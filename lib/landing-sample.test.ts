@@ -33,6 +33,14 @@ describe("the landing page's example account adds up", () => {
       assert.equal(g.pnl, g.total - s.startingCash);
     }
   });
+  it("the landing page says Pulse is made of what it is made of: price momentum and RSI, with no news", () => {
+    const src = fs.readFileSync("components/Landing.tsx", "utf8");
+    assert.ok(!/news sentiment/i.test(src), "news sentiment is not part of Pulse");
+    assert.match(src, /blending the day.s price momentum and RSI/);
+    assert.match(src, /Pulse blends the day&apos;s price momentum and RSI into a single score/);
+    const pulse = fs.readFileSync("lib/pulse.ts", "utf8");
+    assert.match(pulse, /momentum: 0\.625, rsi: 0\.375/); // the only two inputs
+  });
   it("the landing page draws these figures, not typed-in ones", () => {
     const src = fs.readFileSync("components/Landing.tsx", "utf8");
     for (const typed of ["₹10,00,000", "₹8,42,300", "+₹12,450", "Hi, Trader"]) assert.ok(!src.includes(typed), `${typed} is typed into the page`);

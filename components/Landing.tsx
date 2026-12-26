@@ -36,7 +36,7 @@ const ECOSYSTEM: EcosystemItem[] = [
     name: "Pulse",
     tag: "Signals",
     icon: Zap,
-    desc: "One composite score per symbol, blending momentum, RSI and news sentiment.",
+    desc: "One composite score per symbol, blending the day's price momentum and RSI.",
   },
   {
     name: "Options",
@@ -213,7 +213,7 @@ export default function Landing() {
             <div>
               <h3 className="text-base font-semibold text-slate-900">One signal, not five apps</h3>
               <p className="mt-1 text-sm text-slate-500">
-                Pulse blends momentum, RSI and news sentiment into a single score, so you&apos;re not
+                Pulse blends the day&apos;s price momentum and RSI into a single score, so you&apos;re not
                 tab-switching between a charting app, a news feed and an options screen.
               </p>
             </div>
