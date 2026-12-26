@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmtFor, fmtSigned } from "@/lib/helpers";
@@ -13,15 +14,45 @@ import type { AssetType } from "@/lib/types";
 
 const tone = (n: number | null) => (n == null || n === 0 ? "text-slate-500" : n > 0 ? "text-emerald-600" : "text-rose-500");
 
-/** how far a finger must travel sideways, in px, for a swipe to change the list, and how much more sideways than up or down it must be */
+/**
+ * The swipe between lists. How far a finger must travel sideways, in px, for a swipe to change the list; how much more sideways than up or down it must be at the
+ * end; how much more sideways than up or down it must be at the start for the page to follow the finger (a mostly vertical drag is the page's scroll and is never
+ * followed); how far from either edge of the screen a touch must come down (the browser's own back gesture lives in that edge); and how far, of the finger's
+ * travel, the page moves when there is no list that way (it gives a little and springs back).
+ */
 const SWIPE_MIN = 64;
 const SWIPE_RATIO = 2;
+const LOCK_RATIO = 1.5;
+const LOCK_SLOP = 8;
+const EDGE = 24;
+const RUBBER = 0.25;
+const SETTLE_MS = 150;
+
+/** the list names, the open list and whether a swipe may start, as the page holds them now (the touch handlers read them without being set up again) */
+type Live = { names: string[]; active: string; swipeable: boolean; go: (name: string, dir: "next" | "prev") => void; preview: (name: string | null) => void };
+
+/** true when the device asks for less motion */
+const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** true when the touch came down on something that scrolls sideways by hand (a swipe there is its own), or on a field (a drag there selects text) */
+function ownsTheDrag(target: EventTarget | null, stop: HTMLElement): boolean {
+  let el = target instanceof Element ? target : null;
+  while (el && el !== stop) {
+    if (el instanceof HTMLElement) {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable) return true;
+      if (el.scrollWidth > el.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
 
 /**
  * The phone's home screen, top to bottom: (the header and the index strip above it), a search that adds any NSE equity, ETF or index (and shows which
  * have futures and options) to the open list, with the list's count against its limit; your watchlists as tabs (stored in your paper account) with New list at the
- * end of the strip; and the rows, each with live price and change. A swipe left or right on the rows goes to the next or the previous list (the tabs do the same,
- * and are the way for a keyboard or a screen reader). Edit moves rows up and down or removes them. Tapping a row opens its sheet.
+ * end of the strip; and the rows, each with live price and change. A swipe left or right anywhere on the page under the tabs (the rows, their header, the empty
+ * space under a short list) goes to the next or the previous list, and the whole area follows the finger; the tabs do the same, and are the way for a keyboard or a
+ * screen reader. Edit moves rows up and down or removes them. Tapping a row opens its sheet.
  */
 export default function PhoneWatchlist() {
   const { watchlist, lists, createList, deleteList, addToAnyList, removeFromAnyList, moveInList, resetWatchlist } = useZestoxx();
@@ -37,9 +68,9 @@ export default function PhoneWatchlist() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  // a swipe on the rows: where the finger came down, and the slide the list that follows comes in with
-  const swipe = useRef<{ x: number; y: number } | null>(null);
+  // a swipe on the page: the slide the list that follows comes in with, and the tab the finger is carrying the page to (it lights before the finger lets go)
   const [slide, setSlide] = useState<{ name: string; dir: "next" | "prev" } | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const tabEls = useRef<Record<string, HTMLButtonElement | null>>({});
   // what a row calls, kept the same function between renders so that a row whose own numbers did not change is not drawn again
   const latest = useRef({ active, moveInList, removeFromAnyList });
@@ -48,35 +79,33 @@ export default function PhoneWatchlist() {
   });
   const onMove = useCallback((s: string, d: -1 | 1) => latest.current.moveInList(latest.current.active, s, d), []);
   const onRemove = useCallback((s: string) => latest.current.removeFromAnyList(latest.current.active, s), []);
-  const choose = (n: string, dir?: "next" | "prev") => {
+  const rootEl = useRef<HTMLDivElement>(null);
+  const pagerEl = useRef<HTMLDivElement>(null);
+  const moverEl = useRef<HTMLDivElement>(null);
+  const choose = useCallback((n: string, dir?: "next" | "prev") => {
     setCurrent(n);
     setEditing(false);
     setConfirmDelete(false);
     setConfirmReset(false);
     setSlide(dir ? { name: n, dir } : null);
-  };
+    setPreview(null);
+  }, []);
+  const go = useCallback((n: string, dir: "next" | "prev") => flushSync(() => choose(n, dir)), [choose]);
+  const shown = preview ?? active;
   // the tab of the open list is kept in sight in the strip, however the list was chosen
   useEffect(() => {
-    tabEls.current[active]?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
-  }, [active]);
+    tabEls.current[shown]?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [shown]);
   const swipeable = names.length >= 2 && !editing && !creating && !opened;
-  const onSwipeStart = (e: React.TouchEvent) => {
-    swipe.current = swipeable && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
-  };
-  const onSwipeEnd = (e: React.TouchEvent) => {
-    const s = swipe.current;
-    swipe.current = null;
-    if (!s || !swipeable) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - s.x;
-    const dy = t.clientY - s.y;
-    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * SWIPE_RATIO) return;
-    const to = names.indexOf(active) + (dx < 0 ? 1 : -1);
-    if (to >= 0 && to < names.length) choose(names[to], dx < 0 ? "next" : "prev");
-  };
+  const live = useRef<Live>(null as unknown as Live);
+  useLayoutEffect(() => {
+    live.current = { names, active, swipeable, go, preview: setPreview };
+  }, [names, active, swipeable, go]);
+  useSwipePager(pagerEl, moverEl, live);
+  const pagerStyle = usePagerHeight(rootEl, pagerEl, moverEl);
 
   return (
-    <div className="-mt-3 space-y-2" data-testid="phone-watchlist">
+    <div ref={rootEl} className="-mt-3 space-y-2" data-testid="phone-watchlist">
       <h1 className="pointer-events-none absolute h-px w-px text-[13px] opacity-0">Watchlist</h1>
       <AddSearch listName={active} taken={symbols} onAdd={(sym) => addToAnyList(active, sym)} full={symbols.length >= MAX_SYMBOLS_PER_LIST} count={symbols.length} limit={MAX_SYMBOLS_PER_LIST} />
 
@@ -84,7 +113,7 @@ export default function PhoneWatchlist() {
       <div data-testid="wl-tabs" className="flex h-[var(--tab-strip)] items-center gap-1.5 overflow-x-auto">
         <div role="tablist" aria-label="Watchlists" className="flex shrink-0 gap-1.5">
           {names.map((n) => (
-            <button key={n} ref={(el) => { tabEls.current[n] = el; }} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => choose(n)} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (active === n ? "border-primary-600 bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-600")}>
+            <button key={n} ref={(el) => { tabEls.current[n] = el; }} type="button" role="tab" data-compact aria-selected={active === n} data-testid={`wl-tab-${n}`} onClick={() => choose(n)} className={"h-[var(--chip-h)] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium " + (shown === n ? "border-primary-600 bg-primary text-on-primary" : "border-slate-200 bg-surface text-slate-600")}>
               {n}
             </button>
           ))}
@@ -120,7 +149,11 @@ export default function PhoneWatchlist() {
         </form>
       )}
 
-      <div className="flex h-[var(--control-row)] items-center justify-end px-1 text-[12px] text-slate-500">
+      {/* the page under the search and the tabs: one area for a swipe, as tall as the screen allows (so the empty space under a short list is in it), and everything in it
+          (the controls, the rows) follows the finger together. A drag up or down is still the page's scroll and a pinch is still a zoom (touch-action), and nothing here scrolls sideways. */}
+      <div ref={pagerEl} data-testid="wl-pager" style={pagerStyle} className="-mx-3 touch-pan-y touch-pinch-zoom overflow-x-clip">
+      <div ref={moverEl} data-testid="wl-pager-mover" className="space-y-2 px-3">
+      <div data-testid="wl-controls" className="flex h-[var(--control-row)] items-center justify-end px-1 text-[12px] text-slate-500">
         <span className="flex items-center gap-2">
         {active === PRIMARY_LIST && (
           <button type="button" data-compact data-testid="wl-reset" onClick={() => setConfirmReset((v) => !v)} aria-expanded={confirmReset} className="rounded-md px-2 py-1 text-[13px] font-medium text-primary-700">
@@ -167,16 +200,8 @@ export default function PhoneWatchlist() {
         </div>
       )}
 
-      {/* the list area: a swipe sideways on it changes the list; a drag up or down is still the page's scroll (touch-action: pan-y), and nothing here scrolls sideways */}
-      <div
-        data-testid="wl-list-area"
-        onTouchStart={onSwipeStart}
-        onTouchEnd={onSwipeEnd}
-        onTouchCancel={() => (swipe.current = null)}
-        onTouchMove={(e) => e.touches.length > 1 && (swipe.current = null)}
-        className="-mx-3 touch-pan-y overflow-x-clip"
-      >
-      <div key={active} data-testid="wl-slide" data-slide={slide && slide.name === active ? slide.dir : undefined} className={slide && slide.name === active ? (slide.dir === "next" ? "wl-slide-next" : "wl-slide-prev") : undefined}>
+      <div data-testid="wl-list-area" className="-mx-3">
+      <div key={active} data-testid="wl-slide" data-slide={slide && slide.name === active ? slide.dir : undefined}>
       {symbols.length === 0 ? (
         <p data-testid="wl-empty" className="mx-3 rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center text-[13px] text-slate-500">
           Nothing here yet. Search above for a stock, ETF or index and tap it to add it to {active}.
@@ -189,6 +214,8 @@ export default function PhoneWatchlist() {
           })}
         </ul>
       )}
+      </div>
+      </div>
       </div>
       </div>
 
@@ -250,6 +277,191 @@ const WatchRow = React.memo(function WatchRow({ s, first, last, editing, active,
   );
 });
 
+/**
+ * The page's swipe, with the page following the finger. A horizontal drag that starts under the search and the tabs moves `mover` with transform only (nothing is
+ * laid out again); let go past SWIPE_MIN with a list that way and the area slides off, the next list slides in from the other side; otherwise (or with no list that
+ * way) it springs back. A vertical start is left to the page's scroll; a touch that starts within EDGE px of the screen's edge, on a field, or on something that scrolls
+ * sideways is not ours; a second finger (a pinch) lets go. Reduced motion: no following, no slide: the list just changes.
+ */
+function useSwipePager(pagerEl: React.RefObject<HTMLDivElement | null>, moverEl: React.RefObject<HTMLDivElement | null>, live: React.RefObject<Live>) {
+  useEffect(() => {
+    const pager = pagerEl.current;
+    const mover = moverEl.current;
+    if (!pager || !mover) return;
+    type G = { x: number; y: number; mode: "wait" | "h" | "v"; to: string | null; dir: "next" | "prev" };
+    let g: G | null = null;
+    let busy = false;
+    let timer: number | null = null;
+    let finish: (() => void) | null = null; // what the slide in progress does when it is over
+    const move = (px: number | null, ms: number) => {
+      mover.style.transition = ms ? `transform ${ms}ms ease-out` : "none";
+      mover.style.transform = px == null ? "" : `translate3d(${px}px,0,0)`;
+    };
+    const rest = () => {
+      mover.style.transition = "";
+      mover.style.transform = "";
+      mover.style.willChange = "";
+      busy = false;
+    };
+    const after = (ms: number, fn: () => void) => {
+      if (timer != null) window.clearTimeout(timer);
+      finish = fn;
+      timer = window.setTimeout(() => ((timer = null), (finish = null), fn()), ms);
+    };
+    /** a finger comes down while the page is still settling (a quick second swipe): the slide is finished on the spot, so no swipe is lost */
+    const settleNow = () => {
+      while (finish) {
+        if (timer != null) window.clearTimeout(timer);
+        timer = null;
+        const f = finish;
+        finish = null;
+        f();
+      }
+    };
+    const neighbour = (dx: number) => {
+      const { names, active } = live.current;
+      const i = names.indexOf(active) + (dx < 0 ? 1 : -1);
+      return i >= 0 && i < names.length ? names[i] : null;
+    };
+    const springBack = () => {
+      live.current.preview(null);
+      if (mover.style.transform === "") return rest();
+      move(0, SETTLE_MS);
+      busy = true;
+      after(SETTLE_MS + 30, rest);
+    };
+
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        // a second finger (a pinch): let go of a swipe that was following the first
+        if (g) springBack();
+        g = null;
+        return;
+      }
+      g = null;
+      if (busy) settleNow();
+      if (!live.current.swipeable) return;
+      const t = e.touches[0];
+      if (t.clientX < EDGE || t.clientX > window.innerWidth - EDGE) return;
+      if (ownsTheDrag(e.target, pager)) return;
+      g = { x: t.clientX, y: t.clientY, mode: "wait", to: null, dir: "next" };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!g) return;
+      if (e.touches.length > 1) {
+        g = null;
+        return springBack();
+      }
+      const t = e.touches[0];
+      const dx = t.clientX - g.x;
+      const dy = t.clientY - g.y;
+      if (g.mode === "wait") {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < LOCK_SLOP) return;
+        g.mode = Math.abs(dx) >= Math.abs(dy) * LOCK_RATIO ? "h" : "v";
+        if (g.mode === "h") mover.style.willChange = "transform";
+      }
+      if (g.mode !== "h") return;
+      const to = neighbour(dx);
+      g.to = to;
+      g.dir = dx < 0 ? "next" : "prev";
+      const past = to != null && Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) >= Math.abs(dy) * SWIPE_RATIO;
+      live.current.preview(past ? to : null);
+      if (!reducedMotion()) move(to ? dx : dx * RUBBER, 0);
+    };
+    const onEnd = (e: TouchEvent) => {
+      const s = g;
+      g = null;
+      if (!s || s.mode !== "h") return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - s.x;
+      const dy = t.clientY - s.y;
+      const to = neighbour(dx);
+      const dir = dx < 0 ? "next" : "prev";
+      if (!to || Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * SWIPE_RATIO) return springBack();
+      if (reducedMotion()) {
+        live.current.go(to, dir);
+        return rest();
+      }
+      // the area slides off the way the finger went, then the next list comes in from the other side
+      const w = pager.clientWidth;
+      const out = dx < 0 ? -w : w;
+      live.current.preview(to);
+      busy = true;
+      move(out, SETTLE_MS);
+      after(SETTLE_MS + 30, () => {
+        live.current.go(to, dir);
+        move(-out, 0);
+        void mover.offsetWidth; // (the jump to the far side is laid down before it moves)
+        move(0, SETTLE_MS);
+        after(SETTLE_MS + 30, rest);
+      });
+    };
+    const onCancel = () => {
+      g = null;
+      springBack();
+    };
+    pager.addEventListener("touchstart", onStart, { passive: true });
+    pager.addEventListener("touchmove", onMove, { passive: true });
+    pager.addEventListener("touchend", onEnd, { passive: true });
+    pager.addEventListener("touchcancel", onCancel, { passive: true });
+    return () => {
+      pager.removeEventListener("touchstart", onStart);
+      pager.removeEventListener("touchmove", onMove);
+      pager.removeEventListener("touchend", onEnd);
+      pager.removeEventListener("touchcancel", onCancel);
+      if (timer != null) window.clearTimeout(timer);
+      rest();
+    };
+  }, [pagerEl, moverEl, live]);
+}
+
+/**
+ * The swipe area reaches down to the bottom of the screen even when the list is short, so the empty space under it is part of it. The page keeps its own room for the bar at the
+ * bottom of its scroll (its bottom padding); the area takes that room too, with a negative margin of the same size, so a short list still makes a page that does not scroll. When the
+ * list is long enough to scroll the area is just as tall as the list. Worked out again when the page, anything above the area, or the list changes size.
+ */
+function usePagerHeight(rootEl: React.RefObject<HTMLDivElement | null>, pagerEl: React.RefObject<HTMLDivElement | null>, moverEl: React.RefObject<HTMLDivElement | null>): React.CSSProperties | undefined {
+  const [fit, setFit] = useState<{ min: number; bleed: number } | null>(null);
+  useEffect(() => {
+    const root = rootEl.current;
+    const pager = pagerEl.current;
+    const mover = moverEl.current;
+    const host = root?.closest<HTMLElement>('[data-testid="app-content"]');
+    if (!root || !pager || !mover || !host) return;
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const top = pager.getBoundingClientRect().top - host.getBoundingClientRect().top + host.scrollTop;
+      const room = host.clientHeight - top;
+      const bleed = parseFloat(getComputedStyle(host).paddingBottom || "0");
+      const next = room > 0 && mover.offsetHeight <= room ? { min: Math.round(room), bleed: Math.round(bleed) } : null;
+      setFit((was) => (was?.min === next?.min && was?.bleed === next?.bleed ? was : next));
+    };
+    const later = () => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+    later();
+    const ro = new ResizeObserver(later);
+    const watch = () => {
+      ro.disconnect();
+      ro.observe(host);
+      ro.observe(mover);
+      for (const c of Array.from(host.children)) ro.observe(c);
+    };
+    watch();
+    // (a notice that comes or goes above the list moves it without resizing it)
+    const mo = new MutationObserver(() => (watch(), later()));
+    mo.observe(host, { childList: true });
+    window.addEventListener("resize", later);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener("resize", later);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [rootEl, pagerEl, moverEl]);
+  return fit ? { minHeight: fit.min, marginBottom: -fit.bleed } : undefined;
+}
 
 /** The search field: type a name or symbol, and tap a result to add it to the open list. */
 function AddSearch({ listName, taken, onAdd, full, count, limit }: { listName: string; taken: string[]; onAdd: (symbol: string) => string | null; full: boolean; count: number; limit: number }) {
