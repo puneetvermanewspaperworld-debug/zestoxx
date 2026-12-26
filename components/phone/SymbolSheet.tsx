@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BarChart3, Bell, CandlestickChart, FileText, SlidersHorizontal, Target } from "lucide-react";
 import { useAction } from "@/components/action/useAction";
 import { usePreloadActionScreens } from "@/components/action/ActionHost";
+import { pollWhileVisible } from "@/lib/visible-poll";
 import AlertSetup from "@/components/alerts/AlertSetup";
 import Sheet from "@/components/chart/Sheet";
 import { useZestoxx } from "@/components/ZestoxxProvider";
@@ -48,10 +49,10 @@ function useSymbolDetail(symbol: string) {
       if (!cancelled) setState((prev) => (res.source === "unavailable" && prev?.symbol === symbol && prev.res.source === "live" ? prev : { symbol, res }));
     };
     load();
-    const t = setInterval(load, 5000);
+    const stop = pollWhileVisible(() => void load(), 5000);
     return () => {
       cancelled = true;
-      clearInterval(t);
+      stop();
     };
   }, [symbol]);
   return state?.symbol === symbol ? state.res : undefined;

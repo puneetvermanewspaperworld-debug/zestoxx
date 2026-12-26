@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Candle5, ContractQuote } from "./contract";
+import { pollWhileVisible } from "./visible-poll";
 
 /**
  * Live full quote for one contract, polled every `pollMs`. `loading` is true until the
@@ -33,10 +34,10 @@ export function useContractQuote(
       setState((prev) => (quote || prev?.key !== key ? { key, quote } : prev));
     };
     load();
-    const timer = setInterval(load, pollMs);
+    const stop = pollWhileVisible(() => void load(), pollMs);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [key, pollMs]);
 
@@ -66,10 +67,10 @@ export function useContractCandles(key: string | undefined, enabled: boolean): C
       if (!cancelled) setState({ key, candles });
     };
     load();
-    const timer = setInterval(load, 60_000);
+    const stop = pollWhileVisible(() => void load(), 60_000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [key, enabled]);
 

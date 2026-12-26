@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { simulateChain, type OptionChain } from "./options";
 import { UNDERLYINGS } from "./fno/lots";
+import { pollWhileVisible } from "./visible-poll";
 
 /**
  * Option chain for an underlying + expiry: live from /api/options-chain when Upstox
@@ -56,10 +57,10 @@ export function useOptionChain(
     };
 
     load();
-    const timer = setInterval(load, pollMs);
+    const stop = pollWhileVisible(() => void load(), pollMs);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [underlying, expiry, key, enabled, pollMs]);
 

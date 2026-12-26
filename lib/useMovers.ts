@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { MoversResponse } from "./movers";
+import { pollWhileVisible } from "./visible-poll";
 
 /**
  * Polls /api/fno-movers?{query}. `res` is null until the first answer for the current
@@ -35,10 +36,10 @@ export function useMovers<T>(
     };
 
     load();
-    const timer = setInterval(load, pollMs);
+    const stop = pollWhileVisible(() => void load(), pollMs);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [query, enabled, pollMs]);
 

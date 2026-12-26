@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { DepthResponse } from "./depth-state";
+import { pollWhileVisible } from "./visible-poll";
 
 /**
  * Real depth for a symbol, polled every `pollMs`. `undefined` while the first answer is pending, `null` when the
@@ -23,10 +24,10 @@ export function useSymbolDepth(symbol: string, pollMs = 5_000): DepthResponse | 
       if (!cancelled) setState((prev) => (res || prev?.symbol !== symbol ? { symbol, res } : prev));
     };
     load();
-    const timer = setInterval(load, pollMs);
+    const stop = pollWhileVisible(() => void load(), pollMs);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [symbol, pollMs]);
   return state?.symbol === symbol ? state.res : undefined;

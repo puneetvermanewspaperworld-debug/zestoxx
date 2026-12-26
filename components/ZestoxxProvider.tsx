@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { SYMBOL_MAP, typeOf } from "@/lib/symbols";
 import { CRYPTO_POLL_MS, MIN_GAP_MS, equityPollMs, pollDelay } from "@/lib/quote-poll";
 import { newId } from "@/lib/ids";
+import { pollWhileVisible } from "@/lib/visible-poll";
 import { isMarketOpen } from "@/lib/market-calendar";
 import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isOnDemandId, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
@@ -724,10 +725,11 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     };
 
     refresh();
-    const timer = setInterval(refresh, 30_000);
+    // (the marks of held options only: nothing fills, cancels or alerts on an option contract, so there is nothing to keep fresh in the background)
+    const stop = pollWhileVisible(() => void refresh(), 30_000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [contractIds]);
 
