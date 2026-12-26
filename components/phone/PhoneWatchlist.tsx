@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useZestoxx } from "@/components/ZestoxxProvider";
 import { fmtFor, fmtSigned } from "@/lib/helpers";
@@ -9,6 +9,7 @@ import { changePoints } from "@/lib/index-strip";
 import { MAX_LIST_NAME, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, STARTER_WATCHLIST_NAMES, type SearchResult } from "@/lib/watchlists";
 import SymbolSheet from "./SymbolSheet";
 import { useRowQuotes } from "./useRowQuotes";
+import type { AssetType } from "@/lib/types";
 
 const tone = (n: number | null) => (n == null || n === 0 ? "text-slate-500" : n > 0 ? "text-emerald-600" : "text-rose-500");
 
@@ -40,6 +41,13 @@ export default function PhoneWatchlist() {
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [slide, setSlide] = useState<{ name: string; dir: "next" | "prev" } | null>(null);
   const tabEls = useRef<Record<string, HTMLButtonElement | null>>({});
+  // what a row calls, kept the same function between renders so that a row whose own numbers did not change is not drawn again
+  const latest = useRef({ active, moveInList, removeFromAnyList });
+  useLayoutEffect(() => {
+    latest.current = { active, moveInList, removeFromAnyList };
+  });
+  const onMove = useCallback((s: string, d: -1 | 1) => latest.current.moveInList(latest.current.active, s, d), []);
+  const onRemove = useCallback((s: string) => latest.current.removeFromAnyList(latest.current.active, s), []);
   const choose = (n: string, dir?: "next" | "prev") => {
     setCurrent(n);
     setEditing(false);
@@ -177,38 +185,7 @@ export default function PhoneWatchlist() {
         <ul className="border-y border-slate-200 bg-surface" data-testid="wl-rows">
           {symbols.map((s, i) => {
             const q = quotes[s];
-            const pts = changePoints(q.price, q.changePct);
-            return (
-              <li key={s} data-testid={`wl-row-${s}`} className="flex items-center border-b border-slate-200 last:border-b-0">
-                <button type="button" onClick={() => !editing && setOpened(s)} data-testid={`wl-open-${s}`} disabled={editing} aria-label={`${s.replace(/^IDX /, "")}, ${q.name}`} className="flex min-h-[var(--row-min)] min-w-0 flex-1 items-center justify-between gap-3 px-4 text-left disabled:cursor-default">
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-normal leading-tight text-slate-900">{s.replace(/^IDX /, "")}</span>
-                    <span data-testid={`wl-exch-${s}`} className="mt-1 block truncate text-[12px] leading-tight text-slate-500">{exchangeOf(q.type, q.name)}</span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span data-testid={`wl-price-${s}`} data-stale={q.asOf != null ? "" : undefined} className={"block font-mono text-[13px] font-normal leading-tight " + (q.asOf != null ? "text-slate-500" : tone(q.changePct))}>
-                      {q.price == null ? "--" : fmtFor(s, q.price, q.type)}
-                    </span>
-                    <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono leading-tight " + (q.asOf != null ? "text-[12px] text-slate-500" : "text-[12px] " + tone(q.changePct))}>
-                      {q.stamp != null ? q.stamp : q.changePct == null || pts == null ? "--" : `${fmtSigned(pts, 2)} (${fmtSigned(q.changePct, 2, "%")})`}
-                    </span>
-                  </span>
-                </button>
-                {editing && (
-                  <span className="flex shrink-0 items-center">
-                    <button type="button" aria-label={`Move ${s} up`} disabled={i === 0} onClick={() => moveInList(active, s, -1)} data-testid={`wl-up-${s}`} className="flex h-11 w-11 items-center justify-center text-slate-600 disabled:opacity-30">
-                      <ArrowUp size={17} aria-hidden />
-                    </button>
-                    <button type="button" aria-label={`Move ${s} down`} disabled={i === symbols.length - 1} onClick={() => moveInList(active, s, 1)} data-testid={`wl-down-${s}`} className="flex h-11 w-11 items-center justify-center text-slate-600 disabled:opacity-30">
-                      <ArrowDown size={17} aria-hidden />
-                    </button>
-                    <button type="button" aria-label={`Remove ${s} from ${active}`} onClick={() => removeFromAnyList(active, s)} data-testid={`wl-remove-${s}`} className="flex h-11 w-11 items-center justify-center text-rose-500">
-                      <X size={18} aria-hidden />
-                    </button>
-                  </span>
-                )}
-              </li>
-            );
+            return <WatchRow key={s} s={s} last={i === symbols.length - 1} first={i === 0} editing={editing} active={active} name={q.name} type={q.type} price={q.price} changePct={q.changePct} asOf={q.asOf} stamp={q.stamp} onOpen={setOpened} onMove={onMove} onRemove={onRemove} />;
           })}
         </ul>
       )}
@@ -219,6 +196,60 @@ export default function PhoneWatchlist() {
     </div>
   );
 }
+
+interface WatchRowProps {
+  s: string;
+  first: boolean;
+  last: boolean;
+  editing: boolean;
+  active: string;
+  name: string;
+  type: AssetType;
+  price: number | null;
+  changePct: number | null;
+  asOf: number | null;
+  stamp: string | null;
+  onOpen: (s: string) => void;
+  onMove: (s: string, d: -1 | 1) => void;
+  onRemove: (s: string) => void;
+}
+
+/** One row. Memoised: a price tick draws only the rows whose own price, change or label moved (the handlers it is given are the same functions every time). */
+const WatchRow = React.memo(function WatchRow({ s, first, last, editing, active, name, type, price, changePct, asOf, stamp, onOpen, onMove, onRemove }: WatchRowProps) {
+  const pts = changePoints(price, changePct);
+  return (
+    <li data-testid={`wl-row-${s}`} className="flex items-center border-b border-slate-200 last:border-b-0">
+      <button type="button" onClick={() => !editing && onOpen(s)} data-testid={`wl-open-${s}`} disabled={editing} aria-label={`${s.replace(/^IDX /, "")}, ${name}`} className="flex min-h-[var(--row-min)] min-w-0 flex-1 items-center justify-between gap-3 px-4 text-left disabled:cursor-default">
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-normal leading-tight text-slate-900">{s.replace(/^IDX /, "")}</span>
+          <span data-testid={`wl-exch-${s}`} className="mt-1 block truncate text-[12px] leading-tight text-slate-500">{exchangeOf(type, name)}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span data-testid={`wl-price-${s}`} data-stale={asOf != null ? "" : undefined} className={"block font-mono text-[13px] font-normal leading-tight " + (asOf != null ? "text-slate-500" : tone(changePct))}>
+            {price == null ? "--" : fmtFor(s, price, type)}
+          </span>
+          <span data-testid={`wl-chg-${s}`} className={"mt-1 block font-mono leading-tight " + (asOf != null ? "text-[12px] text-slate-500" : "text-[12px] " + tone(changePct))}>
+            {stamp != null ? stamp : changePct == null || pts == null ? "--" : `${fmtSigned(pts, 2)} (${fmtSigned(changePct, 2, "%")})`}
+          </span>
+        </span>
+      </button>
+      {editing && (
+        <span className="flex shrink-0 items-center">
+          <button type="button" aria-label={`Move ${s} up`} disabled={first} onClick={() => onMove(s, -1)} data-testid={`wl-up-${s}`} className="flex h-11 w-11 items-center justify-center text-slate-600 disabled:opacity-30">
+            <ArrowUp size={17} aria-hidden />
+          </button>
+          <button type="button" aria-label={`Move ${s} down`} disabled={last} onClick={() => onMove(s, 1)} data-testid={`wl-down-${s}`} className="flex h-11 w-11 items-center justify-center text-slate-600 disabled:opacity-30">
+            <ArrowDown size={17} aria-hidden />
+          </button>
+          <button type="button" aria-label={`Remove ${s} from ${active}`} onClick={() => onRemove(s)} data-testid={`wl-remove-${s}`} className="flex h-11 w-11 items-center justify-center text-rose-500">
+            <X size={18} aria-hidden />
+          </button>
+        </span>
+      )}
+    </li>
+  );
+});
+
 
 /** The search field: type a name or symbol, and tap a result to add it to the open list. */
 function AddSearch({ listName, taken, onAdd, full, count, limit }: { listName: string; taken: string[]; onAdd: (symbol: string) => string | null; full: boolean; count: number; limit: number }) {

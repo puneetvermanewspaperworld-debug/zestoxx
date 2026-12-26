@@ -36,7 +36,12 @@ export default function BottomNav() {
   const unseen = useUnseenAlerts();
   const active = tabFor(pathname.split("/")[2] || "dashboard");
   // Orders: what is waiting. Explore: alerts, of either kind, that fired and have not been looked at yet.
-  const badge: Record<string, number> = { orders: openOrders.length, explore: unseen };
+  return <TabBar active={active} orders={openOrders.length} unseen={unseen} />;
+}
+
+/** Drawn only when the open tab or a badge changes, not on every price tick. */
+const TabBar = React.memo(function TabBar({ active, orders, unseen }: { active: string; orders: number; unseen: number }) {
+  const badge: Record<string, number> = { orders, explore: unseen };
   return (
     <nav aria-label="Main" data-testid="bottom-nav" className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-slate-200 bg-surface pb-[env(safe-area-inset-bottom)] phone:flex">
       {PHONE_TABS.map((t) => {
@@ -54,4 +59,4 @@ export default function BottomNav() {
       })}
     </nav>
   );
-}
+});

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SESSION_CLOSE, windowFromBars, type BuildupBarsResponse, type BuildupWindowResponse, type WindowQuery } from "./buildup-window";
+import { pollWhileVisible } from "./visible-poll";
 
 /** What span of the day the buildup is measured over. */
 export type RangeSel =
@@ -85,14 +86,14 @@ export function useBuildupWindow(
       const cur = latest.current;
       return cur?.key === key && cur.bars.source === "live" && (!cur.bars.liveSession || cur.bars.lastMin >= SESSION_CLOSE);
     };
-    const timer = setInterval(() => {
+    const stop = pollWhileVisible(() => {
       // only a session still in progress changes; anything not read yet, or read badly, is tried again; and only while a window is chosen
       if (started && windowedNow.current && !settledNow()) void load();
     }, POLL_MS);
     return () => {
       cancelled = true;
       clearTimeout(first);
-      clearInterval(timer);
+      stop();
       if (kick.current === wake) kick.current = null;
     };
   }, [enabled, underlying, expiry, key]);

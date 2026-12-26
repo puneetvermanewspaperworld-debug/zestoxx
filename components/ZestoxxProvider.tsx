@@ -12,8 +12,11 @@ import React, {
 import { useRouter } from "next/navigation";
 import { SYMBOL_MAP, typeOf } from "@/lib/symbols";
 import { CRYPTO_POLL_MS, MIN_GAP_MS, equityPollMs, pollDelay } from "@/lib/quote-poll";
+import { newId } from "@/lib/ids";
+import { pollWhileVisible } from "@/lib/visible-poll";
 import { isMarketOpen } from "@/lib/market-calendar";
-import { MAX_QUOTE_SYMBOLS, infoFor, isDynamicEquity, isOnDemandId, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
+import { infoFor, isDynamicEquity, isOnDemandId, isTradableId, type DynamicQuote, type QuoteState } from "@/lib/dynamic-symbols";
+import { quoteIdsFor } from "@/lib/quote-ids";
 import { fmt, fmtINR, istClock } from "@/lib/helpers";
 import { storage } from "@/lib/storage";
 import { recordAccountFire } from "@/lib/alerts/store";
@@ -147,6 +150,10 @@ interface ZestoxxContextValue {
   quoteStateOf: (id: string) => QuoteState | "unavailable" | undefined;
   /** When the price held for a symbol was read from the feed (ms since the epoch); undefined when it has none. The screens say so when it is older than 10 s. */
   quoteAtFor: (id: string) => number | undefined;
+  /** the symbols the app asks /api/quotes about whatever is on screen (held, a resting order or an alert on them): a list showing one takes this price, and does not ask for it again */
+  sharedQuoteIds: ReadonlySet<string>;
+  /** the name the quote feed gave a symbol the app does not chart on its own; undefined until it has answered */
+  quoteNameFor: (id: string) => string | undefined;
   /** the guest's notes on symbols */
   notes: Record<string, string>;
   setNote: (symbol: string, text: string) => void;
@@ -313,7 +320,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       setOrderLog((log) =>
         [
           {
-            id: Date.now() + Math.random(),
+            id: newId(),
             symbol,
             side,
             qty,
@@ -354,7 +361,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
               const at = Date.now();
               queueMicrotask(() => {
                 setOpenOrders((cur) => cur.map((x) => (x.id === o.id ? { ...x, workingSince: at } : x)));
-                setToasts((t) => [...t, { id: Date.now() + Math.random(), text: `${stopLabel(o)} triggered on ${o.symbol} at ${fmt(p, type)}, under your limit of ${fmt(o.stopLimit ?? 0, type)}, so it did not sell. It waits, and sells at ${fmt(o.stopLimit ?? 0, type)} if the price comes back to it.` }]);
+                setToasts((t) => [...t, { id: newId(), text: `${stopLabel(o)} triggered on ${o.symbol} at ${fmt(p, type)}, under your limit of ${fmt(o.stopLimit ?? 0, type)}, so it did not sell. It waits, and sells at ${fmt(o.stopLimit ?? 0, type)} if the price comes back to it.` }]);
               });
               return;
             }
@@ -369,7 +376,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             setOpenOrders((cur) => cur.filter((x) => x.id !== o.id));
             const text = `${stopLabel(o)} triggered: ${o.side} ${o.qty} ${o.symbol} @ ${fmt(d.price, type)}`;
             queueMicrotask(() => {
-              setToasts((t) => [...t, { id: Date.now() + Math.random(), text }]);
+              setToasts((t) => [...t, { id: newId(), text }]);
               cancelPeersRef.current(o, stopLabel(o));
             });
             return;
@@ -398,7 +405,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             setToasts((t) => [
               ...t,
               {
-                id: Date.now() + Math.random(),
+                id: newId(),
                 text: `${a.symbol} is now ${a.condition} ${fmt(a.target, typeOf(a.symbol))}`,
               },
             ]);
@@ -612,10 +619,10 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
           if (Array.isArray(saved.lists)) setLists(saved.lists);
           // Resting orders and SIPs are stored without client ids — mint fresh ones.
           if (Array.isArray(saved.openOrders)) {
-            setOpenOrders(saved.openOrders.map((o: Omit<OpenOrder, "id">) => ({ ...o, id: Date.now() + Math.random() })));
+            setOpenOrders(saved.openOrders.map((o: Omit<OpenOrder, "id">) => ({ ...o, id: newId() })));
           }
           if (Array.isArray(saved.sips)) {
-            setSips(saved.sips.map((p: Omit<SipPlan, "id">) => ({ ...p, id: Date.now() + Math.random() })));
+            setSips(saved.sips.map((p: Omit<SipPlan, "id">) => ({ ...p, id: newId() })));
           }
           if (saved.cash != null) setCash(saved.cash);
           if (saved.holdings) setHoldings(saved.holdings);
@@ -723,10 +730,11 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     };
 
     refresh();
-    const timer = setInterval(refresh, 30_000);
+    // (the marks of held options only: nothing fills, cancels or alerts on an option contract, so there is nothing to keep fresh in the background)
+    const stop = pollWhileVisible(() => void refresh(), 30_000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [contractIds]);
 
@@ -755,7 +763,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const orderType = mode === "gtd" ? "GTD" : "LIMIT";
       setOpenOrders((cur) => [
         {
-          id: Date.now() + Math.random(),
+          id: newId(),
           symbol,
           side,
           qty,
@@ -819,16 +827,19 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   }, [alerts]);
 
   const quoteIds = useCallback((): string[] => {
-    const ids: string[] = [];
-    const add = (id: string) => {
-      if (isOnDemandId(id) && !ids.includes(id)) ids.push(id);
-    };
-    for (const list of watched.current.values()) list.forEach(add);
-    Object.keys(holdingsRef.current).forEach(add);
-    openOrdersRef.current.forEach((o) => add(o.symbol));
-    alertsRef.current.forEach((a) => add(a.symbol));
-    return ids.slice(0, MAX_QUOTE_SYMBOLS);
+    return quoteIdsFor(
+      Object.keys(holdingsRef.current),
+      openOrdersRef.current.map((o) => o.symbol),
+      alertsRef.current.map((a) => a.symbol),
+      [...watched.current.values()].flat()
+    ).ids;
   }, []);
+  /** the symbols asked about whatever is on screen (held, with a resting order or an alert): a list that shows one of them uses this price instead of asking for it again */
+  const sharedQuoteIds = useMemo<ReadonlySet<string>>(
+    () => new Set(quoteIdsFor(Object.keys(holdings), openOrders.map((o) => o.symbol), alerts.map((a) => a.symbol), []).shared),
+    [holdings, openOrders, alerts]
+  );
+  const quoteNameFor = useCallback((id: string) => dynNames[id], [dynNames]);
 
   const pollQuotes = useCallback(async () => {
     if (quoteBusy.current || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
@@ -1034,7 +1045,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     setOrderLog((log) =>
       [
         ...orders.map((o) => ({
-          id: Date.now() + Math.random(),
+          id: newId(),
           symbol: o.symbol,
           side: o.side,
           qty: o.qty,
@@ -1091,7 +1102,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
   }, [closeOrders]);
 
   const notify = useCallback(
-    (text: string) => setToasts((t) => [...t, { id: Date.now() + Math.random(), text }]),
+    (text: string) => setToasts((t) => [...t, { id: newId(), text }]),
     []
   );
 
@@ -1144,7 +1155,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       // an edit of a stop-loss keeps its limit and its pair, if the new trigger is still a stop-loss
       const keep = old && old.side === side && old.trigger === direction ? { stopLimit: old.stopLimit != null && old.stopLimit <= trigger ? old.stopLimit : undefined, pairId: old.pairId } : old?.pairId ? { pairId: old.pairId } : {};
       setOpenOrders((cur) => [
-        { id: Date.now() + Math.random(), symbol, side, qty, limitPrice: trigger, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, trigger: direction, placedAtMs: Date.now(), ...keep },
+        { id: newId(), symbol, side, qty, limitPrice: trigger, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, trigger: direction, placedAtMs: Date.now(), ...keep },
         ...cur,
       ]);
       return null;
@@ -1187,8 +1198,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const stamp = Date.now();
       const base = { symbol, side: "sell" as const, qty, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, placedAtMs: stamp, ...(pairId ? { pairId } : {}) };
       const made: OpenOrder[] = [];
-      if (stop) made.push({ id: stamp + Math.random(), ...base, limitPrice: stop.trigger, trigger: "below", ...(limit != null ? { stopLimit: limit } : {}) });
-      if (target) made.push({ id: stamp + Math.random(), ...base, limitPrice: target.trigger, trigger: "above" });
+      if (stop) made.push({ id: newId(), ...base, limitPrice: stop.trigger, trigger: "below", ...(limit != null ? { stopLimit: limit } : {}) });
+      if (target) made.push({ id: newId(), ...base, limitPrice: target.trigger, trigger: "above" });
       setOpenOrders((cur) => [...made, ...cur.map((o) => (lone && o.id === lone.id ? { ...o, pairId } : o))]);
       return null;
     },
@@ -1374,7 +1385,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     setSips((cur) => [
       ...cur,
       {
-        id: Date.now() + Math.random(),
+        id: newId(),
         symbol,
         amount,
         frequency,
@@ -1556,6 +1567,8 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     watchQuotes,
     quoteStateOf,
     quoteAtFor,
+    sharedQuoteIds,
+    quoteNameFor,
     addToAnyList,
     removeFromAnyList,
     moveInList,

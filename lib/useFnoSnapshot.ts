@@ -65,14 +65,34 @@ export function useFnoSnapshot(
 
     // While the market is open, poll every 5 s. While shut, just check each minute whether it has
     // opened — no data is fetched until it has.
+    // Nothing is asked while the tab is hidden (the chain is only looked at on this screen): it is parked, and asked again the moment the tab is shown.
+    let parked = false;
+    const shown = () => document.visibilityState !== "hidden";
     const schedule = () => {
-      timer = setTimeout(() => (isMarketOpen() ? void load() : schedule()), isMarketOpen() ? POLL_MS : 60_000);
+      if (cancelled) return;
+      if (!shown()) {
+        parked = true;
+        return;
+      }
+      timer = setTimeout(() => {
+        if (!shown()) parked = true;
+        else if (isMarketOpen()) void load();
+        else schedule();
+      }, isMarketOpen() ? POLL_MS : 60_000);
     };
+    const wake = () => {
+      if (!parked || !shown() || cancelled) return;
+      parked = false;
+      if (isMarketOpen()) void load();
+      else schedule();
+    };
+    document.addEventListener("visibilitychange", wake);
 
     load();
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
     };
   }, [query]);
 

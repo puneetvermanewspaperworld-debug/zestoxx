@@ -223,7 +223,10 @@ describe("how the provider treats these symbols (the rules, checked in the sourc
     assert.match(src, /QUOTE_GAP_MS = MIN_GAP_MS/);
     assert.match(src, /pollDelay\(equityPollMs\(isMarketOpen\(new Date\(\)\)\), quoteFailures\.current\)/, "the feed's own pace: 3 s with the market open, a minute when it is shut, slower after failures");
     assert.match(src, /document\.visibilityState === "hidden"/);
-    assert.match(src, /\.slice\(0, MAX_QUOTE_SYMBOLS\)/);
+    assert.match(src, /quoteIdsFor\(/, "the ids come from quoteIdsFor, which holds the cap");
+    const ids = fs.readFileSync("lib/quote-ids.ts", "utf8");
+    assert.match(ids, /cap = MAX_QUOTE_SYMBOLS/);
+    assert.match(ids, /\.slice\(0, cap\)/);
     assert.match(src, /if \(quoteBusy\.current/);
   });
   it("the set it watches is what is on screen, what is held, and what has an open order, GTT or alert", () => {
