@@ -106,6 +106,11 @@ async function mock(page: Page, state: { ticks: number }, calls: { t: number; ur
       json: { source: "live", asOf: new Date().toISOString(), rows: syms.map((s, i) => ({ symbol: s, name: s, ltp: drift(300 + i * 90, i), change: 3.2, changePct: 0.8, volume: 100000, at: Date.now() })) },
     });
   });
+  // the held, ordered and alerted symbols the app asks about itself, every 3 s: answered as the real route does (/api/quotes), the same prices /api/watchlist gives
+  await page.route("**/api/quotes**", (r) => {
+    const syms = decodeURIComponent(new URL(r.request().url()).searchParams.get("symbols") ?? "").split(",").filter(Boolean);
+    return r.fulfill({ json: { source: "live", quotes: Object.fromEntries(syms.map((s, i) => [s, { state: "live", ltp: drift(300 + i * 90, i), prevClose: 300 + i * 90 - 3.2, name: s, at: Date.now() }])) } });
+  });
   await page.route("**/api/candles**", (r) => {
     const u = new URL(r.request().url());
     const symbol = u.searchParams.get("symbol") ?? "RELIANCE";
