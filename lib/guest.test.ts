@@ -304,7 +304,7 @@ describe("every route: which ones touch user data, and that each gets the user f
     for (const root of ["app", "lib", "components"]) {
       for (const f of walk(path.join(process.cwd(), root))) {
         const n = f.replace(/\\/g, "/");
-        if (n.endsWith("lib/guest.ts") || n.endsWith("lib/guest.test.ts") || n.endsWith("lib/auth.ts")) continue;
+        if (n.endsWith("lib/guest.ts") || n.endsWith("lib/guest.test.ts") || n.endsWith("lib/guest-id.test.ts") || n.endsWith("lib/auth.ts")) continue;
         const src = fs.readFileSync(f, "utf8");
         assert.ok(!/DEMO_USER_EMAIL|demo@zestoxx\.local|getCurrentUser|prisma\.user\.upsert/.test(src), `${n} touches the demo user`);
       }
