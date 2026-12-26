@@ -15,7 +15,7 @@ const num = async (page: Page, id: string) => Number((await page.getByTestId(id)
 
 async function landing(page: Page, at: string) {
   await page.clock.install({ time: new Date(at) });
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "domcontentloaded" }); // raw goto: the landing page has no app shell to wait for
   await page.getByTestId("landing-example").waitFor();
 }
 
