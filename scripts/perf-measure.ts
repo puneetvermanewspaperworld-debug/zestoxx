@@ -84,11 +84,11 @@ function fnoSnapshot() {
 }
 
 /** Every /api call is answered here, never by the server: the same answer shape the real routes give. `ticks` counts the quote answers (what a "quote tick" is). */
-async function mock(page: Page, state: { ticks: number }, calls: { t: number; url: string }[]) {
+async function mock(page: Page, state: { ticks: number }, calls: { t: number; url: string; syms?: number }[]) {
   const t0 = Date.now();
   page.on("request", (r) => {
     const u = new URL(r.url());
-    if (u.pathname.startsWith("/api/")) calls.push({ t: Date.now() - t0, url: u.pathname + (u.searchParams.get("asset") ? `?asset=${u.searchParams.get("asset")}` : "") });
+    if (u.pathname.startsWith("/api/")) calls.push({ t: Date.now() - t0, url: u.pathname + (u.searchParams.get("asset") ? `?asset=${u.searchParams.get("asset")}` : ""), syms: u.searchParams.get("symbols") ? u.searchParams.get("symbols")!.split(",").length : undefined });
   });
   await page.route("**/api/**", (r) => r.fulfill({ json: { source: "unavailable" } }));
   const drift = (base: number, i: number) => +(base * (1 + 0.0008 * Math.sin(state.ticks * 1.7 + i))).toFixed(2);
@@ -233,7 +233,7 @@ function pageProbe(opts: { hook: boolean; openAt: number }) {
 
 // ---------------------------------------------------------------------------------------------------------------- driving
 
-export interface Ctx { page: Page; cdp: CDPSession; ctx: BrowserContext; state: { ticks: number }; calls: { t: number; url: string }[] }
+export interface Ctx { page: Page; cdp: CDPSession; ctx: BrowserContext; state: { ticks: number }; calls: { t: number; url: string; syms?: number }[] }
 
 export async function newPage(browser: Browser, hook = false): Promise<Ctx> {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
@@ -503,6 +503,8 @@ async function main() {
     const by: Record<string, number> = {};
     for (const q of seen) by[q.url] = (by[q.url] ?? 0) + 1;
     row.requestsPerMin = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v * 2]));
+    // the symbols asked for in a request that names them (the share list of /api/watchlist, the held and ordered ones of /api/quotes), per minute
+    row.symbolsPerMin = Object.fromEntries(Object.entries(Object.groupBy(seen.filter((q) => q.syms), (q) => q.url)).map(([k, v]) => [k, 2 * (v ?? []).reduce((s, q) => s + (q.syms ?? 0), 0)]));
 
     // scrolling
     if (s.scroller) {
