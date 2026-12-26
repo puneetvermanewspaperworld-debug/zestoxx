@@ -54,7 +54,10 @@ const axisWidth = async (page: Page) => Number(await page.getByTestId("trade-cha
 
 /** the tags are inside the chart, left of the price axis, and none covers another */
 async function expectClear(page: Page, count: number) {
-  await expect.poll(async () => (await tags(page)).length).toBe(count);
+  // The tags are drawn once the chart has been laid out and its price scale answers (a frame loop reads where each level is), which is after
+  // the "trade-lines" layer first appears: so the count is polled. 15 s is what trade() allows for that same layout; the 5 s default is what
+  // ran out when a full gate had the machine slow (this test took 22 s there, 3 to 5 s on an idle machine).
+  await expect.poll(async () => (await tags(page)).length, { timeout: 15_000 }).toBe(count);
   const chart = (await page.getByTestId("trade-chart").boundingBox())!;
   const axis = await axisWidth(page);
   const all = await tags(page);

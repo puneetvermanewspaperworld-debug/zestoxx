@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { RELIANCE_BARS, candleRows, layerBox, openTrade, spot } from "./chart-helpers";
+import { OPEN, RELIANCE_BARS, candleRows, layerBox, openTrade, spot } from "./chart-helpers";
+import { applyTick, rowsToCandles } from "../lib/chart/intervals";
 import { rsiSeries } from "../lib/indicators";
 import { STUDIES } from "../lib/chart/studies";
 import { MAX_STUDIES } from "../lib/chart/settings";
@@ -314,9 +315,13 @@ test("with patterns on, the candles that fit a pattern get a plain labelled mark
   await add(page, "patterns");
   const p = (await find(page, "patterns"))[0];
   await expect(page.getByTestId(`legend-note-${p.uid}`)).toContainText("not signals");
-  // the marks are the ones the rules give on the bars the chart plots (the live bar, flat at the price, has no range and no pattern)
+  // the marks are the ones the rules give on the bars the chart plots. The chart plots them as the live price has moved the last one: every 2 s the
+  // price (1500) is applied to the bar of the mocked clock (13:45 to 14:00), which widens it and moves its close, and a bar that was a doji before is
+  // none after. So the expected marks are for the bars AFTER that tick (the same applyTick the chart uses), not the raw rows: for the raw rows this
+  // passed only when the marks were read in the 2 s before the first tick, and failed whenever the machine was slow enough to miss that window.
+  // (The mocked clock is fixed and the rows are constants, so nothing here depends on the date or time of day the test runs.)
   const rows = candleRows("RELIANCE", "15m", "5D");
-  const bars: Candle[] = rows.map((r) => ({ open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] }));
+  const bars: Candle[] = applyTick(rowsToCandles(rows as never), 1500, OPEN.getTime(), "15m", true);
   const expected: Record<string, number> = {};
   detectPatterns(bars).forEach((id) => {
     if (id) expected[PATTERNS.find((x) => x.id === id)!.label] = (expected[PATTERNS.find((x) => x.id === id)!.label] ?? 0) + 1;
