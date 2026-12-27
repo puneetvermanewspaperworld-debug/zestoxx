@@ -6,6 +6,8 @@ import { useWatchSymbols } from "@/components/useWatchSymbols";
 import { exchangeOf } from "@/lib/actions";
 import { fmt, fmtINR } from "@/lib/helpers";
 import { gttKind, triggerDirection } from "@/lib/gtt";
+import { DEFAULT_TICK, trailAmountText } from "@/lib/trailing-stop";
+import { useTickSize } from "@/lib/useTickSize";
 import { typeOf } from "@/lib/symbols";
 import { NO_RECENT_TRADES } from "@/lib/dynamic-symbols";
 import ActionScreen from "./ActionScreen";
@@ -19,13 +21,18 @@ const wholeQty = (text: string): number | null => (/^\d+$/.test(text.trim()) && 
  * engine has neither. Editing is a cancel and a new order, and the screen says so: the time it was placed resets.
  */
 export default function GttScreen({ symbol, editId, onClose, onLeave }: { symbol: string; editId?: string; onClose: () => void; onLeave: (href: string) => void }) {
-  const { live, cash, holdings, openOrders, createGtt, cancelOrder, chgFor, hasFeedQuote, prevCloseFor, quoteStateOf } = useZestoxx();
+  const { live, cash, holdings, openOrders, createGtt, placeExit, cancelOrder, chgFor, hasFeedQuote, prevCloseFor, quoteStateOf } = useZestoxx();
   useWatchSymbols([symbol]);
   const existing = editId ? openOrders.find((o) => String(o.id) === editId && o.orderType === "GTT" && o.symbol === symbol) : undefined;
   const [learn, setLearn] = useState(false);
   const [side, setSide] = useState<"buy" | "sell">(existing?.side ?? "sell");
   const [triggerText, setTriggerText] = useState(existing ? String(existing.limitPrice) : "");
   const [qtyText, setQtyText] = useState(existing ? String(existing.qty) : "1");
+  // a trailing stop-loss is edited by its trail, not by a trigger price
+  const trailOrder = existing?.trail ? existing : undefined;
+  const tick = useTickSize(symbol) ?? DEFAULT_TICK;
+  const [trailBy, setTrailBy] = useState<"rupees" | "percent">(trailOrder?.trail?.by ?? "rupees");
+  const [trailText, setTrailText] = useState(trailOrder?.trail ? String(trailOrder.trail.amount) : "");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<null | { saved: "created" | "saved" | "deleted"; text: string }>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -46,6 +53,14 @@ export default function GttScreen({ symbol, editId, onClose, onLeave }: { symbol
 
   const submit = () => {
     setError(null);
+    if (trailOrder) {
+      const amount = Number(trailText);
+      if (!(amount > 0) || !Number.isFinite(amount)) return setError(trailBy === "percent" ? "Enter how many percent to trail by, above 0." : "Enter how many rupees to trail by, above 0.");
+      if (qty == null) return setError("Enter a whole quantity of 1 or more.");
+      const e = placeExit({ symbol, qty, stop: { trail: { by: trailBy, amount, tick } } }, trailOrder.id);
+      if (e) return setError(e);
+      return setDone({ saved: "saved", text: `Trailing stop-loss: sell ${qty} ${symbol} at the market, trailing ${trailAmountText({ by: trailBy, amount })} below the highest price seen` });
+    }
     if (!(trigger > 0)) return setError("Enter a trigger price above 0.");
     if (qty == null) return setError("Enter a whole quantity of 1 or more.");
     const err = createGtt({ symbol, side, qty, trigger }, existing?.id);
@@ -94,15 +109,25 @@ export default function GttScreen({ symbol, editId, onClose, onLeave }: { symbol
         <FormRow label="Type">
           <Choice label="Side" value={side} onChange={(v) => (setSide(v), setError(null))} options={[{ id: "buy", label: "Buy", testId: "side-buy" }, { id: "sell", label: "Sell", testId: "side-sell" }]} />
         </FormRow>
+        {trailOrder?.trail ? (
+          <FormRow label="Trail by" htmlFor="gtt-trail" hint={<span data-testid="gtt-trail-now">Stop-loss now {fmt(trailOrder.limitPrice, type)}, highest price seen {fmt(trailOrder.trail.high, type)}. It trails below the highest price and never moves down.</span>}>
+            <div className="flex gap-2 pb-2">
+              <button type="button" data-testid="gtt-trail-rupees" aria-pressed={trailBy === "rupees"} onClick={() => setTrailBy("rupees")} className={"h-10 flex-1 rounded-lg border text-[13px] font-medium " + (trailBy === "rupees" ? "border-primary-600 bg-primary-50 text-primary-700" : "border-slate-200 text-slate-700")}>₹ amount</button>
+              <button type="button" data-testid="gtt-trail-percent" aria-pressed={trailBy === "percent"} onClick={() => setTrailBy("percent")} className={"h-10 flex-1 rounded-lg border text-[13px] font-medium " + (trailBy === "percent" ? "border-primary-600 bg-primary-50 text-primary-700" : "border-slate-200 text-slate-700")}>% of price</button>
+            </div>
+            <Field id="gtt-trail" testId="gtt-trail" ariaLabel="Trail by" value={trailText} onChange={(v) => (setTrailText(v), setError(null))} unit={trailBy === "percent" ? "%" : "₹"} />
+          </FormRow>
+        ) : (
         <FormRow label="Trigger price" htmlFor="gtt-trigger" hint={away == null ? "The price at which the order trades." : <span data-testid="gtt-away">{Math.abs(away).toFixed(2)}% {away >= 0 ? "above" : "below"} LTP{kind ? ` · ${kind}` : ""}</span>}>
           <Field id="gtt-trigger" testId="gtt-trigger" ariaLabel="Trigger price" value={triggerText} onChange={(v) => (setTriggerText(v), setError(null))} unit="₹" error={triggerText !== "" && !(trigger > 0)} />
         </FormRow>
+        )}
         <FormRow label="Quantity" htmlFor="gtt-qty" hint={side === "sell" ? `You hold ${held}.` : undefined}>
           <Field id="gtt-qty" testId="gtt-qty" ariaLabel="Quantity" inputMode="numeric" value={qtyText} onChange={(v) => (setQtyText(v), setError(null))} error={qtyText !== "" && qty == null} />
         </FormRow>
-        <FormRow label="Limit price" hint={existing?.stopLimit != null ? "Your stop-loss limit: kept when you save, and the stop-loss never sells below it." : "The same as the trigger: Zestoxx fills a GTT at the trigger price."}>
+        <FormRow label="Limit price" hint={trailOrder ? "None: a trailing stop-loss sells at the market once triggered." : existing?.stopLimit != null ? "Your stop-loss limit: kept when you save, and the stop-loss never sells below it." : "The same as the trigger: Zestoxx fills a GTT at the trigger price."}>
           <p data-testid="gtt-limit" className="pt-2.5 font-mono text-[14px] text-slate-900">
-            {existing?.stopLimit != null ? fmt(existing.stopLimit, type) : trigger > 0 ? fmt(trigger, type) : "--"}
+            {trailOrder ? "--" : existing?.stopLimit != null ? fmt(existing.stopLimit, type) : trigger > 0 ? fmt(trigger, type) : "--"}
           </p>
         </FormRow>
         {existing?.pairId && (

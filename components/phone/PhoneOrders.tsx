@@ -7,6 +7,7 @@ import { useZestoxx } from "@/components/ZestoxxProvider";
 import { SipTab } from "@/components/views/OrdersView";
 import { fmt, fmtIsoDate } from "@/lib/helpers";
 import { stopLabel } from "@/lib/stops";
+import { trailAmountText } from "@/lib/trailing-stop";
 import { ORDER_LIST_PAGE, ORDER_TYPE_LABEL } from "@/lib/orders";
 import ShowOlder from "@/components/ShowOlder";
 import { typeOf } from "@/lib/symbols";
@@ -42,6 +43,11 @@ function OpenCard({ o, onCancel }: { o: OpenOrder; onCancel: (id: number) => voi
             {fmt(o.limitPrice, typeOf(o.symbol))}
             {o.stopLimit != null ? ` · limit ${fmt(o.stopLimit, typeOf(o.symbol))}` : ""}
           </p>
+          {gtt && o.trail && (
+            <p data-testid={`open-trail-${o.id}`} className="mt-0.5 font-mono text-[12px] leading-snug text-slate-600">
+              Trails by {trailAmountText(o.trail)} · stop now {fmt(o.limitPrice, typeOf(o.symbol))} · highest price seen {fmt(o.trail.high, typeOf(o.symbol))}
+            </p>
+          )}
           {gtt && (o.workingSince != null || o.pairId) && (
             <p data-testid={`open-note-${o.id}`} className="mt-0.5 text-[11.5px] leading-snug text-slate-500">
               {o.workingSince != null ? "Triggered, but the price was under its limit: waiting for the limit. " : ""}
@@ -50,7 +56,7 @@ function OpenCard({ o, onCancel }: { o: OpenOrder; onCancel: (id: number) => voi
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <Chip tone={gtt ? "amber" : "slate"}>{gtt ? stopLabel(o) : ORDER_TYPE_LABEL[o.orderType]}</Chip>
+          <Chip tone={gtt ? "amber" : "slate"}>{gtt ? stopLabel(o) + (o.trail ? " · trailing" : "") : ORDER_TYPE_LABEL[o.orderType]}</Chip>
           <span className="text-[11px] text-slate-400">{o.orderType === "GTD" && o.expiryDate ? `till ${fmtIsoDate(o.expiryDate)}` : o.orderType === "GTT" ? "till triggered" : "today"}</span>
         </div>
       </div>

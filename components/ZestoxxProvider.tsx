@@ -42,7 +42,8 @@ import { MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, STARTER_WATCHLIST, isIndexSymbol, l
 import { fillShortfall, fundsError, type OrderRequest, type OrderResult } from "@/lib/order-check";
 import { ORDER_TYPE_LABEL } from "@/lib/orders";
 import { GTT_CATCHUP_KEY, GTT_CATCHUP_SYMBOLS, MAX_OPEN_GTT, catchUpOnce, catchUpWindow, type CatchUpEnv, gttError, triggerDirection } from "@/lib/gtt";
-import { capToHeld, decideCatchUp, decideTick, oversellError, pairPeers, reservedQty, stopError, stopLabel, targetError } from "@/lib/stops";
+import { capToHeld, decideCatchUp, decideTick, isStop, oversellError, pairPeers, reservedQty, stopError, stopLabel, targetError } from "@/lib/stops";
+import { applyTrail, trailError, trailLevel, trailStep, watchedFrom } from "@/lib/trailing-stop";
 import type {
   Candle,
   Holdings,
@@ -52,6 +53,7 @@ import type {
   Toast,
   LiveSource,
   SymbolInfo,
+  StopTrail,
 } from "@/lib/types";
 
 type ViewId =
@@ -140,7 +142,7 @@ interface ZestoxxContextValue {
    * Place a stop-loss (a trigger, and an optional limit price: SL, or none: SL-M), a target, or both as a pair (one cancels the other) on shares held.
    * With `replaceId` it replaces that open stop-loss or target (and keeps its pair). Returns an error message, or null when placed.
    */
-  placeExit: (o: { symbol: string; qty: number; stop?: { trigger: number; limit?: number | null }; target?: { trigger: number } }, replaceId?: number) => string | null;
+  placeExit: (o: { symbol: string; qty: number; stop?: { trigger?: number; limit?: number | null; trail?: { by: "rupees" | "percent"; amount: number; tick: number } }; target?: { trigger: number } }, replaceId?: number) => string | null;
   /**
    * Keep live quotes coming for these symbols while the caller is on screen (the owner key is the caller's own; an empty list stops it). Only
    * NSE equities and ETFs the app does not chart on its own need this: the twelve it charts are always priced.
@@ -353,7 +355,13 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             // (-id marks "went to working": it only stops a second 'working' before the order is updated, never a working order's own fill)
             if (firedOrders.current.has(o.id) || (o.workingSince == null && firedOrders.current.has(-o.id))) return;
             const d = decideTick(o, p, { cash: cashRef.current, held: holdingsRef.current[o.symbol]?.qty ?? 0 });
-            if (d.act === "wait") return;
+            if (d.act === "wait") {
+              // a trailing stop-loss that was not reached: a new high raises it (never lowers it). Checked after the stop, so a price that fell to the stop sells first.
+              if (o.trail && isStop(o) && trailStep(o, p, Date.now())) {
+                queueMicrotask(() => setOpenOrders((cur) => cur.map((x) => (x.id === o.id && x.trail ? applyTrail(x, trailStep(x, p, Date.now())) : x))));
+              }
+              return;
+            }
             const type = typeOf(o.symbol);
             if (d.act === "working") {
               // the stop-loss's limit is above the price (it gapped): it does not sell below its limit, so it waits for the limit
@@ -1169,7 +1177,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
    * With `replaceId` it replaces that open order (an edit is a cancel and a new order) and keeps its pair.
    */
   const placeExit = useCallback(
-    ({ symbol, qty, stop, target }: { symbol: string; qty: number; stop?: { trigger: number; limit?: number | null }; target?: { trigger: number } }, replaceId?: number): string | null => {
+    ({ symbol, qty, stop, target }: { symbol: string; qty: number; stop?: { trigger?: number; limit?: number | null; trail?: { by: "rupees" | "percent"; amount: number; tick: number } }; target?: { trigger: number } }, replaceId?: number): string | null => {
       const open = openOrdersRef.current;
       const old = replaceId == null ? undefined : open.find((o) => o.id === replaceId && o.orderType === "GTT" && o.side === "sell");
       if (replaceId != null && !old) return "That order is no longer open: it may have triggered or been cancelled.";
@@ -1183,8 +1191,19 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const lone = !(stop && target) ? open.find((o) => o.orderType === "GTT" && o.side === "sell" && o.symbol === symbol && !o.pairId && !ignore.includes(o.id) && o.qty === qty && (stop ? o.trigger === "above" : o.trigger === "below")) : undefined;
       const reserved = reservedQty(open, symbol, lone ? [...ignore, lone.id] : ignore);
       const limit = stop && stop.limit != null && Number.isFinite(stop.limit) ? stop.limit : null;
+      // a trailing stop-loss: its first level is the price now less the trail (rounded down to the tick); replacing one keeps the highest price it has seen
+      let stopTrigger = stop?.trigger ?? NaN;
+      let trail: StopTrail | undefined;
+      if (stop?.trail) {
+        if (limit != null) return "A trailing stop-loss sells at the market once triggered, so it has no limit price.";
+        const te = trailError({ by: stop.trail.by, amount: stop.trail.amount, price: priceNow, tick: stop.trail.tick });
+        if (te) return te;
+        const high = old?.trail ? Math.max(old.trail.high, priceNow) : priceNow;
+        trail = { by: stop.trail.by, amount: stop.trail.amount, tick: stop.trail.tick, high, at: Date.now() };
+        stopTrigger = trailLevel(trail, high);
+      }
       if (stop) {
-        const e = stopError({ qty, trigger: stop.trigger, limit, priceNow, held, reserved });
+        const e = stopError({ qty, trigger: stopTrigger, limit, priceNow, held, reserved });
         if (e) return e;
       }
       if (target) {
@@ -1198,7 +1217,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const stamp = Date.now();
       const base = { symbol, side: "sell" as const, qty, time: new Date().toLocaleTimeString("en-IN"), orderType: "GTT" as const, placedDate: istClock().date, placedAtMs: stamp, ...(pairId ? { pairId } : {}) };
       const made: OpenOrder[] = [];
-      if (stop) made.push({ id: newId(), ...base, limitPrice: stop.trigger, trigger: "below", ...(limit != null ? { stopLimit: limit } : {}) });
+      if (stop) made.push({ id: newId(), ...base, limitPrice: stopTrigger, trigger: "below", ...(limit != null ? { stopLimit: limit } : {}), ...(trail ? { trail } : {}) });
       if (target) made.push({ id: newId(), ...base, limitPrice: target.trigger, trigger: "above" });
       setOpenOrders((cur) => [...made, ...cur.map((o) => (lone && o.id === lone.id ? { ...o, pairId } : o))]);
       return null;
@@ -1234,7 +1253,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     sessionStart.current = Date.now();
     let tries = 0;
     const pass = async () => {
-      const pending = openOrdersRef.current.filter((o) => o.orderType === "GTT" && o.placedAtMs && (o.workingSince ?? o.placedAtMs) < sessionStart.current - 30_000 && o.trigger);
+      const pending = openOrdersRef.current.filter((o) => o.orderType === "GTT" && o.placedAtMs && (o.workingSince ?? watchedFrom(o)) < sessionStart.current - 30_000 && o.trigger);
       const bySymbol = new Map<string, OpenOrder[]>();
       for (const o of pending) {
         if (!isTradableId(o.symbol) || SYMBOL_MAP[o.symbol]?.type === "crypto") continue;
@@ -1244,7 +1263,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       for (const [symbol, orders] of bySymbol) {
         if (n++ >= GTT_CATCHUP_SYMBOLS) break; // the rest wait for the next visit
         if (n > 1) await new Promise((r) => setTimeout(r, 1000));
-        const earliest = Math.min(...orders.map((o) => o.workingSince ?? (o.placedAtMs as number)));
+        const earliest = Math.min(...orders.map((o) => o.workingSince ?? watchedFrom(o)));
         const win = catchUpWindow(earliest, Date.now());
         if (!win) continue;
         try {
@@ -1278,7 +1297,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
             for (const peer of pairPeers(openOrdersRef.current, o)) firedOrders.current.add(peer.id);
             fillOrder(o.symbol, o.side, o.qty, d.price, "GTT", { simulated: true, date, time });
             setOpenOrders((c2) => c2.filter((x) => x.id !== o.id));
-            notify(`${stopLabel(o)} filled (simulated): ${o.side} ${o.qty} ${o.symbol} @ ${fmt(d.price, type)}. ${d.note[0].toUpperCase()}${d.note.slice(1)} in the ${time} candle on ${date} (trigger ${fmt(o.limitPrice, type)}${o.stopLimit != null ? `, limit ${fmt(o.stopLimit, type)}` : ""}). Zestoxx cannot watch prices while it is closed, so this fill is worked out from the candles.`);
+            notify(`${stopLabel(o)} filled (simulated): ${o.side} ${o.qty} ${o.symbol} @ ${fmt(d.price, type)}. ${d.note[0].toUpperCase()}${d.note.slice(1)} in the ${time} candle on ${date} (trigger ${fmt(o.limitPrice, type)}${o.stopLimit != null ? `, limit ${fmt(o.stopLimit, type)}` : ""}). Zestoxx cannot watch prices while it is closed, so this fill is worked out from the candles.${o.trail ? " A trailing stop moves only while Zestoxx is open, so it stayed at its last level while you were away." : ""}`);
             cancelPeersRef.current(o, stopLabel(o));
           }
         } catch {

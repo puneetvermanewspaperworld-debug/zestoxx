@@ -56,7 +56,7 @@ export function buildTradeLines(i: TradeLineInput): TradeLine[] {
     const p = num(o.limitPrice);
     const side = o.side === "buy" ? "Buy" : "Sell";
     if (o.orderType === "GTT") {
-      if (isStop(o)) out.push({ id: `o-${o.id}`, kind: "stop", price: o.limitPrice, label: `${stopLabel(o)} ${p}`, short: `SL ${p}`, orderId: o.id });
+      if (isStop(o)) out.push({ id: `o-${o.id}`, kind: "stop", price: o.limitPrice, label: `${stopLabel(o)} ${p}${o.trail ? " · trailing" : ""}`, short: `SL ${p}${o.trail ? " · trailing" : ""}`, orderId: o.id });
       else if (isTarget(o)) out.push({ id: `o-${o.id}`, kind: "target", price: o.limitPrice, label: `${stopLabel(o)} ${p}`, short: `Tgt ${p}`, orderId: o.id });
       else out.push({ id: `o-${o.id}`, kind: "gtt", price: o.limitPrice, label: `${stopLabel(o)} ${p}`, short: `GTT ${p}`, orderId: o.id });
     } else {
