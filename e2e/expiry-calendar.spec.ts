@@ -10,7 +10,7 @@ import { gotoHydrated, hydrated } from "./hydrate";
 const row = (id: string, name: string, kind: "index" | "stock", lot: number | null, expiries: string[] | null) => ({ id, name, kind, lot, expiries });
 const ROWS = [
   row("NIFTY", "Nifty", "index", 65, ["2026-11-09", "2026-11-17", "2026-11-23", "2026-12-01", "2026-12-08"]),
-  row("BANKNIFTY", "Bank Nifty", "index", 30, ["2026-11-24", "2026-12-29", "2027-01-26"]),
+  row("BANKNIFTY", "Bank Nifty", "index", 30, ["2026-11-24", "2026-12-29", "2027-01-27"]),
   row("SENSEX", "Sensex", "index", 20, ["2026-11-12", "2026-11-19", "2026-11-26"]),
   row("RELIANCE", "Reliance", "stock", 500, ["2026-11-24", "2026-12-29"]),
   row("SBIN", "SBI", "stock", null, null),
@@ -79,24 +79,47 @@ test.describe("on a phone", () => {
     await expect(past.getByTestId("cal-day-2026-02-15")).toContainText("Falls on a Sunday: no weekday is lost");
   });
 
-  test("the page says which year the holiday list covers, and when it was checked", async ({ page }) => {
+  test("the 2027 holidays follow the 2026 ones, with their year, and the Muhurat day says its timings are not announced", async ({ page }) => {
     await open(page);
-    await expect(page.getByTestId("cal-coverage")).toContainText("list for 2026");
-    await expect(page.getByTestId("cal-coverage")).toContainText("7 Nov 2026");
+    const up = page.getByTestId("cal-upcoming");
+    await expect(up.getByTestId("cal-day-2027-01-26")).toContainText("Tue 26 Jan 2027");
+    await expect(up.getByTestId("cal-day-2027-01-26")).toContainText("Republic Day");
+    await expect(up.getByTestId("cal-day-2027-03-06")).toContainText("Falls on a Saturday: no weekday is lost");
+    await expect(up.getByTestId("cal-day-2026-12-25")).toContainText("Fri 25 Dec");
+    await expect(up.locator('[data-testid^="cal-day-2027-"]')).toHaveCount(19);
+    const muhurat = up.getByTestId("cal-day-2027-10-29");
+    await expect(muhurat).toContainText("Diwali Laxmi Pujan");
+    await expect(muhurat.getByTestId("cal-note")).toContainText("timings have not been announced yet");
+    await expect(muhurat).not.toContainText("Special session");
+    await expect(page.getByTestId("cal-past").locator("summary")).toContainText("Earlier this year (16)");
+  });
+
+  test("an expiry in 2027 is checked against the 2027 list: the Tuesday before Republic Day moves to the Monday", async ({ page }) => {
+    await open(page, "2026-12-30", [row("NIFTY", "Nifty", "index", 65, ["2027-01-05", "2027-01-12", "2027-01-19", "2027-01-25"])]);
+    const nifty = page.getByTestId("cal-row-NIFTY");
+    await expect(nifty.getByTestId("cal-next")).toContainText("Tue 5 Jan 2027");
+    await expect(nifty.getByTestId("cal-then")).toHaveText(["Tue 12 Jan 2027", "Tue 19 Jan 2027", "Mon 25 Jan 2027 · moved"]);
+    await expect(nifty).toContainText("moved from Tue 26 Jan: Republic Day");
+  });
+
+  test("the page says which years the holiday list covers, and when it was checked", async ({ page }) => {
+    await open(page);
+    await expect(page.getByTestId("cal-coverage")).toContainText("list for 2026 and 2027");
+    await expect(page.getByTestId("cal-coverage")).toContainText("26 Dec 2026");
     await expect(page.getByTestId("cal-coverage")).toContainText("Dates in other years are not listed");
   });
 
   test("in a year the list does not cover, no holiday is shown as upcoming and the page says why", async ({ page }) => {
-    await open(page, "2027-01-04", [row("NIFTY", "Nifty", "index", 65, ["2027-01-05", "2027-01-12", "2027-01-19", "2027-01-26"])]);
+    await open(page, "2028-01-03", [row("NIFTY", "Nifty", "index", 65, ["2028-01-04", "2028-01-11", "2028-01-18", "2028-01-25"])]);
     await expect(page.getByTestId("cal-none-upcoming")).toContainText("does not cover this year");
-    await expect(page.getByTestId("cal-coverage")).toContainText("outside that year");
-    await expect(page.getByTestId("cal-row-NIFTY").getByTestId("cal-next")).toContainText("Tue 5 Jan");
+    await expect(page.getByTestId("cal-coverage")).toContainText("outside those years");
+    await expect(page.getByTestId("cal-row-NIFTY").getByTestId("cal-next")).toContainText("Tue 4 Jan");
     await expect(page.getByTestId("cal-moved")).toHaveCount(0);
   });
 
   test("an expiry in the next year shows its year, and is not checked against a holiday list that does not cover it", async ({ page }) => {
-    await open(page, "2026-12-30", [row("NIFTY", "Nifty", "index", 65, ["2027-01-05", "2027-01-12", "2027-01-19"])]);
-    await expect(page.getByTestId("cal-row-NIFTY").getByTestId("cal-next")).toContainText("Tue 5 Jan 2027");
+    await open(page, "2027-12-30", [row("NIFTY", "Nifty", "index", 65, ["2028-01-04", "2028-01-11", "2028-01-18"])]);
+    await expect(page.getByTestId("cal-row-NIFTY").getByTestId("cal-next")).toContainText("Tue 4 Jan 2028");
     await expect(page.getByTestId("cal-moved")).toHaveCount(0);
     await expect(page.getByTestId("cal-onholiday")).toHaveCount(0);
   });

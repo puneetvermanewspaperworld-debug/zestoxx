@@ -1,4 +1,4 @@
-import { CALENDAR, HOLIDAYS, SPECIAL_SESSIONS, calendarCovers, previousTradingDay } from "./market-calendar";
+import { CALENDAR, HOLIDAYS, MUHURAT_PENDING, SPECIAL_SESSIONS, calendarCovers, calendarYearsText, previousTradingDay } from "./market-calendar";
 
 /**
  * The expiry and holiday calendar. Two sources, never mixed up:
@@ -6,7 +6,7 @@ import { CALENDAR, HOLIDAYS, SPECIAL_SESSIONS, calendarCovers, previousTradingDa
  *   - expiry dates come from the exchange's contract list through Upstox (lib/upstox.ts fetchOptionExpiries). They are never worked out by a
  *     rule here: when the feed has none, the page says so;
  *   - holidays and special sessions come from lib/market-calendar.ts, the same table the market-hours code uses. It covers one year
- *     (CALENDAR.year), and says so on the page rather than guessing the next.
+ *     (CALENDAR.years), and says so on the page rather than guessing the next.
  *
  * The one thing derived from both is a "moved" flag: an expiry that falls on a different weekday from the series' usual one, on the day before a
  * holiday that sits on that usual weekday. It is flagged only when both halves are in the data, so a date that merely differs from the usual
@@ -91,11 +91,13 @@ export interface CalendarEntry {
   hours: string | null;
   /** a holiday that falls on a Saturday or Sunday changes nothing on a weekday */
   weekend: boolean;
+  /** something the exchange has said about the day that is not yet in the table (a Muhurat session whose timings are not announced), or null */
+  note: string | null;
 }
 
 const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-/** Every listed holiday and special session of the calendar's year, soonest first. A special session on a holiday is one entry, "special", named for the holiday. */
+/** Every listed holiday and special session of the calendar's years, soonest first. A special session on a holiday is one entry, "special", named for the holiday. */
 export function calendarEntries(): CalendarEntry[] {
   const dates = new Set([...Object.keys(HOLIDAYS), ...Object.keys(SPECIAL_SESSIONS)]);
   return [...dates].sort().map((date) => {
@@ -108,13 +110,18 @@ export function calendarEntries(): CalendarEntry[] {
       name: sp ? (HOLIDAYS[date] ? `${HOLIDAYS[date]}: ${sp.label}` : sp.label) : HOLIDAYS[date],
       hours: sp ? `${hhmm(sp.open)}–${hhmm(sp.close)}` : null,
       weekend: wd === 0 || wd === 6,
+      note: MUHURAT_PENDING[date] ?? null,
     };
   });
 }
 
-/** The entries split at today: what is still to come, and what has passed this year. */
+/**
+ * The entries split at today: what is still to come (in any year the table covers), and what has passed this year. Days of an earlier year are in
+ * neither, so "earlier this year" stays true.
+ */
 export function splitEntries(entries: CalendarEntry[], today: string): { upcoming: CalendarEntry[]; past: CalendarEntry[] } {
-  return { upcoming: entries.filter((e) => e.date >= today), past: entries.filter((e) => e.date < today) };
+  const year = today.slice(0, 4);
+  return { upcoming: entries.filter((e) => e.date >= today), past: entries.filter((e) => e.date < today && e.date.startsWith(`${year}-`)) };
 }
 
 export interface CoverageNote {
@@ -126,11 +133,11 @@ export interface CoverageNote {
 /** What the holiday list can and cannot say, in words for the page. */
 export function coverageNote(today: string): CoverageNote {
   const coversToday = calendarCovers(today);
-  const base = `Holidays and special sessions are the exchange's list for ${CALENDAR.year}, last checked against it on ${fmtDay(CALENDAR.verifiedOn, true)}.`;
+  const base = `Holidays and special sessions are the exchange's list for ${calendarYearsText()}, last checked against it on ${fmtDay(CALENDAR.verifiedOn, true)}.`;
   return {
     coversToday,
     text: coversToday
       ? `${base} Dates in other years are not listed: for those the page cannot say whether a day is a holiday, and it does not guess.`
-      : `${base} Today is outside that year, so no holidays are shown as upcoming and no expiry can be checked against a holiday.`,
+      : `${base} Today is outside those years, so no holidays are shown as upcoming and no expiry can be checked against a holiday.`,
   };
 }

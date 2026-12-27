@@ -35,7 +35,7 @@ import { expiresToday, quoteFromSnapshot, snapshotForward, type FnoSource } from
 import { resolveValuation, whyManual } from "@/lib/indexpe/valuation";
 import type { IndexPE } from "@/lib/indexpe/types";
 import { buildMarket, feedMoved, freezeReducer, initialFreeze, pricedAtText, snapKey, spotNote, spotNoteText, type Overrides, type PriceMode } from "@/lib/fno/freeze";
-import { CALENDAR } from "@/lib/market-calendar";
+import { CALENDAR, calendarYearsText } from "@/lib/market-calendar";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 import { compareStrikes } from "@/lib/fno/strikes";
 import { fmtIsoDate } from "@/lib/helpers";
@@ -571,8 +571,8 @@ export default function FnoView() {
             <p>
               These are model estimates for learning, not advice. Margin isn’t included, and Zestoxx does not place orders — check everything in
               your broker before you trade. Charges use rates verified on <b>{fmtIsoDate(RATES.verifiedOn)}</b> (STT, exchange fees, SEBI fee,
-              stamp duty and GST change from time to time). The exchange holiday calendar ({CALENDAR.year}, NSE equity derivatives, including the
-              Diwali Muhurat session) was verified on <b>{fmtIsoDate(CALENDAR.verifiedOn)}</b>; for dates outside {CALENDAR.year} only weekday hours are known.
+              stamp duty and GST change from time to time). The exchange holiday calendar ({calendarYearsText()}, NSE equity derivatives, including the
+              Diwali Muhurat session) was verified on <b>{fmtIsoDate(CALENDAR.verifiedOn)}</b>; for dates outside {calendarYearsText()} only weekday hours are known.
             </p>
           </footer>
         </>

@@ -7,23 +7,37 @@
  *   - Holidays: NSE trading-holiday list for the Equity Derivatives (F&O) segment
  *       https://www.nseindia.com/resources/exchange-communication-holidays
  *       (the data behind it: https://www.nseindia.com/api/holiday-master?type=trading, segment "FO")
- *   - Muhurat session: NSE circular NSE/FAOP/76940 (19 Oct 2026), "Muhurat Trading session on account
+ *   - 2027 holidays: NSE circular NSE/FAOP/78112 (22 Dec 2026, "Trading holidays for the calendar year 2027",
+ *       Futures & Options department), cross-checked against the equity-segment circular NSE/CMTR/78111 of the
+ *       same date (identical list). NSE's holiday-master API did not carry 2027 yet on 26 Dec 2026, so 2027 comes
+ *       from the circular alone; `npm run check:holidays` says so and compares 2026 only until the API lists 2027.
+ *   - Muhurat session 2026: NSE circular NSE/FAOP/76940 (19 Oct 2026), "Muhurat Trading session on account
  *       of Diwali": pre-open 14:05–14:20, normal market 14:20–15:40 on Sunday 8 Nov 2026.
  *       (The holiday list marks 8 Nov with an asterisk — "Diwali Laxmi Pujan*" — meaning special timings.)
+ *   - Muhurat session 2027: the 2027 circular says Muhurat trading will be held on Friday 29 Oct 2027 and that its
+ *       timings "shall be notified subsequently". They are NOT known yet, so that day is a plain holiday here
+ *       (MUHURAT_PENDING below says so on the calendar page). When NSE notifies the timings, add them to
+ *       SPECIAL_SESSIONS and delete the MUHURAT_PENDING entry.
  *
  * `npm run check:holidays` diffs this table against NSE's live list.
  *
- * Coverage is 2026 only. For a date in another year the helper falls back to plain weekday hours and
- * `calendarCovers()` says so, so the UI can admit it doesn't know that year's holidays.
+ * Coverage is the years in CALENDAR.years (2026 and 2027). For a date in another year the helper falls back to
+ * plain weekday hours and `calendarCovers()` says so, so the UI can admit it doesn't know that year's holidays.
  */
 
 export const CALENDAR = {
-  year: 2026,
-  /** the date this table was last checked against NSE's published list and circular */
-  verifiedOn: "2026-11-07",
+  /** the years this table lists; a date in any other year is outside it */
+  years: [2026, 2027],
+  /** the date this table was last checked against NSE's published list and circulars */
+  verifiedOn: "2026-12-26",
   sourceUrl: "https://www.nseindia.com/resources/exchange-communication-holidays",
   muhuratCircular: "NSE/FAOP/76940",
+  /** where the 2027 holidays come from (NSE's holiday-master API did not list 2027 when this was checked) */
+  circular2027: "NSE/FAOP/78112",
 } as const;
+
+/** "2026", or "2026 and 2027": the years the table covers, in words for the page */
+export const calendarYearsText = (): string => CALENDAR.years.join(" and ");
 
 /** Trading holidays, Equity Derivatives segment. Some fall on weekends; they're listed because NSE lists them. */
 export const HOLIDAYS: Record<string, string> = {
@@ -47,6 +61,34 @@ export const HOLIDAYS: Record<string, string> = {
   "2026-11-10": "Diwali-Balipratipada",
   "2026-11-24": "Prakash Gurpurb Sri Guru Nanak Dev",
   "2026-12-25": "Christmas",
+  // 2027: NSE/FAOP/78112 (22 Dec 2026). The first ten fall on weekdays; the rest fall on a Saturday or Sunday.
+  "2027-01-26": "Republic Day",
+  "2027-03-10": "Id-Ul-Fitr (Ramadan Eid)",
+  "2027-03-22": "Holi",
+  "2027-03-26": "Good Friday",
+  "2027-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+  "2027-04-15": "Shri Ram Navami",
+  "2027-04-19": "Shri Mahavir Jayanti",
+  "2027-05-17": "Bakri Id",
+  "2027-06-16": "Muharram",
+  "2027-10-29": "Diwali Laxmi Pujan",
+  "2027-03-06": "Mahashivratri",
+  "2027-05-01": "Maharashtra Day",
+  "2027-08-15": "Independence Day",
+  "2027-09-04": "Ganesh Chaturthi",
+  "2027-10-02": "Mahatma Gandhi Jayanti",
+  "2027-10-09": "Dussehra",
+  "2027-10-30": "Diwali-Balipratipada",
+  "2027-11-14": "Prakash Gurpurb Sri Guru Nanak Dev",
+  "2027-12-25": "Christmas",
+};
+
+/**
+ * Special sessions that NSE has said will be held but whose timings it has not notified yet. Such a day is a holiday in
+ * HOLIDAYS and has no entry in SPECIAL_SESSIONS (no hours are invented); the calendar page shows this text beside it.
+ */
+export const MUHURAT_PENDING: Record<string, string> = {
+  "2027-10-29": "NSE says Muhurat trading will be held this day; the timings have not been announced yet (circular NSE/FAOP/78112)",
 };
 
 export interface SessionWindow {
@@ -86,7 +128,7 @@ const weekdayOf = (date: string): number => new Date(`${date}T00:00:00Z`).getUTC
 const shift = (date: string, days: number): string => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
 /** Whether the table knows this date's year. Outside it the helper falls back to weekday hours only. */
-export const calendarCovers = (date: string): boolean => date.startsWith(`${CALENDAR.year}-`);
+export const calendarCovers = (date: string): boolean => (CALENDAR.years as readonly number[]).includes(Number(date.slice(0, 4)));
 
 /* ---------------------------------------------------------------- sessions -- */
 
