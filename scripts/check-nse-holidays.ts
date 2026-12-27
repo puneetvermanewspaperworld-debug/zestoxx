@@ -7,6 +7,9 @@
  * if anything does. After fixing the table, bump CALENDAR.verifiedOn. NSE's site sometimes blocks
  * automated requests (cloud IPs especially); if so, run it from your own machine.
  *
+ * NSE's API lists only the year in force. A year of our table that it does not list yet (2027 until NSE adds it) is reported as
+ * "not on NSE's list yet", not as an error: compare that year by hand with the circular named in CALENDAR.circular2027.
+ *
  * The Muhurat session isn't in NSE's holiday list (only an asterisk on the date) — its timings come
  * from the circular named in CALENDAR.muhuratCircular, so check that by hand.
  */
@@ -33,14 +36,19 @@ async function main() {
     nse.set(`${y}-${MONTHS[m]}-${d}`, r.description.replace(/\*+$/, "").trim());
   }
 
-  const missing = [...nse].filter(([d]) => d.startsWith(`${CALENDAR.year}-`) && !(d in HOLIDAYS));
-  const extra = Object.keys(HOLIDAYS).filter((d) => !nse.has(d));
+  // only the years NSE's API actually lists are compared; the others are said to be unchecked
+  const nseYears = new Set([...nse.keys()].map((d) => d.slice(0, 4)));
+  const listed = (d: string) => nseYears.has(d.slice(0, 4));
+  const unchecked = [...new Set(Object.keys(HOLIDAYS).filter((d) => !listed(d)).map((d) => d.slice(0, 4)))];
+  const missing = [...nse].filter(([d]) => (CALENDAR.years as readonly number[]).includes(Number(d.slice(0, 4))) && !(d in HOLIDAYS));
+  const extra = Object.keys(HOLIDAYS).filter((d) => listed(d) && !nse.has(d));
   const renamed = Object.entries(HOLIDAYS).filter(([d, name]) => nse.has(d) && nse.get(d) !== name);
 
   console.log(`NSE lists ${nse.size} F&O holidays; our table has ${Object.keys(HOLIDAYS).length} (verified ${CALENDAR.verifiedOn}).`);
   for (const [d, n] of missing) console.log(`  MISSING from our table: ${d}  ${n}`);
   for (const d of extra) console.log(`  NOT on NSE's list:      ${d}  ${HOLIDAYS[d]}`);
   for (const [d, n] of renamed) console.log(`  name differs:           ${d}  ours "${n}"  NSE "${nse.get(d)}"`);
+  for (const y of unchecked) console.log(`  ${y}: NSE's list has no ${y} yet, so it was NOT compared. Check it by hand against the circular ${y === "2027" ? CALENDAR.circular2027 : "NSE published"} (${Object.keys(HOLIDAYS).filter((d) => d.startsWith(y)).length} dates in our table).`);
   if (!missing.length && !extra.length && !renamed.length) console.log("  identical.");
   process.exit(missing.length || extra.length || renamed.length ? 1 : 0);
 }

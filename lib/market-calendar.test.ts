@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {
   CALENDAR,
   HOLIDAYS,
+  MUHURAT_PENDING,
   SPECIAL_SESSIONS,
   calendarCovers,
+  calendarYearsText,
   isMarketOpen,
   isTradingDay,
   lastCloseTime,
@@ -26,14 +28,25 @@ const NSE_WEEKDAYS: [string, string][] = [
   ["2026-04-14", "Tuesday"], ["2026-05-01", "Friday"], ["2026-05-28", "Thursday"], ["2026-06-26", "Friday"],
   ["2026-08-15", "Saturday"], ["2026-09-14", "Monday"], ["2026-10-02", "Friday"], ["2026-10-20", "Tuesday"],
   ["2026-11-08", "Sunday"], ["2026-11-10", "Tuesday"], ["2026-11-24", "Tuesday"], ["2026-12-25", "Friday"],
+  // 2027: the weekday NSE prints in circular NSE/FAOP/78112 (22 Dec 2026), saved 2026-12-26
+  ["2027-01-26", "Tuesday"], ["2027-03-06", "Saturday"], ["2027-03-10", "Wednesday"], ["2027-03-22", "Monday"],
+  ["2027-03-26", "Friday"], ["2027-04-14", "Wednesday"], ["2027-04-15", "Thursday"], ["2027-04-19", "Monday"],
+  ["2027-05-01", "Saturday"], ["2027-05-17", "Monday"], ["2027-06-16", "Wednesday"], ["2027-08-15", "Sunday"],
+  ["2027-09-04", "Saturday"], ["2027-10-02", "Saturday"], ["2027-10-09", "Saturday"], ["2027-10-29", "Friday"],
+  ["2027-10-30", "Saturday"], ["2027-11-14", "Sunday"], ["2027-12-25", "Saturday"],
 ];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 describe("holiday table", () => {
-  it("has NSE's 20 equity-derivatives holidays for 2026", () => assert.equal(Object.keys(HOLIDAYS).length, 20));
-  it("every date is in 2026 and the keys are real calendar dates", () => {
+  it("has NSE's 20 equity-derivatives holidays for 2026 and its 19 for 2027", () => {
+    assert.equal(Object.keys(HOLIDAYS).filter((d) => d.startsWith("2026-")).length, 20);
+    assert.equal(Object.keys(HOLIDAYS).filter((d) => d.startsWith("2027-")).length, 19);
+    assert.equal(Object.keys(HOLIDAYS).length, 39);
+  });
+  it("every date is in a covered year and the keys are real calendar dates", () => {
     for (const d of Object.keys(HOLIDAYS)) {
-      assert.match(d, /^2026-\d{2}-\d{2}$/);
+      assert.match(d, /^(2026|2027)-\d{2}-\d{2}$/);
+      assert.equal(calendarCovers(d), true, d);
       assert.equal(new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10), d, `${d} isn't a valid date`);
     }
   });
@@ -43,7 +56,8 @@ describe("holiday table", () => {
   });
   it("carries a verified-on date", () => {
     assert.match(CALENDAR.verifiedOn, /^\d{4}-\d{2}-\d{2}$/);
-    assert.equal(CALENDAR.year, 2026);
+    assert.deepEqual([...CALENDAR.years], [2026, 2027]);
+    assert.equal(calendarYearsText(), "2026 and 2027");
   });
 });
 
@@ -170,13 +184,51 @@ describe("the last close (what delayed prices belong to)", () => {
   });
 });
 
-describe("dates outside the calendar's year", () => {
+describe("2027 (NSE circular NSE/FAOP/78112)", () => {
+  it("is covered, with its own holidays", () => {
+    assert.equal(calendarCovers("2027-01-04"), true);
+    assert.equal(calendarCovers("2027-12-31"), true);
+    const s = marketStatus(at("2027-01-26T11:00:00+05:30"));
+    assert.equal(s.open, false);
+    assert.equal(s.kind, "holiday");
+    assert.equal(s.label, "Closed — Republic Day");
+    assert.equal(s.calendarCovered, true);
+  });
+  it("an ordinary 2027 weekday trades; the day after a holiday trades", () => {
+    assert.equal(isMarketOpen(at("2027-01-04T10:00:00+05:30")), true);
+    assert.equal(isMarketOpen(at("2027-01-27T10:00:00+05:30")), true);
+    assert.equal(isMarketOpen(at("2027-03-11T10:00:00+05:30")), true);
+  });
+  it("a weekday holiday is shut all day, and the next trading day skips it (Good Friday 26 Mar → Mon 29 Mar)", () => {
+    assert.equal(isTradingDay("2027-03-26"), false);
+    assert.equal(nextTradingDay("2027-03-25"), "2027-03-29");
+    assert.equal(previousTradingDay("2027-03-29"), "2027-03-25");
+  });
+  it("a holiday on a weekend changes nothing on a weekday (Christmas, Sat 25 Dec)", () => {
+    assert.equal(isTradingDay("2027-12-24"), true);
+    assert.equal(isTradingDay("2027-12-27"), true);
+  });
+  it("Diwali Laxmi Pujan (Fri 29 Oct) is a plain holiday: NSE has not notified the Muhurat timings, so none are invented", () => {
+    assert.equal(HOLIDAYS["2027-10-29"], "Diwali Laxmi Pujan");
+    assert.equal(SPECIAL_SESSIONS["2027-10-29" as keyof typeof SPECIAL_SESSIONS], undefined);
+    assert.equal(isMarketOpen(at("2027-10-29T14:30:00+05:30")), false);
+    assert.match(MUHURAT_PENDING["2027-10-29"], /not been announced/);
+    // every pending entry is a listed holiday with no session (when the timings arrive, the entry goes)
+    for (const d of Object.keys(MUHURAT_PENDING)) {
+      assert.ok(HOLIDAYS[d], d);
+      assert.equal(SPECIAL_SESSIONS[d as keyof typeof SPECIAL_SESSIONS], undefined, d);
+    }
+  });
+});
+
+describe("dates outside the calendar's years", () => {
   it("says it doesn't know, and falls back to weekday hours", () => {
-    assert.equal(calendarCovers("2027-01-04"), false);
+    assert.equal(calendarCovers("2028-01-03"), false);
+    assert.equal(calendarCovers("2025-12-31"), false);
     assert.equal(calendarCovers("2026-12-31"), true);
-    const s = marketStatus(at("2027-01-04T10:00:00+05:30"));
+    const s = marketStatus(at("2028-01-03T10:00:00+05:30"));
     assert.equal(s.open, true);
     assert.equal(s.calendarCovered, false);
-    assert.equal(isMarketOpen(at("2027-01-02T10:00:00+05:30")), false); // a Saturday
+    assert.equal(isMarketOpen(at("2028-01-01T10:00:00+05:30")), false); // a Saturday
   });
 });

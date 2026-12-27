@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { annotateExpiries, calendarEntries, coverageNote, fmtAway, fmtDay, splitEntries, usualWeekday } from "./expiry-calendar";
-import { HOLIDAYS, SPECIAL_SESSIONS } from "./market-calendar";
+import { CALENDAR, HOLIDAYS, SPECIAL_SESSIONS } from "./market-calendar";
 
 // Nifty's weekly expiries as the feed would give them on Mon 2 Nov 2026. Tue 10 Nov (Diwali-Balipratipada) and Tue 24 Nov (Guru Nanak) are holidays,
 // so the feed has the Mondays before them.
@@ -46,9 +46,15 @@ describe("annotateExpiries", () => {
     assert.equal(r[1].onHoliday, "Dussehra");
     assert.equal(r[0].onHoliday, null);
   });
-  it("does not claim holidays outside the year the list covers", () => {
-    const r = annotateExpiries(["2027-01-05", "2027-01-12", "2027-01-19"], "2026-12-30");
+  it("does not claim holidays outside the years the list covers", () => {
+    const r = annotateExpiries(["2028-01-04", "2028-01-11", "2028-01-18"], "2027-12-30");
     assert.deepEqual(r.map((x) => [x.movedFrom, x.onHoliday]), [[null, null], [null, null], [null, null]]);
+  });
+  it("knows 2027: a feed date on Republic Day is flagged, and the Tuesday expiry moves to the Monday before it", () => {
+    const r = annotateExpiries(["2027-01-12", "2027-01-19", "2027-01-25", "2027-02-02"], "2027-01-04");
+    assert.equal(r[2].movedFrom?.date, "2027-01-26");
+    assert.equal(r[2].movedFrom?.holiday, "Republic Day");
+    assert.equal(annotateExpiries(["2027-01-26"], "2027-01-04")[0].onHoliday, "Republic Day");
   });
   it("works without a usual weekday: no moves are claimed from two dates", () => {
     const r = annotateExpiries(["2026-11-09", "2026-11-17"], "2026-11-02");
@@ -76,11 +82,31 @@ describe("calendarEntries", () => {
     assert.equal(entries.find((e) => e.date === "2026-04-03")!.weekend, false); // Friday
   });
   it("splits at today: a day that is today is still upcoming", () => {
+    const y26 = entries.filter((e) => e.date.startsWith("2026-")).length;
+    const y27 = entries.length - y26;
     const s = splitEntries(entries, "2026-12-05");
-    assert.deepEqual(s.upcoming.map((e) => e.date), ["2026-12-25"]);
-    assert.equal(s.past.length, entries.length - 1);
-    assert.equal(splitEntries(entries, "2026-12-25").upcoming.length, 1);
-    assert.equal(splitEntries(entries, "2027-01-04").upcoming.length, 0);
+    assert.equal(s.upcoming[0].date, "2026-12-25");
+    assert.equal(s.upcoming.length, 1 + y27);
+    assert.equal(s.past.length, y26 - 1);
+    assert.equal(splitEntries(entries, "2026-12-25").upcoming.length, 1 + y27);
+    assert.equal(splitEntries(entries, "2026-12-26").upcoming.length, y27);
+    assert.equal(splitEntries(entries, "2028-01-04").upcoming.length, 0);
+  });
+  it("shows 2027 as upcoming from 2026, and \"earlier this year\" holds only this year's days", () => {
+    const s = splitEntries(entries, "2026-12-05");
+    assert.deepEqual(s.upcoming.map((e) => e.date), ["2026-12-25", ...Object.keys(HOLIDAYS).filter((d) => d.startsWith("2027-")).sort()]);
+    assert.ok(s.past.every((e) => e.date.startsWith("2026-")));
+    const t = splitEntries(entries, "2027-04-01");
+    assert.ok(t.past.every((e) => e.date.startsWith("2027-")), "2026 days are not \"earlier this year\" in 2027");
+    assert.equal(t.past.length, 5); // 26 Jan, 6 Mar, 10 Mar, 22 Mar, 26 Mar; the next is 14 Apr
+    assert.equal(t.upcoming[0].date, "2027-04-14");
+  });
+  it("carries the Muhurat 2027 note on 29 Oct 2027 only, with no hours", () => {
+    const m = entries.find((e) => e.date === "2027-10-29")!;
+    assert.equal(m.kind, "holiday");
+    assert.equal(m.hours, null);
+    assert.match(m.note ?? "", /not been announced/);
+    assert.deepEqual(entries.filter((e) => e.note).map((e) => e.date), ["2027-10-29"]);
   });
 });
 
@@ -88,13 +114,14 @@ describe("coverageNote", () => {
   it("states the year the list covers and when it was last checked", () => {
     const n = coverageNote("2026-12-05");
     assert.equal(n.coversToday, true);
-    assert.match(n.text, /2026/);
-    assert.match(n.text, /7 Nov 2026/);
+    assert.match(n.text, /list for 2026 and 2027/);
+    assert.match(n.text, new RegExp(fmtDay(CALENDAR.verifiedOn, true)));
   });
   it("says so when today is outside that year", () => {
-    const n = coverageNote("2027-01-04");
+    const n = coverageNote("2028-01-04");
     assert.equal(n.coversToday, false);
-    assert.match(n.text, /outside that year/);
+    assert.match(n.text, /outside those years/);
+    assert.equal(coverageNote("2027-01-04").coversToday, true);
   });
 });
 

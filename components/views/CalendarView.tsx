@@ -8,7 +8,7 @@ import { istParts } from "@/lib/market-calendar";
 /**
  * Expiry and holiday calendar. The expiry dates are the exchange's own, read through Upstox (/api/expiry-calendar), never worked out here:
  * an underlying the feed has nothing for says so. Holidays and special sessions are the table the market-hours code uses
- * (lib/market-calendar.ts), for the one year it covers. A date is marked "moved" only when it sits on the day before a listed holiday on the
+ * (lib/market-calendar.ts), for the years it covers. A date is marked "moved" only when it sits on the day before a listed holiday on the
  * series' usual weekday (lib/expiry-calendar.ts).
  */
 
@@ -107,9 +107,10 @@ function UnderlyingCard({ row, today }: { row: Row; today: string }) {
 function EntryRow({ e, today }: { e: CalendarEntry; today: string }) {
   return (
     <li data-testid={`cal-day-${e.date}`} className="flex items-start gap-3 border-b border-slate-100 py-2 last:border-b-0">
-      <div className="w-[88px] shrink-0 font-mono text-[13px] text-slate-900">{fmtDay(e.date)}</div>
+      <div className="w-[104px] shrink-0 font-mono text-[13px] text-slate-900">{fmtDay(e.date, !e.date.startsWith(today.slice(0, 4)))}</div>
       <div className="min-w-0 flex-1 text-[13px] text-slate-700">
         {e.name}
+        {e.note && <div data-testid="cal-note" className="text-[12px] text-amber-800">{e.note}</div>}
         <div className="text-[12px] text-slate-500">
           {e.kind === "special" ? `Special session ${e.hours} IST` : e.weekend ? `Falls on a ${e.weekday}: no weekday is lost` : "Exchange closed"}
           {e.date === today && " · today"}
@@ -205,7 +206,7 @@ export default function CalendarView() {
             </ul>
           ) : (
             <p data-testid="cal-none-upcoming" className="mt-1 text-[13px] text-slate-600">
-              {note.coversToday ? "No more holidays are listed for this year." : "None to show: the holiday list does not cover this year."}
+              {note.coversToday ? "No more holidays are listed." : "None to show: the holiday list does not cover this year."}
             </p>
           )}
           {split.past.length > 0 && (

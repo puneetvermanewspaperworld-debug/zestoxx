@@ -7,7 +7,7 @@ import { useZestoxx } from "./ZestoxxProvider";
 import { usePrivacy } from "./usePrivacy";
 import { maskValue } from "@/lib/privacy";
 import { fmtINR } from "@/lib/helpers";
-import { CALENDAR } from "@/lib/market-calendar";
+import { CALENDAR, calendarYearsText } from "@/lib/market-calendar";
 import { fmtIsoDate } from "@/lib/helpers";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 import { useTheme } from "@/lib/theme/store";
@@ -36,7 +36,7 @@ export default function TopBar() {
         {market !== null && (
           <span
             className="flex items-center gap-2"
-            title={`NSE holiday calendar for ${CALENDAR.year}, verified ${fmtIsoDate(CALENDAR.verifiedOn)} (equity derivatives segment${market.calendarCovered ? "" : "; this date is outside the calendar, so only weekday hours are applied"}).`}
+            title={`NSE holiday calendar for ${calendarYearsText()}, verified ${fmtIsoDate(CALENDAR.verifiedOn)} (equity derivatives segment${market.calendarCovered ? "" : "; this date is outside the calendar, so only weekday hours are applied"}).`}
           >
             <span className={"h-1.5 w-1.5 rounded-full " + (market.open ? (market.kind === "special" ? "bg-amber-500" : "bg-emerald-500") : "bg-slate-400")} />
             {market.label}
