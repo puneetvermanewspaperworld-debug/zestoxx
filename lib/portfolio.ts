@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { journalMap, type Journal } from "@/lib/journal";
+import type { StopTrail } from "@/lib/types";
+import { parseTrail, validTrail } from "@/lib/trailing-stop";
 import { MAX_SIPS, ORDER_LOG_LIMIT, type OrderStatus, type OrderType, type SipFrequency, type SipStatus } from "@/lib/orders";
 import { MAX_LISTS, MAX_SYMBOLS_PER_LIST, PRIMARY_LIST, isWatchSymbol, type CustomList } from "@/lib/watchlists";
 
@@ -61,6 +63,8 @@ export interface PortfolioBlob {
     stopLimit?: number;
     pairId?: string;
     workingSince?: number;
+    /** a trailing stop-loss (lib/trailing-stop.ts), saved as JSON text */
+    trail?: StopTrail;
   }[];
   /** the guest's notes on symbols */
   notes?: Record<string, string>;
@@ -172,6 +176,7 @@ export async function loadPortfolio(userId: string): Promise<PortfolioBlob | nul
         stopLimit: o.stopLimit ?? undefined,
         pairId: o.pairId ?? undefined,
         workingSince: o.workingSince ?? undefined,
+        ...(parseTrail(o.trail) ? { trail: parseTrail(o.trail) } : {}),
       })),
     notes,
     journal,
@@ -234,7 +239,9 @@ export async function savePortfolio(userId: string, blob: PortfolioBlob): Promis
       // a stop-loss limit is a sale below the trigger; a pair id is a short string; "working since" is a time
       (o.stopLimit == null || (o.orderType === "GTT" && o.side === "sell" && o.trigger === "below" && Number.isFinite(o.stopLimit) && o.stopLimit > 0 && o.stopLimit <= o.limitPrice)) &&
       (o.pairId == null || (typeof o.pairId === "string" && o.pairId.length >= 1 && o.pairId.length <= 40)) &&
-      (o.workingSince == null || (o.stopLimit != null && typeof o.workingSince === "number" && Number.isFinite(o.workingSince)))
+      (o.workingSince == null || (o.stopLimit != null && typeof o.workingSince === "number" && Number.isFinite(o.workingSince))) &&
+      // a trailing stop is a stop-loss at the market: no limit, and it carries its state
+      (o.trail == null || (o.orderType === "GTT" && o.side === "sell" && o.trigger === "below" && o.stopLimit == null && validTrail(o.trail)))
   );
   // a paper account keeps at most MAX_OPEN_GTT trigger orders open
   let gttKept = 0;
@@ -306,6 +313,8 @@ export async function savePortfolio(userId: string, blob: PortfolioBlob): Promis
           stopLimit: o.orderType === "GTT" ? (o.stopLimit ?? null) : null,
           pairId: o.orderType === "GTT" ? (o.pairId ?? null) : null,
           workingSince: o.orderType === "GTT" ? (o.workingSince ?? null) : null,
+          // only written when there is one, so an account with none never touches the column
+          ...(o.orderType === "GTT" && o.trail ? { trail: JSON.stringify(o.trail) } : {}),
         })),
         ...orderLog.map((o) => {
           const status = o.status === "cancelled" || o.status === "expired" ? o.status : "filled";

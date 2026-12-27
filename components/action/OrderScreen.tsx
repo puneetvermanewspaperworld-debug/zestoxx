@@ -10,6 +10,8 @@ import { exchangeOf } from "@/lib/actions";
 import { fmt, fmtINR, fmtIsoDate, istClock } from "@/lib/helpers";
 import { addDaysIso, gtdBounds } from "@/lib/orders";
 import { oversellError, reservedQty, stopLabel } from "@/lib/stops";
+import { DEFAULT_TICK, trailAmountText, trailError, trailLevel } from "@/lib/trailing-stop";
+import { useTickSize } from "@/lib/useTickSize";
 import { typeOf } from "@/lib/symbols";
 import { NO_RECENT_TRADES } from "@/lib/dynamic-symbols";
 import type { OrderResult } from "@/lib/order-check";
@@ -53,6 +55,10 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
   const [slText, setSlText] = useState("");
   const [tgText, setTgText] = useState("");
   const [stopLimitText, setStopLimitText] = useState("");
+  // a trailing stop-loss: no trigger is typed, it starts at the price now less the trail and then follows the price up
+  const [trailOn, setTrailOn] = useState(false);
+  const [trailBy, setTrailBy] = useState<"rupees" | "percent">("rupees");
+  const [trailText, setTrailText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<OrderResult | null>(null);
   const [exitDone, setExitDone] = useState<null | { lines: string[]; kind: "stoploss" | "target" }>(null);
@@ -70,10 +76,15 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
   const mode: Mode = exit ? (slOn ? "stoploss" : "target") : priceMode;
   const triggerText = slOn ? slText : tgText;
   const otherText = slOn && tgOn ? tgText : "";
-  const trigger = optionalPrice(triggerText);
+  const trailing = slOn && trailOn;
+  const trigger = trailing ? { value: null as number | null, bad: false } : optionalPrice(triggerText);
   const stopLimit = optionalPrice(stopLimitText);
+  const tick = useTickSize(symbol) ?? DEFAULT_TICK;
+  const trailAmount = optionalPrice(trailText);
+  // where a trailing stop-loss would start: the price now less the trail, rounded down to the tick (null while the trail or the price is not usable)
+  const trailStart = trailing && price != null && trailAmount.value != null && !trailError({ by: trailBy, amount: trailAmount.value, price, tick }) ? trailLevel({ by: trailBy, amount: trailAmount.value, tick }, price) : null;
   const other = optionalPrice(otherText);
-  const at = exit ? trigger.value : mode === "market" ? price : limit > 0 ? limit : null;
+  const at = exit ? (trailing ? trailStart : trigger.value) : mode === "market" ? price : limit > 0 ? limit : null;
   const required = qty != null && at != null ? qty * at : null;
   const noTrades = quoteStateOf(symbol) === "none";
   const verb = side === "buy" ? "Buy" : "Sell";
@@ -112,15 +123,19 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
     setError(null);
     if (qty == null) return setError("Enter a whole quantity of 1 or more.");
     if (exit) {
-      if (trigger.value == null) return setError(mode === "stoploss" ? "Enter a trigger price above 0." : "Enter a target price above 0.");
-      if (mode === "stoploss" && stopLimit.bad) return setError("Enter a limit price above 0, or leave it empty to sell at the market once triggered.");
+      if (trailing && mode === "stoploss") {
+        if (trailAmount.value == null) return setError(trailBy === "percent" ? "Enter how many percent to trail by, above 0." : "Enter how many rupees to trail by, above 0.");
+      } else if (trigger.value == null) return setError(mode === "stoploss" ? "Enter a trigger price above 0." : "Enter a target price above 0.");
+      if (mode === "stoploss" && !trailing && stopLimit.bad) return setError("Enter a limit price above 0, or leave it empty to sell at the market once triggered.");
       if (other.bad) return setError(`Enter a ${mode === "stoploss" ? "target" : "stop-loss"} price above 0, or leave it empty.`);
-      const stop = mode === "stoploss" ? { trigger: trigger.value, limit: stopLimit.value } : other.value != null ? { trigger: other.value, limit: null } : undefined;
-      const target = mode === "target" ? { trigger: trigger.value } : other.value != null ? { trigger: other.value } : undefined;
+      const stop: { trigger?: number; limit?: number | null; trail?: { by: "rupees" | "percent"; amount: number; tick: number } } | undefined =
+        mode === "stoploss" ? (trailing ? { trail: { by: trailBy, amount: trailAmount.value as number, tick } } : { trigger: trigger.value as number, limit: stopLimit.value }) : other.value != null ? { trigger: other.value, limit: null } : undefined;
+      const target = mode === "target" ? { trigger: trigger.value as number } : other.value != null ? { trigger: other.value } : undefined;
       const err = placeExit({ symbol, qty, stop, target });
       if (err) return setError(err);
       const lines: string[] = [];
-      if (stop) lines.push(`${stopLabel({ side: "sell", trigger: "below", stopLimit: stop.limit ?? undefined })}: sell ${qty} ${symbol} when the price falls to ${fmt(stop.trigger, type)}${stop.limit != null ? `, but not below ${fmt(stop.limit, type)}` : ", at the market"}`);
+      if (stop?.trail) lines.push(`Trailing stop-loss: sell ${qty} ${symbol} at the market when the price falls to its level, which starts at ${trailStart != null ? fmt(trailStart, type) : "the price now less the trail"}. It trails ${trailAmountText(stop.trail)} below the highest price seen: it moves up as the price rises and never moves down.`);
+      else if (stop && stop.trigger != null) lines.push(`${stopLabel({ side: "sell", trigger: "below", stopLimit: stop.limit ?? undefined })}: sell ${qty} ${symbol} when the price falls to ${fmt(stop.trigger, type)}${stop.limit != null ? `, but not below ${fmt(stop.limit, type)}` : ", at the market"}`);
       if (target) lines.push(`Target: sell ${qty} ${symbol} when the price rises to ${fmt(target.trigger, type)}`);
       if ((stop && target) || lone) lines.push("The two are a pair: when one sells, the other is cancelled.");
       return setExitDone({ lines, kind: mode === "stoploss" ? "stoploss" : "target" });
@@ -217,7 +232,7 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
   const heldHint = `You hold ${held}.${reserved > 0 ? ` ${Math.min(reserved, held)} are set aside for stop-loss and target orders, so ${free} can be sold or covered by a new one.` : ""}`;
   const q = qty ?? "?";
   const footerLabel = mode === "stoploss" ? `Place stop-loss · ${symbol} · ${q}` : mode === "target" ? `Place target · ${symbol} · ${q}` : pos ? `${posMode === "add" ? "Add" : "Exit"} ${symbol} · ${q}` : `${verb} ${symbol} · ${q}`;
-  const trigAway = awayPct(trigger.value);
+  const trigAway = awayPct(trailing ? trailStart : trigger.value);
   const tgAway = awayPct(exit && slOn ? other.value : null);
   const chip = side === "buy" ? (affordable != null && affordable >= 1 ? { label: `max ${affordable}`, value: affordable, title: `Your cash covers up to ${affordable} at this price.` } : null) : held >= 1 ? { label: `all ${held}`, value: held, title: `All ${held} you hold` } : null;
   const gone = (a: number | null, avg: number) => (a == null ? null : (a - avg) * (qty ?? 0));
@@ -230,13 +245,21 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
 
   const stopFields = (
     <>
-      <TicketField label="Trigger price" htmlFor="order-trigger" hint={trigAway == null ? "Below the price now." : <span data-testid="order-away">{Math.abs(trigAway).toFixed(2)}% {trigAway >= 0 ? "above" : "below"} the price now</span>}>
+      <SwitchRow id="trail" label="Trail the stop-loss" info="The stop-loss follows the price up: it sits the amount you choose below the highest price seen, moves up when the price makes a new high and never moves down. Simulated: it moves only while Zestoxx is open." on={trailOn} onChange={(v) => (setTrailOn(v), setError(null))} testId="switch-trail">
+        <TicketField label="Trail by" htmlFor="order-trail" hint={trailStart != null ? <><span data-testid="order-trail-start">Starts at {fmt(trailStart, type)}, the price now less the trail, to the tick of {tick}.</span>{trigAway != null && <> <span data-testid="order-away">{Math.abs(trigAway).toFixed(2)}% {trigAway >= 0 ? "above" : "below"} the price now</span></>}</> : "Starts below the price now and moves up as the price rises, never down."}>
+          <Chips label="Trail unit" value={trailBy} onChange={(v) => (setTrailBy(v), setError(null))} options={[{ id: "rupees", label: "₹ amount", testId: "trail-rupees" }, { id: "percent", label: "% of price", testId: "trail-percent" }]} />
+          <div className="mt-2">
+            <Field id="order-trail" testId="order-trail" ariaLabel="Trail by" value={trailText} onChange={(v) => (setTrailText(v), setError(null))} unit={trailBy === "percent" ? "%" : "₹"} error={trailAmount.bad} />
+          </div>
+        </TicketField>
+      </SwitchRow>
+      {!trailOn && <><TicketField label="Trigger price" htmlFor="order-trigger" hint={trigAway == null ? "Below the price now." : <span data-testid="order-away">{Math.abs(trigAway).toFixed(2)}% {trigAway >= 0 ? "above" : "below"} the price now</span>}>
         <Field id="order-trigger" testId="order-trigger" ariaLabel="Trigger price" value={slText} onChange={(v) => (setSlText(v), setError(null))} unit="₹" error={slOn && trigger.bad} />
         {youLose(slOn ? trigger.value : null) && <div className="mt-1 text-[12px]">{youLose(trigger.value)}</div>}
       </TicketField>
       <TicketField label="Limit price" htmlFor="order-stop-limit" info="Optional. Empty: it sells at the market once triggered (SL-M). A price at or below the trigger: it never sells below that price (SL).">
         <Field id="order-stop-limit" testId="order-stop-limit" ariaLabel="Limit price (optional)" value={stopLimitText} onChange={(v) => (setStopLimitText(v), setError(null))} unit="₹" placeholder="Optional" error={stopLimit.bad} />
-      </TicketField>
+      </TicketField></>}
     </>
   );
   const targetFields = (alone: boolean) => (
@@ -292,7 +315,7 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
               {exitsLine.map((o, i) => (
                 <span key={o.id}>
                   {i > 0 ? " · " : ""}
-                  {stopLabel(o)} {fmt(o.limitPrice, type)}
+                  {stopLabel(o)} {fmt(o.limitPrice, type)}{o.trail ? " · trailing" : ""}
                 </span>
               ))}
               {exitsLine.some((o) => o.pairId) ? ", one cancels the other" : ""}
@@ -353,7 +376,12 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
           This will be paired with your {stopLabel(lone).toLowerCase()} at {fmt(lone.limitPrice, type)} on the same {lone.qty} shares: when one sells, the other is cancelled.
         </Notice>
       )}
-      {mode === "stoploss" && (
+      {trailing && (
+        <Notice tone="info" testId="trail-note">
+          A trailing stop-loss moves only while Zestoxx is open and has a live price, and only up. It sells at the market once the price falls to it. If the price gaps past it, it sells at the price the market opens at.
+        </Notice>
+      )}
+      {mode === "stoploss" && !trailing && (
         <Notice tone="info" testId="stop-gap-note">
           If the price gaps past the trigger: without a limit it sells at the price it opens at. With a limit it never sells below the limit: it waits, and sells at the limit if the price comes back to it.
         </Notice>

@@ -249,6 +249,7 @@ export default function PhonePortfolio() {
                           <span key={o.id}>
                             {i > 0 ? " · " : ""}
                             {stopLabel(o)} {fmt(o.limitPrice, type)}
+                            {o.trail ? " · trailing" : ""}
                             {o.stopLimit != null ? ` (limit ${fmt(o.stopLimit, type)})` : ""}
                             {o.qty !== r.qty ? ` ×${o.qty}` : ""}
                             {o.workingSince != null ? " (waiting for its limit)" : ""}

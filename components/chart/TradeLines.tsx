@@ -14,6 +14,7 @@ import { fmtIsoDate } from "@/lib/helpers";
 import { displayName } from "@/lib/contract";
 import Sheet, { rowClass } from "./Sheet";
 import { SetPriceSheet } from "./SetPrice";
+import { trailAmountText } from "@/lib/trailing-stop";
 import { pickMessage, roundToTick, tickFor } from "@/lib/chart/set-price";
 import { typeOf } from "@/lib/symbols";
 import { useTickSize } from "@/lib/useTickSize";
@@ -289,6 +290,11 @@ function LineSheet({ line, symbol, price, shares, onClose }: { line: TradeLine; 
         <p>
           {order.side === "buy" ? "Buy" : "Sell"} {order.qty} {name} at {num(order.limitPrice)}.
         </p>
+        {order.trail && (
+          <p data-testid="trade-line-trail" className="font-mono text-[12.5px]">
+            Trails by {trailAmountText(order.trail)}: it sits below the highest price seen ({num(order.trail.high)}), moves up when the price makes a new high and never moves down.
+          </p>
+        )}
         <p className="text-[12px] text-slate-500">
           {isGtt
             ? "Simulated: it trades when the price reaches the trigger, checked while Zestoxx is open."

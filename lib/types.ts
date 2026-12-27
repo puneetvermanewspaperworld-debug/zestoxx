@@ -58,6 +58,15 @@ export interface OrderLogEntry {
   reason?: string;
 }
 
+/** The state of a trailing stop-loss: how far it trails, the tick it rounds to, the highest price seen while Zestoxx was open, and when it last moved (epoch ms). */
+export interface StopTrail {
+  by: "rupees" | "percent";
+  amount: number;
+  tick: number;
+  high: number;
+  at: number;
+}
+
 /** A resting order: a day LIMIT, a GTD good until `expiryDate`, or a GTT / stop-loss waiting for its trigger (lib/gtt.ts). */
 export interface OpenOrder {
   id: number;
@@ -79,6 +88,8 @@ export interface OpenOrder {
   stopLimit?: number;
   /** a stop-loss and a target placed as a pair share this id: when one fills, the other is cancelled (one cancels the other) */
   pairId?: string;
+  /** a trailing stop-loss (lib/trailing-stop.ts): the distance it keeps below the highest price seen, and that price. limitPrice is its level now. Never with stopLimit. */
+  trail?: StopTrail;
   /** a stop-loss with a limit whose trigger was crossed but whose limit was not (the price gapped past it): when that happened (epoch ms). It waits for its limit. */
   workingSince?: number;
 }

@@ -12,6 +12,7 @@ import { typeOf } from "@/lib/symbols";
 import { useTickSize } from "@/lib/useTickSize";
 import { MASK_PNL } from "@/lib/privacy";
 import { pnlText } from "@/lib/chart/trade-lines";
+import { trailAmountText } from "@/lib/trailing-stop";
 import { keptStopLimit, pickMessage, resultIfTriggered, roundToTick, SET_NAME, tickFor, type SetKind } from "@/lib/chart/set-price";
 import { CHART_LINE, DIRECTION } from "@/lib/theme/tokens";
 import type { OpenOrder } from "@/lib/types";
@@ -430,6 +431,7 @@ export function SetPriceSheet({ kind, symbol, price, order, onCancel, onDone }: 
             It will be paired with your {lone.trigger === "above" ? "target" : "stop-loss"} at {fmt(lone.limitPrice, type)} on the same {lone.qty} shares: when one sells, the other is cancelled.
           </p>
         )}
+        {order?.trail && <p data-testid="set-price-trail-note" className="text-[12px] text-slate-500">This stop-loss trails the price (by {trailAmountText(order.trail)}). Moving it to a price makes it a fixed stop-loss that stays there. To change the trail, use Edit GTT in Orders.</p>}
         {droppedLimit && <p className="text-[12px] text-slate-500">Its limit price ({fmt(order!.stopLimit!, type)}) is above the new trigger, so the stop-loss will sell at the market once triggered.</p>}
         {error && (
           <p role="alert" data-testid="set-price-error" className="rounded-lg bg-rose-50 px-3 py-2 text-[12px] text-rose-700">

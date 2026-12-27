@@ -111,6 +111,7 @@ model Order {
   stopLimit    Float? // a stop-loss with a limit price (SL, not SL-M): after the trigger it sells only at this price or better
   pairId       String? // a stop-loss and a target placed as a pair share this id: when one fills, the other is cancelled
   workingSince Float? // epoch ms a stop-loss limit was triggered but could not sell (the price gapped under its limit): it waits for the limit
+  trail        String? // a trailing stop-loss: JSON {by, amount, tick, high, at} (lib/trailing-stop.ts). Null on every other order.
   reason       String? // why the engine cancelled an order (the shares or cash were missing when it triggered, its pair filled)
   placedAt    DateTime @default(now())
 

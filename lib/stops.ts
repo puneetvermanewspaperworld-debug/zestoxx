@@ -187,7 +187,8 @@ export type CatchUp =
  * the price to be at or above its limit: a candle that opened under the limit does not sell, and the order waits for a candle that reaches it.
  */
 export function decideCatchUp(o: OpenOrder, bars: readonly Bar[], account: { cash: number; held: number }): CatchUp {
-  const placed = o.placedAtMs ?? 0;
+  // a trailing stop moved while Zestoxx was open: the candles before its last move were checked then, against the lower level
+  const placed = Math.max(o.placedAtMs ?? 0, o.trail?.at ?? 0);
   const limit = isStop(o) ? o.stopLimit : undefined;
   let hit: { t: number; price: number; gapped: boolean; note: string } | { t: number; working: true } | null = null;
   if (o.workingSince != null && limit != null) {
