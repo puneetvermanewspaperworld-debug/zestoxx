@@ -7,9 +7,8 @@ import { contractLabel } from "@/lib/movers";
 import { quoteNote } from "@/lib/closed-notes";
 import { SELL_NOT_HELD } from "@/lib/sell-shortcut";
 import { fundsError } from "@/lib/order-check";
-import { MARGIN_UNAVAILABLE, blockedBy, upstoxMarginText } from "@/lib/margin";
+import { CashLeft, ShortMarginLine } from "@/components/MarginLines";
 import { useShortMargin } from "@/lib/useShortMargin";
-import { maskValue } from "@/lib/privacy";
 import { fmtINR, fmtIsoDate } from "@/lib/helpers";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 import { useOptionChain } from "@/lib/useOptionChain";
@@ -84,7 +83,6 @@ export default function OptionScreen({ underlying, expiry, strike, type, side: s
 
   const premium = qty != null && ltp != null ? qty * ltp : null;
   const short = premium != null && (side === "buy" ? premium > cash : qty != null && qty > held);
-  const blocked = side === "buy" ? blockedBy(qty, ltp, cash) : null;
   const heldLots = lotSize > 0 ? Math.floor(held / lotSize) : 0;
   const posMode = side === "buy" ? "add" : "exit";
   const changePosMode = (m: "exit" | "add") => {
@@ -194,10 +192,8 @@ export default function OptionScreen({ underlying, expiry, strike, type, side: s
             </>
           )}
         </p>
-        {blocked && !blocked.short && <p data-testid="funds-after" className="-mt-2 text-[12px] text-slate-600">This blocks the premium above. Virtual cash left after it: <span className="font-mono text-slate-900">{maskValue(fmtINR(blocked.after as number), hidden)}</span></p>}
-        {wouldBeShort && held === 0 && (!leg?.key || marginSettled) && (
-          <p data-testid="margin-line" className="-mt-2 text-[12px] text-slate-600">{upstoxMargin ? upstoxMarginText(upstoxMargin, maskValue(fmtINR(upstoxMargin.required), hidden)) : MARGIN_UNAVAILABLE}</p>
-        )}
+        {side === "buy" && <CashLeft qty={qty} price={ltp} cash={cash} what="premium" className="-mt-2 text-[12px] text-slate-600" />}
+        {wouldBeShort && held === 0 && <ShortMarginLine margin={upstoxMargin} settled={marginSettled} hasKey={!!leg?.key} className="-mt-2 text-[12px] text-slate-600" />}
         {short && <p data-testid="funds-short" className="-mt-2 text-[12px] text-rose-600">{side === "buy" ? "Not enough virtual cash for this order." : `You only hold ${held}.`}</p>}
       </section>
       {pos && (

@@ -8,6 +8,7 @@ import type { AssetType, Holdings } from "@/lib/types";
 import { PAPER_BUY, PAPER_SELL } from "@/lib/labels";
 import { fundsError } from "@/lib/order-check";
 import SizeByRisk from "@/components/action/SizeByRisk";
+import { CashLeft, ShortMarginLine } from "@/components/MarginLines";
 
 interface OrderPanelProps {
   symId: string;
@@ -156,6 +157,10 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
       <div className="mb-3">
         <SizeByRisk idPrefix="sbr" entry={resting ? (parseFloat(limitPrice) > 0 ? parseFloat(limitPrice) : null) : price > 0 ? price : null} entryFrom={resting ? "limit price" : "live price"} cash={cash} onUse={(n) => setQtyText(String(n))} />
       </div>
+      {/* what a purchase blocks and the cash left after it, at the price it would trade at (the live price for Market, the limit price for Limit and GTD) */}
+      <CashLeft qty={qty >= 1 ? qty : null} price={effPrice > 0 ? effPrice : null} cash={cash} className="mb-3 text-[11.5px] leading-snug text-slate-600" />
+      {qty >= 1 && effPrice > 0 && effPrice * qty > cash && <p data-testid="funds-short" className="mb-3 text-[11.5px] text-rose-600">Not enough virtual cash for this order.</p>}
+      {held === 0 && <ShortMarginLine margin={null} settled hasKey={false} lead="Selling shares you do not hold: " className="mb-3 text-[11.5px] leading-snug text-slate-600" />}
       {orderType === "gtd" && (
         <div className="mb-3">
           <label htmlFor="gtd-expiry" className="text-[11px] text-slate-500">

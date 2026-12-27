@@ -19,6 +19,8 @@ import { PAPER_BUY, PAPER_SELL } from "@/lib/labels";
 import { quoteNote } from "@/lib/closed-notes";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 import { SELL_NOT_HELD } from "@/lib/sell-shortcut";
+import { CashLeft, ShortMarginLine } from "@/components/MarginLines";
+import { useShortMargin } from "@/lib/useShortMargin";
 import { fmtINR, fmtIsoDate, fmtOi, fmtOiChange } from "@/lib/helpers";
 import { GREEKS, atmRow, chainStats, strikeIv, type OptionChain, type OptionLeg } from "@/lib/options";
 import { useContractCandles, useContractQuote } from "@/lib/useContractQuote";
@@ -262,6 +264,10 @@ export default function OptionOrderSheet({
     if (!leg || loading) return null;
     return simulateContractQuote(leg, chain.lotSize, id);
   }, [liveQuote, leg, loading, chain.lotSize, id]);
+
+  // a wide screen's form can sell what is not held (it is refused): Upstox's own margin figure for it, asked only then
+  const heldNow = holdings[id]?.qty ?? 0;
+  const { margin: upstoxMargin, settled: marginSettled } = useShortMargin(leg?.key, lots * chain.lotSize, !onPhone && heldNow === 0);
 
   if (!leg) return null;
 
@@ -509,6 +515,9 @@ export default function OptionOrderSheet({
               </div>
             </div>
           </div>
+          <CashLeft qty={qty} price={ltp} cash={cash} what="premium" className="mb-2 text-[11.5px] leading-snug text-slate-600" />
+          {ltp * qty > cash && <p data-testid="funds-short" className="mb-2 text-[11.5px] text-rose-600">Not enough virtual cash for this order.</p>}
+          {held === 0 && <ShortMarginLine margin={upstoxMargin} settled={marginSettled} hasKey={!!leg.key} lead="Selling a contract you do not hold: " className="mb-2 text-[11.5px] leading-snug text-slate-600" />}
           {sellIntent && held === 0 && (
             <p data-testid="sell-not-held" className="mb-2 text-[11.5px] text-amber-700">
               {SELL_NOT_HELD}

@@ -137,3 +137,84 @@ for (const [w, h] of [[360, 800], [390, 844]] as const) {
     });
   });
 }
+
+/** The desktop: the order panel on the Trade page (Market, Limit, GTD) and the option form on the Options page carry the same lines as the phone's tickets. */
+test.describe("on a desktop (1280 wide)", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("Market: the panel shows what a purchase blocks and the cash left", async ({ page }) => {
+    await openShare(page, "/app/trade/RELIANCE", account({ cash: 100_000 }));
+    await expect(page.getByTestId("funds-after")).toContainText(`Virtual cash left after it: ${inr(98_500)}`); // qty 1 at the live 1,500
+    await page.getByLabel("Quantity", { exact: true }).fill("10");
+    await expect(page.getByTestId("funds-after")).toContainText(`Virtual cash left after it: ${inr(85_000)}`);
+    await expect(page.getByTestId("funds-short")).toHaveCount(0);
+  });
+
+  test("Limit and GTD: the line follows the limit price, not the live price", async ({ page }) => {
+    await openShare(page, "/app/trade/RELIANCE", account({ cash: 100_000 }));
+    await page.getByLabel("Quantity", { exact: true }).fill("10");
+    for (const tab of ["Limit", "GTD"]) {
+      await page.getByRole("button", { name: tab, exact: true }).click();
+      const limit = page.locator("input[type=number]").nth(1);
+      await limit.fill("1400");
+      await expect(page.getByTestId("funds-after")).toContainText(`Virtual cash left after it: ${inr(86_000)}`); // 10 x 1,400
+      await limit.fill("1600");
+      await expect(page.getByTestId("funds-after")).toContainText(`Virtual cash left after it: ${inr(84_000)}`);
+    }
+  });
+
+  test("a purchase over the cash shows the funds message and no cash left, on every tab", async ({ page }) => {
+    await openShare(page, "/app/trade/RELIANCE", account({ cash: 10_000 }));
+    await page.getByLabel("Quantity", { exact: true }).fill("10");
+    for (const tab of ["Market", "Limit", "GTD"]) {
+      await page.getByRole("button", { name: tab, exact: true }).click();
+      await expect(page.getByTestId("funds-short")).toHaveText("Not enough virtual cash for this order.");
+      await expect(page.getByTestId("funds-after")).toHaveCount(0);
+    }
+  });
+
+  test("shares not held: the margin line says it is not available; held shares have none", async ({ page }) => {
+    await openShare(page, "/app/trade/RELIANCE", account());
+    for (const tab of ["Market", "Limit", "GTD"]) {
+      await page.getByRole("button", { name: tab, exact: true }).click();
+      await expect(page.getByTestId("margin-line")).toHaveText("Selling shares you do not hold: Margin for this is not available in paper trading.");
+    }
+  });
+
+  test("shares held: no margin line", async ({ page }) => {
+    await openShare(page, "/app/trade/RELIANCE", account({ holdings: { RELIANCE: { qty: 5, avgPrice: 1400 } } }));
+    await expect(page.getByTestId("margin-line")).toHaveCount(0);
+    await expect(page.getByTestId("funds-after")).toBeVisible();
+  });
+
+  test("privacy mode masks the cash left on the panel", async ({ page }) => {
+    await openShare(page, "/app/trade/RELIANCE", account({ cash: 100_000 }), true);
+    await expect(page.getByTestId("funds-after")).toContainText("Virtual cash left after it: ****");
+    await expect(page.getByTestId("funds-after")).not.toContainText("98,500");
+  });
+
+  test("the option form shows the premium it blocks and the cash left; a sale not held shows Upstox's figure", async ({ page }) => {
+    const { asked } = await openOption(page, "/app/options", account({ cash: 1_000_000 }), { source: "live", required: 115_000, span: null, exposure: null });
+    await page.getByRole("button", { name: /Sell Call/i }).first().click();
+    await expect(page.getByTestId("funds-after")).toContainText(`Virtual cash left after it: ${inr(1_000_000 - LOT * PREMIUM)}`);
+    await expect(page.getByTestId("margin-line")).toContainText("Selling a contract you do not hold: Upstox's margin calculator puts a short sale of this at ₹1,15,000.00");
+    expect(asked).toHaveLength(1);
+    expect(new URL(asked[0]).searchParams.get("qty")).toBe(String(LOT));
+  });
+
+  test("the option form: no figure from Upstox says not available; over the cash shows the funds message; privacy masks", async ({ page }) => {
+    await openOption(page, "/app/options", account({ cash: 100 }), { source: "unavailable" });
+    await page.getByRole("button", { name: /Sell Call/i }).first().click();
+    await expect(page.getByTestId("margin-line")).toHaveText("Selling a contract you do not hold: Margin for this is not available in paper trading.");
+    await expect(page.getByTestId("funds-short")).toHaveText("Not enough virtual cash for this order.");
+    await expect(page.getByTestId("funds-after")).toHaveCount(0);
+  });
+
+  test("the option form masks the cash left and Upstox's figure in privacy mode", async ({ page }) => {
+    await openOption(page, "/app/options", account({ cash: 1_000_000 }), { source: "live", required: 115_000, span: null, exposure: null }, true);
+    await page.getByRole("button", { name: /Sell Call/i }).first().click();
+    await expect(page.getByTestId("funds-after")).toContainText("Virtual cash left after it: ****");
+    await expect(page.getByTestId("margin-line")).toContainText("at ****.");
+    await expect(page.getByTestId("margin-line")).not.toContainText("1,15,000");
+  });
+});
