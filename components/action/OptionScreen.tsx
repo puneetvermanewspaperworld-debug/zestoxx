@@ -7,6 +7,9 @@ import { contractLabel } from "@/lib/movers";
 import { quoteNote } from "@/lib/closed-notes";
 import { SELL_NOT_HELD } from "@/lib/sell-shortcut";
 import { fundsError } from "@/lib/order-check";
+import { MARGIN_UNAVAILABLE, blockedBy, upstoxMarginText } from "@/lib/margin";
+import { useShortMargin } from "@/lib/useShortMargin";
+import { maskValue } from "@/lib/privacy";
 import { fmtINR, fmtIsoDate } from "@/lib/helpers";
 import { useMarketStatus } from "@/lib/useMarketStatus";
 import { useOptionChain } from "@/lib/useOptionChain";
@@ -58,6 +61,9 @@ export default function OptionScreen({ underlying, expiry, strike, type, side: s
   const qty = lots != null ? lots * lotSize : null;
   const ltp = quote?.ltp ?? leg?.ltp ?? null;
   const isLive = quote?.source === "live";
+  // a sale of what is not held would be a short: paper trading cannot place one, so Upstox's own margin figure is only shown for it, never estimated
+  const wouldBeShort = side === "sell" && qty != null && qty > held;
+  const { margin: upstoxMargin, settled: marginSettled } = useShortMargin(leg?.key, qty, wouldBeShort);
   const head: TicketHead = { name: label, exchange: "NSE F&O", price: ltp != null && ltp > 0 ? ltp : null, type: "stock", change: quote?.change ?? null, pct: quote?.changePct ?? null };
   const verb = side === "buy" ? "Buy" : "Sell";
 
@@ -78,6 +84,7 @@ export default function OptionScreen({ underlying, expiry, strike, type, side: s
 
   const premium = qty != null && ltp != null ? qty * ltp : null;
   const short = premium != null && (side === "buy" ? premium > cash : qty != null && qty > held);
+  const blocked = side === "buy" ? blockedBy(qty, ltp, cash) : null;
   const heldLots = lotSize > 0 ? Math.floor(held / lotSize) : 0;
   const posMode = side === "buy" ? "add" : "exit";
   const changePosMode = (m: "exit" | "add") => {
@@ -187,6 +194,10 @@ export default function OptionScreen({ underlying, expiry, strike, type, side: s
             </>
           )}
         </p>
+        {blocked && !blocked.short && <p data-testid="funds-after" className="-mt-2 text-[12px] text-slate-600">This blocks the premium above. Virtual cash left after it: <span className="font-mono text-slate-900">{maskValue(fmtINR(blocked.after as number), hidden)}</span></p>}
+        {wouldBeShort && held === 0 && (!leg?.key || marginSettled) && (
+          <p data-testid="margin-line" className="-mt-2 text-[12px] text-slate-600">{upstoxMargin ? upstoxMarginText(upstoxMargin, maskValue(fmtINR(upstoxMargin.required), hidden)) : MARGIN_UNAVAILABLE}</p>
+        )}
         {short && <p data-testid="funds-short" className="-mt-2 text-[12px] text-rose-600">{side === "buy" ? "Not enough virtual cash for this order." : `You only hold ${held}.`}</p>}
       </section>
       {pos && (

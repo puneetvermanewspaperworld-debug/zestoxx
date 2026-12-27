@@ -13,7 +13,7 @@ import { BudgetUsedError } from "./fresh";
  *   - the count is of this instance only: several instances share the one limit, so the real total is higher than any one instance sees. The shared
  *     429 pause (lib/upstox-pause.ts) is what the instances do share.
  */
-export type CallFamily = "ltp" | "candles-minute" | "candles-chart" | "candles-daily" | "chain";
+export type CallFamily = "ltp" | "candles-minute" | "candles-chart" | "candles-daily" | "chain" | "margin";
 
 export const LIMIT_PER_MINUTE = 500;
 export const LIMIT_PER_30_MIN = 2_000;

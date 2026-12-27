@@ -13,6 +13,8 @@ import { oversellError, reservedQty, stopLabel } from "@/lib/stops";
 import { DEFAULT_TICK, trailAmountText, trailError, trailLevel } from "@/lib/trailing-stop";
 import { useTickSize } from "@/lib/useTickSize";
 import { typeOf } from "@/lib/symbols";
+import { MARGIN_UNAVAILABLE, blockedBy } from "@/lib/margin";
+import { maskValue } from "@/lib/privacy";
 import { NO_RECENT_TRADES } from "@/lib/dynamic-symbols";
 import type { OrderResult } from "@/lib/order-check";
 import { Field, FormCard, Notice } from "./ActionParts";
@@ -368,6 +370,8 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
             </>
           )}
         </p>
+        {side === "buy" && !exit && (() => { const b = blockedBy(qty, at, cash); return b && !b.short ? <p data-testid="funds-after" className="-mt-2 text-[12px] text-slate-600">This blocks the amount above. Virtual cash left after it: <span className="font-mono text-slate-900">{maskValue(fmtINR(b.after as number), hidden)}</span></p> : null; })()}
+        {side === "sell" && !exit && held === 0 && <p data-testid="margin-line" className="-mt-2 text-[12px] text-slate-600">{MARGIN_UNAVAILABLE}</p>}
         {short && <p data-testid="funds-short" className="-mt-2 text-[12px] text-rose-600">{shortText}</p>}
       </section>
 

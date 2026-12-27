@@ -16,6 +16,7 @@ import { freshMemo, type Fresh } from "./fresh";
 import { spendUpstoxCall } from "./upstox-budget";
 import { pauseFor, pauseSeconds, pauseSecondsHere } from "./upstox-pause";
 import type { Candle5, ContractQuote, DepthLevel } from "./contract";
+import { parseMargin, type UpstoxMargin } from "./margin";
 
 export const UPSTOX_BASE = "https://api.upstox.com";
 
@@ -389,6 +390,31 @@ export async function fetchQuotesBatch(token: string, keys: string[], path?: str
 /* ------------------------------------------------------------ one contract ---- */
 
 /** Only derivative instrument keys are proxied — this isn't a general Upstox passthrough. */
+/**
+ * Upstox's margin calculator for selling `qty` of one contract (POST /v2/charges/margin, product "D" = carry-forward). It only calculates: no order is
+ * placed and no account is read. Throws when Upstox answers with an error or without a usable figure, so that nothing is ever guessed.
+ */
+export async function fetchShortMargin(token: string, key: string, qty: number): Promise<UpstoxMargin> {
+  const paused = await pauseSeconds("margin");
+  if (paused > 0) throw new Error(`upstox margin paused for ${paused}s after a 429`);
+  spendUpstoxCall("margin");
+  const res = await fetch(`${UPSTOX_BASE}/v2/charges/margin`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ instruments: [{ instrument_key: key, quantity: qty, transaction_type: "SELL", product: "D" }] }),
+    cache: "no-store",
+  });
+  if (res.status === 429) {
+    const retry = Math.min(600, Math.max(30, Number(res.headers.get("retry-after")) || 60));
+    await pauseFor("margin", retry);
+    throw new Error(`upstox margin 429, paused for ${retry}s`);
+  }
+  if (!res.ok) throw new Error(`upstox margin ${res.status}`);
+  const m = parseMargin(await res.json());
+  if (!m) throw new Error("upstox margin: no figure");
+  return m;
+}
+
 export const isDerivativeKey = (k: string): boolean => /^(NSE_FO|BSE_FO|MCX_FO)\|\d{1,10}$/.test(k);
 
 interface ApiDepthLevel {
