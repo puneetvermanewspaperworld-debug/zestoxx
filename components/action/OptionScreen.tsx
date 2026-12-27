@@ -14,6 +14,7 @@ import { useContractQuote } from "@/lib/useContractQuote";
 import { usePrivacy } from "@/components/usePrivacy";
 import { FormCard, Notice } from "./ActionParts";
 import { PositionCard } from "./PositionCard";
+import SizeByRisk from "./SizeByRisk";
 import { QtyStepper, Segments, TicketScreen, ticketUi, type TicketHead } from "./Ticket";
 import { useAction } from "./useAction";
 
@@ -154,6 +155,11 @@ export default function OptionScreen({ underlying, expiry, strike, type, side: s
           <p className={"mt-1 " + ticketUi.small}>
             <span data-testid="order-qty-units" className="font-mono text-slate-900">{qty ?? "--"}</span> units · {lots ?? "?"} lot{lots === 1 ? "" : "s"} × {lotSize} per lot{side === "sell" ? ` · You hold ${held} (${heldLots} lots).` : ""}
           </p>
+          {side === "buy" && (
+            <div className="mt-2">
+              <SizeByRisk entry={ltp != null && ltp > 0 ? ltp : null} entryFrom="live premium" lotSize={lotSize > 0 ? lotSize : null} cash={cash} onUse={(n) => (setLotsText(String(n)), setError(null))} />
+            </div>
+          )}
         </div>
         <div>
           <div className={ticketUi.label + " mb-1"}>Price</div>
