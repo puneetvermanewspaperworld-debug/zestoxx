@@ -204,6 +204,31 @@ describe("2027 (NSE circular NSE/FAOP/78112)", () => {
     assert.equal(nextTradingDay("2027-03-25"), "2027-03-29");
     assert.equal(previousTradingDay("2027-03-29"), "2027-03-25");
   });
+  it("the first trading day of 2027 is Fri 1 Jan: shut at 09:14, open from 09:15, and the last day of 2026 (Thu 31 Dec) is the day before it", () => {
+    assert.equal(HOLIDAYS["2027-01-01"], undefined);
+    assert.equal(isTradingDay("2027-01-01"), true);
+    assert.equal(isMarketOpen(at("2027-01-01T09:14:00+05:30")), false);
+    assert.equal(isMarketOpen(at("2027-01-01T09:15:00+05:30")), true);
+    assert.equal(isMarketOpen(at("2027-01-01T15:30:00+05:30")), true);
+    assert.equal(isMarketOpen(at("2027-01-01T15:31:00+05:30")), false);
+    assert.equal(nextTradingDay("2026-12-31"), "2027-01-01");
+    assert.equal(previousTradingDay("2027-01-01"), "2026-12-31");
+    assert.equal(marketStatus(at("2027-01-01T11:00:00+05:30")).label, "Market Open");
+  });
+  it("each 2027 weekday holiday is shut all day with its own name, and the trading days either side of it are not", () => {
+    const weekdayHolidays = Object.entries(HOLIDAYS).filter(([d]) => d.startsWith("2027-") && ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay()));
+    assert.equal(weekdayHolidays.length, 10);
+    for (const [date, name] of weekdayHolidays) {
+      const s = marketStatus(at(`${date}T11:00:00+05:30`));
+      assert.equal(s.open, false, date);
+      assert.equal(s.label, `Closed — ${name}`, date);
+      const before = previousTradingDay(date);
+      const after = nextTradingDay(date);
+      assert.ok(before < date && after > date, date);
+      assert.equal(isMarketOpen(at(`${before}T10:00:00+05:30`)), true, `${before} before ${date}`);
+      assert.equal(isMarketOpen(at(`${after}T10:00:00+05:30`)), true, `${after} after ${date}`);
+    }
+  });
   it("a holiday on a weekend changes nothing on a weekday (Christmas, Sat 25 Dec)", () => {
     assert.equal(isTradingDay("2027-12-24"), true);
     assert.equal(isTradingDay("2027-12-27"), true);
