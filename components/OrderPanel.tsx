@@ -7,6 +7,7 @@ import { useIsClient } from "@/lib/useIsClient";
 import type { AssetType, Holdings } from "@/lib/types";
 import { PAPER_BUY, PAPER_SELL } from "@/lib/labels";
 import { fundsError } from "@/lib/order-check";
+import SizeByRisk from "@/components/action/SizeByRisk";
 
 interface OrderPanelProps {
   symId: string;
@@ -151,6 +152,9 @@ export default function OrderPanel({ symId, price, type, cash, holdings, onTrade
             </div>
           )}
         </div>
+      </div>
+      <div className="mb-3">
+        <SizeByRisk idPrefix="sbr" entry={resting ? (parseFloat(limitPrice) > 0 ? parseFloat(limitPrice) : null) : price > 0 ? price : null} entryFrom={resting ? "limit price" : "live price"} cash={cash} onUse={(n) => setQtyText(String(n))} />
       </div>
       {orderType === "gtd" && (
         <div className="mb-3">

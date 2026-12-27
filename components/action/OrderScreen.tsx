@@ -16,6 +16,7 @@ import type { OrderResult } from "@/lib/order-check";
 import { Field, FormCard, Notice } from "./ActionParts";
 import { Chips, LinkRow, MoreOptions, QtyStepper, Segments, SwitchRow, TicketField, TicketScreen, ticketUi, type TicketHead } from "./Ticket";
 import { PositionCard, isSettledHolding } from "./PositionCard";
+import SizeByRisk from "./SizeByRisk";
 
 const wholeQty = (text: string): number | null => (/^\d+$/.test(text.trim()) && Number(text) >= 1 ? Number(text) : null);
 /** an optional price: empty is "none", anything else has to be a number above 0 */
@@ -306,6 +307,9 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
         <TicketField label="Quantity" htmlFor="order-qty" hint={side === "sell" ? heldHint : undefined}>
           <QtyStepper id="order-qty" testId="order-qty" label="Quantity" value={qtyText} onChange={(v) => (setQtyText(v), setError(null))} error={qtyText !== "" && qty == null} chip={chip} />
         </TicketField>
+        {side === "buy" && !exit && (
+          <SizeByRisk entry={priceMode === "limit" ? (limit > 0 ? limit : null) : price} entryFrom={priceMode === "limit" ? "limit price" : "live price"} cash={cash} onUse={(n) => (setQtyText(String(n)), setError(null))} />
+        )}
         {!exit && (
           <TicketField label="Price" hint={mode === "market" ? (price != null ? `Fills at the live price, ${fmt(price, type)}, now.` : "No live price yet.") : "Fills at your limit price when the live price reaches it, while Zestoxx is open."}>
             <Chips label="Price type" value={priceMode} onChange={changePrice} options={[{ id: "market", label: "Market", testId: "mode-market" }, { id: "limit", label: "Limit", testId: "mode-limit" }]} />
