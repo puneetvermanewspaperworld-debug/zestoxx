@@ -32,7 +32,7 @@ Source: nextjs.org security pages and GitHub Security Advisories, read on 30 Dec
 | Release / advisory | What | Zestoxx uses the feature? | Exposure |
 |---|---|---|---|
 | 22 Sep: CVE-2026-94545 (GHSA-vcvr-r3jv-pc5j), Critical 9.5, 16.2.0 to 16.3.5, fixed 16.3.6 | RCE in `next/og` `ImageResponse` on Node | No. No `next/og`, `ImageResponse` or `opengraph-image` anywhere | Low |
-| 14 Oct (fixed 16.4.1): CVE-2026-96889, Critical 9.5 | RCE in the Image Optimization API with SVG | No `next/image` import, no `images` config. Images are served as plain files. Vercel runs its own optimiser on its platform | Low |
+| 14 Oct (fixed 16.4.1): CVE-2026-96889, Critical 9.5 | RCE in the Image Optimization API with SVG | No `next/image` import, no `images` config. The app has no `<img>` or `next/image` markup at all | Low |
 | 14 Oct: GHSA-673q-mjm6-r5xr (Critical), `use cache` typed arrays; GHSA-p3m5-59mp-jv5r Server Actions DoS | | No `"use cache"`, no Cache Components, no Server Actions (`"use server"` not found) | None |
 | 3 Nov (fixed 16.4.5): CVE-2026-119348 cross-client response injection (self-hosted) | | Runs on Vercel, not self-hosted | Low |
 | 3 Nov: CVE-2026-119349/-119350/-119790/-119351 (`use cache` / Cache Components) | | Not used | None |
@@ -47,7 +47,7 @@ Source: nextjs.org security pages and GitHub Security Advisories, read on 30 Dec
 
 Answers to the questions asked:
 - Was Zestoxx affected? The installed version (16.3.3) was inside the affected range of every advisory above, so yes in the version sense.
-- Did it use the vulnerable features? No for all the Critical ones (ImageResponse, image optimiser, `use cache`, Server Actions). Features Zestoxx does use are route handlers (28), App Router pages, `next/link`, `next/font/local`, `next/headers`-style cookies, and one `fetch` with `next: { revalidate: 3600 }` (`lib/upstox.ts`). Only the streaming-HEAD and Link-prefetch items touch those, and neither is reachable in a way that matters here (no streaming routes; fixed link targets).
+- Did it use the vulnerable features? No for all the Critical ones (ImageResponse, image optimiser, `use cache`, Server Actions). Features Zestoxx does use are route handlers (28), App Router pages, `next/link`, `next/font/local`, and one `fetch` with `next: { revalidate: 3600 }` (`lib/upstox.ts`). Only the streaming-HEAD and Link-prefetch items touch those, and neither is reachable in a way that matters here (no streaming routes; fixed link targets).
 - Is Turbopack involved? It is the default builder in Next 16 and the build used it. Only the `next/font/google` item concerns it; not used.
 
 Conclusion: real exposure was low, but the upgrade is still worth doing because it clears every published advisory for the line and `npm audit` stops reporting `next`.
