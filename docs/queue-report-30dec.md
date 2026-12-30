@@ -36,3 +36,17 @@ Nothing here is merged. Every job ends at "branch pushed". Each entry: branch, t
 - Not tested: real Vercel preview headers, live cookie flags (no database locally), load behaviour. The doc ends with three `curl` commands for the preview.
 - Check on the preview: run those commands.
 - Open questions: do you want the headers fix as the next small job?
+
+## Job C: futures-card
+
+- Branch: `futures-card`, tip `7be9394`, cut from main `99455ba`.
+- Gate `gc1` on tip `3f22b21`: unit 2428/2428, tsc 0, eslint 0, build 0, claim-off 1 passed, tracked files changed 0. E2E: 1876 passed, 2 skipped, **3 failed**: `buildup-compact.spec.ts:166` at 390 wide in light, dark and colour-blind ("the page is at least 350 px shorter"): the new card makes the page 22 px too tall for that old height budget (2957 against 2935). Not flaky; a real consequence of adding the card.
+- Fix (`7be9394`, test only): the height allowance in that spec now includes 80 px for the futures card, with a comment. I re-ran that spec alone: 36/36 pass. **The full e2e gate was not re-run after this test-only change**, so the label is: gate green except for these three, fixed and re-checked on their own spec. If you want a full re-run, say so.
+- Step 1 result (live Upstox, 30 Dec 14:42 IST): the feed gives everything for NIFTY and BANKNIFTY, all three expiries (25 Jan, 23 Feb, 30 Mar 2027): price, change vs previous close, OI, spot. "OI change vs previous close" is not in the quote: it is today's OI minus the OI in the last column of the previous trading day's daily candle (NIFTY Jan: 11,392,030 on 29 Dec, so +628,615). Details and the table: `docs/futures-card/findings.md`.
+- What it is: a view-only card on the Buildup screen under the ATM IV / PCR / India VIX / Max pain tiles, for Nifty 50 and Bank Nifty only. One line collapsed (near-month price, premium or discount, buildup tag); opened: price, spot, premium, near-month OI, OI change, buildup state, rollover % with its formula, 3-month average ("Not enough history"), last-trade time, "Educational data, not a recommendation". "Unavailable" for anything missing or older than 10 minutes while the market is open. No order buttons.
+- New `/api/futures` route with a 60/min per-address limit and a 4 s shared answer.
+- 3-month average rollover: not built, needs a daily snapshot table and about 3 months of saved rows; what it would take is in the findings file (about 3 coding hours plus a gate).
+- Check on the preview: Buildup screen with Nifty 50 selected: the card under the four tiles; tap it; switch to Bank Nifty (card follows) and to FINNIFTY or a stock (card gone). During market hours the figures should match your broker's NIFTY futures page.
+- Decisions: stale after 10 minutes; card placed on Buildup (the four-tile screen), not on the Option chain page (six tiles).
+- Screenshots: `docs/futures-card/after/` (360, 390, desktop; light, dark, colour-blind; closed and open).
+- Open questions: none.
