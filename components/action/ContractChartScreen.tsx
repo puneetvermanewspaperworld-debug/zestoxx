@@ -50,7 +50,7 @@ export default function ContractChartScreen({ underlying, expiry, strike, type, 
   // loading, or not in the chain (an expired contract): the plain screen with its message, no chart
   if (loading || !leg) {
     return (
-      <ActionScreen label="Chart" symbol={label} onBack={onClose} strip={strip}>
+      <ActionScreen label="View chart" symbol={label} onBack={onClose} strip={strip}>
         {loading ? (
           <Notice tone="info" testId="contract-chart-loading">Loading the contract…</Notice>
         ) : (
@@ -86,6 +86,10 @@ export default function ContractChartScreen({ underlying, expiry, strike, type, 
           {/* Sell closes what is held (the existing option order screen: a sale is only of a contract you hold); Buy opens the same screen on a purchase */}
           <button type="button" disabled={!(ltp > 0)} aria-label={`${PAPER_BUY} ${label}`} data-testid="contract-chart-buy" onClick={() => openAction({ kind: "option", underlying, expiry, strike, type, side: "buy" })} className="min-h-[44px] flex-1 rounded-md bg-up-500 text-[13px] font-semibold text-white disabled:opacity-40">
             {PAPER_BUY}
+          </button>
+          {/* a stop-loss or a target is a sale of what is held, so it is offered once a lot is held: it opens the position screen on the Stop-loss tab */}
+          <button type="button" disabled={held < 1} aria-label={`Stop-loss or target on ${label}`} title={held < 1 ? SELL_NOT_HELD : undefined} data-testid="contract-chart-exits" onClick={() => openAction({ kind: "option", underlying, expiry, strike, type, side: "sell", mode: "stoploss", pos: true })} className="min-h-[44px] shrink-0 rounded-md border border-slate-300 bg-surface px-2.5 text-[12.5px] font-semibold text-slate-800 disabled:opacity-40">
+            Stop-loss · Target
           </button>
           <button type="button" disabled={!(ltp > 0) || held < 1} aria-label={`${PAPER_SELL} ${label}`} title={held < 1 ? SELL_NOT_HELD : undefined} data-testid="contract-chart-sell" onClick={() => openAction({ kind: "option", underlying, expiry, strike, type, side: "sell" })} className="min-h-[44px] flex-1 rounded-md bg-down-500 text-[13px] font-semibold text-white disabled:opacity-40">
             {PAPER_SELL}

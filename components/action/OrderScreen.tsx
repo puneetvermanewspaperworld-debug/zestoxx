@@ -407,7 +407,7 @@ export default function OrderScreen({ symbol, side: startSide, qty: startQty, st
 
       {pos && (
         <nav aria-label="More about this symbol" data-testid="pos-links" className="flex items-center justify-between px-1">
-          <button type="button" data-testid="pos-chart" onClick={() => onLeave(`/app/trade/${symbol}`)} className="flex h-11 items-center text-[14px] font-medium text-primary-700">Chart</button>
+          <button type="button" data-testid="pos-chart" onClick={() => onLeave(`/app/trade/${symbol}`)} className="flex h-11 items-center text-[14px] font-medium text-primary-700">View chart</button>
           <button type="button" data-testid="pos-technicals" onClick={() => onLeave(`/app/technicals/${encodeURIComponent(symbol)}`)} className="flex h-11 items-center text-[14px] font-medium text-primary-700">Technicals</button>
           <button type="button" data-testid="pos-alert" onClick={() => openAction({ kind: "alert", symbol })} className="flex h-11 items-center text-[14px] font-medium text-primary-700">Set alert</button>
         </nav>

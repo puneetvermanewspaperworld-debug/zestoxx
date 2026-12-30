@@ -1,4 +1,5 @@
 import { isTradableId } from "./dynamic-symbols";
+import { isContractId } from "./contract";
 
 /**
  * The phone's action screens (Buy/Sell, GTT, alerts, notes, option orders, SIP) are full-screen layers over whatever page is open. Which one is
@@ -8,7 +9,7 @@ import { isTradableId } from "./dynamic-symbols";
 export type ActionSpec =
   /** `mode`: the sheet opens on a stop-loss or a target (a sale), prefilled, instead of a market order. `pos`: the ticket of a position or holding the paper account has (Exit, Add, Stop-loss, Target in one place) */
   | { kind: "order"; symbol: string; side: "buy" | "sell"; qty?: number; mode?: "stoploss" | "target"; pos?: true }
-  | { kind: "option"; underlying: string; expiry: string; strike: number; type: "CE" | "PE"; side: "buy" | "sell"; pos?: true }
+  | { kind: "option"; underlying: string; expiry: string; strike: number; type: "CE" | "PE"; side: "buy" | "sell"; /** the position ticket opens on a stop-loss or a target (a sale) */ mode?: "stoploss" | "target"; pos?: true }
   /** a contract's own chart */
   | { kind: "ochart"; underlying: string; expiry: string; strike: number; type: "CE" | "PE" }
   | { kind: "gtt"; symbol: string; editId?: string }
@@ -39,6 +40,7 @@ export function actionToParams(a: ActionSpec): URLSearchParams {
     p.set("t", a.type);
     if (a.kind === "option") {
       p.set("side", a.side);
+      if (a.mode) p.set("m", a.mode);
       if (a.pos) p.set("p", "1");
     }
   }
@@ -69,7 +71,9 @@ export function paramsToAction(p: URLSearchParams): ActionSpec | null {
       const x = p.get("x") ?? "";
       const u = p.get("u") ?? "";
       if (!sd || (t !== "CE" && t !== "PE") || !(k > 0) || !ISO.test(x) || !/^[A-Z0-9&-]{1,20}$/.test(u)) return null;
-      return p.get("p") === "1" ? { kind: "option", underlying: u, expiry: x, strike: k, type: t, side: sd, pos: true } : { kind: "option", underlying: u, expiry: x, strike: k, type: t, side: sd };
+      const om = p.get("m");
+      const omode: { mode?: "stoploss" | "target" } = sd === "sell" && (om === "stoploss" || om === "target") ? { mode: om } : {};
+      return p.get("p") === "1" ? { kind: "option", underlying: u, expiry: x, strike: k, type: t, side: sd, ...omode, pos: true } : { kind: "option", underlying: u, expiry: x, strike: k, type: t, side: sd, ...omode };
     }
     case "ochart": {
       const t = p.get("t");
@@ -81,7 +85,8 @@ export function paramsToAction(p: URLSearchParams): ActionSpec | null {
     }
     case "gtt":
     case "alert":
-      if (!isTradableId(s)) return null;
+      // a GTT can be on an option contract held (its id is the label and the exchange's key); an alert cannot (a contract has no price feed to watch)
+      if (!isTradableId(s) && !(act === "gtt" && isContractId(s))) return null;
       return editId ? { kind: act, symbol: s, editId } : { kind: act, symbol: s };
     case "note":
       return isTradableId(s) ? { kind: "note", symbol: s } : null;

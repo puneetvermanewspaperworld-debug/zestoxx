@@ -27,7 +27,7 @@ function load(symbol: string): Promise<void> {
 export function useTickSize(symbol: string): number | null {
   const [, again] = useState(0);
   useEffect(() => {
-    if (known.has(symbol)) return;
+    if (!symbol || known.has(symbol)) return; // (no symbol: nothing to ask, as for an option contract)
     let live = true;
     void load(symbol).then(() => {
       if (live && known.has(symbol)) again((n) => n + 1);

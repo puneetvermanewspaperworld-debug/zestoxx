@@ -20,3 +20,10 @@ test("a plain symbol or an unreadable label is not a contract", () => {
   assert.equal(contractFromHolding("RELIANCE", "2026-11-22"), null);
   assert.equal(contractFromHolding("something odd#NSE_FO|3", "2026-11-22"), null);
 });
+
+test("isContractId is true for a contract's id and false for a share's", async () => {
+  const { isContractId } = await import("./contract");
+  assert.equal(isContractId(makeContractId({ underlying: "NIFTY50", expiry: "2026-12-03", strike: 22900, type: "CE", key: "NSE_FO|12345" })), true);
+  assert.equal(isContractId(makeContractId({ underlying: "NIFTY50", expiry: "2026-12-03", strike: 22900, type: "PE" })), true);
+  for (const id of ["RELIANCE", "NIFTY50", "BTC", "M&M", "", "#key", "NOT A SYMBOL"]) assert.equal(isContractId(id), false, id);
+});

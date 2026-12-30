@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "next/navigation";
+import { useUrlTab } from "@/lib/useUrlTab";
 import PrivacyEye from "@/components/PrivacyEye";
 import { usePrivacy } from "@/components/usePrivacy";
 import { useZestoxx } from "@/components/ZestoxxProvider";
@@ -16,10 +16,12 @@ import { EQUITY_SETTLEMENT_DAYS, splitHoldings } from "@/lib/settlement";
 import { typeOf } from "@/lib/symbols";
 import { ArrowDownUp, Search, X } from "lucide-react";
 import PhoneTabs from "./PhoneTabs";
+import SwipeArea from "./SwipeArea";
 import { SortSheet } from "./PortfolioSheets";
 import { AnalyticsView, DayPnlView, signedINR } from "./PortfolioSubViews";
 
 type Tab = "holdings" | "positions";
+const TABS = ["holdings", "positions"] as const;
 
 // the sort is kept on this device, and read through a store so the first paint matches the server's (A to Z)
 const SORT_EVENT = "zestoxx:pf-sort";
@@ -58,8 +60,8 @@ export default function PhonePortfolio() {
   const [none, setNone] = useState<string | null>(null);
   const { hidden } = usePrivacy();
   // a link from an action screen's result can name the tab (?tab=positions): shares bought today are Positions until they settle
-  const named = useSearchParams().get("tab");
-  const [tab, setTab] = useState<Tab>(named === "positions" ? "positions" : "holdings");
+  const [tab, setTab] = useUrlTab<Tab>(TABS, "holdings");
+  const [previewTab, setPreviewTab] = useState<Tab | null>(null);
   const [view, setView] = useState<"list" | "sub">("list");
   const [find, setFind] = useState("");
   const [searching, setSearching] = useState(false);
@@ -143,9 +145,10 @@ export default function PhonePortfolio() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
-        <PhoneTabs label="Portfolio sections" testId="pf-tab" value={tab} onChange={changeTab} tabs={[{ id: "holdings", label: "Holdings", count: held.length }, { id: "positions", label: "Positions", count: pos.length }]} />
+        <PhoneTabs label="Portfolio sections" testId="pf-tab" value={previewTab ?? tab} onChange={changeTab} tabs={[{ id: "holdings", label: "Holdings", count: held.length }, { id: "positions", label: "Positions", count: pos.length }]} />
       </div>
 
+      <SwipeArea tabs={TABS} active={tab} onGo={changeTab} onPreview={setPreviewTab} swipeable={view === "list"} testId="pf-swipe">
       {view === "sub" && tab === "holdings" && <AnalyticsView a={analytics} hidden={hidden} onBack={() => setView("list")} />}
       {view === "sub" && tab === "positions" && <DayPnlView report={report} hidden={hidden} onBack={() => setView("list")} />}
 
@@ -219,7 +222,6 @@ export default function PhonePortfolio() {
             <ul className="overflow-hidden rounded-xl border border-slate-200 bg-surface" data-testid={`pf-rows-${tab}`}>
               {shown.map((r) => {
                 const type = typeOf(r.id);
-                const isContract = contractFromHolding(r.id, istClock().date) != null;
                 const exits = openOrders.filter((o) => o.orderType === "GTT" && o.side === "sell" && o.symbol === r.id).sort((a, b) => (a.trigger === "below" ? 0 : 1) - (b.trigger === "below" ? 0 : 1));
                 return (
                   <li key={r.id} data-testid={`pf-row-${r.name}`} className="border-b border-slate-100 last:border-b-0">
@@ -243,7 +245,7 @@ export default function PhonePortfolio() {
                         {r.qty} @ {fmt(r.avgPrice, type)} · Invested <span data-testid="pf-row-value">{maskValue(fmtINR(r.invested), hidden)}</span>
                       </span>
                     </button>
-                    {!isContract && exits.length > 0 && (
+                    {exits.length > 0 && (
                       <p data-testid={`pf-exits-${r.name}`} className="px-3 pb-2.5 font-mono text-[12px] leading-snug text-slate-600">
                         {exits.map((o, i) => (
                           <span key={o.id}>
@@ -265,6 +267,8 @@ export default function PhonePortfolio() {
           )}
         </>
       )}
+
+      </SwipeArea>
 
       {sorting && (
         <SortSheet

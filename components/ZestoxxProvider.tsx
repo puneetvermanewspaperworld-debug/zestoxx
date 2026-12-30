@@ -22,7 +22,7 @@ import { storage } from "@/lib/storage";
 import { recordAccountFire } from "@/lib/alerts/store";
 import { saveStatus } from "@/lib/save-status";
 import { journalMap, withEntry, type Journal } from "@/lib/journal";
-import { displayName, parseContractId } from "@/lib/contract";
+import { displayName, isContractId, parseContractId } from "@/lib/contract";
 import { simulateChain } from "@/lib/options";
 import { resampleToDaily } from "@/lib/resample";
 import {
@@ -692,10 +692,13 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     liveRef.current = live;
   }, [live]);
 
+  // the contracts whose premium is read: the ones held, and the ones with an open stop-loss, target or GTT (those fire on the premium while the app is open)
   const contractIds = useMemo(
-    () => Object.keys(holdings).filter((id) => id.includes("#")).sort().join("\n"),
-    [holdings]
+    () => [...new Set([...Object.keys(holdings), ...openOrders.map((o) => o.symbol)].filter((id) => id.includes("#")))].sort().join("\n"),
+    [holdings, openOrders]
   );
+  // with an order waiting on a contract's premium it is read every 10 s (the 2 s check of the orders then has a fresh price), else every 30 s
+  const watchingContracts = useMemo(() => openOrders.some((o) => o.symbol.includes("#")), [openOrders]);
 
   useEffect(() => {
     if (!contractIds) return;
@@ -738,13 +741,13 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     };
 
     refresh();
-    // (the marks of held options only: nothing fills, cancels or alerts on an option contract, so there is nothing to keep fresh in the background)
-    const stop = pollWhileVisible(() => void refresh(), 30_000);
+    // (only while the page is in view; an order on a contract is checked only while Zestoxx is open, and the missed candles of a contract are not read)
+    const stop = pollWhileVisible(() => void refresh(), watchingContracts ? 10_000 : 30_000);
     return () => {
       cancelled = true;
       stop();
     };
-  }, [contractIds]);
+  }, [contractIds, watchingContracts]);
 
   /**
    * Place a paper order for any symbol: a market order fills at the live price now; a limit or GTD order rests until the live price reaches it
@@ -1147,8 +1150,9 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const priceNow = liveRef.current[symbol];
       const old = replaceId == null ? undefined : openOrdersRef.current.find((o) => o.id === replaceId && o.orderType === "GTT");
       if (replaceId != null && !old) return "That GTT is no longer open: it may have triggered or been cancelled.";
-      if (!isTradableId(symbol)) return "Zestoxx cannot trade this symbol.";
-      if (!(priceNow > 0)) return isDynamicEquity(symbol) ? "There is no live price for this symbol (no recent trades), so a GTT cannot be placed yet." : "There is no price for this symbol yet. Try again in a moment.";
+      const contract = isContractId(symbol);
+      if (!isTradableId(symbol) && !contract) return "Zestoxx cannot trade this symbol.";
+      if (!(priceNow > 0)) return contract ? "There is no premium for this contract yet, so a GTT cannot be placed. Try again in a moment." : isDynamicEquity(symbol) ? "There is no live price for this symbol (no recent trades), so a GTT cannot be placed yet." : "There is no price for this symbol yet. Try again in a moment.";
       if (openOrdersRef.current.filter((o) => o.orderType === "GTT" && o !== old).length >= MAX_OPEN_GTT) return `You can have up to ${MAX_OPEN_GTT} open GTT orders. Cancel one first.`;
       const heldNow = holdingsRef.current[symbol]?.qty ?? 0;
       const err = gttError({ side, qty, trigger, priceNow, heldQty: heldNow, cash: cashRef.current });
@@ -1182,9 +1186,10 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
       const old = replaceId == null ? undefined : open.find((o) => o.id === replaceId && o.orderType === "GTT" && o.side === "sell");
       if (replaceId != null && !old) return "That order is no longer open: it may have triggered or been cancelled.";
       if (!stop && !target) return "Enter a stop-loss or a target.";
-      if (!isTradableId(symbol)) return "Zestoxx cannot trade this symbol.";
+      const contract = isContractId(symbol);
+      if (!isTradableId(symbol) && !contract) return "Zestoxx cannot trade this symbol.";
       const priceNow = liveRef.current[symbol];
-      if (!(priceNow > 0)) return isDynamicEquity(symbol) ? "There is no live price for this symbol (no recent trades), so a stop-loss or target cannot be placed yet." : "There is no price for this symbol yet. Try again in a moment.";
+      if (!(priceNow > 0)) return contract ? "There is no premium for this contract yet, so a stop-loss or target cannot be placed. Try again in a moment." : isDynamicEquity(symbol) ? "There is no live price for this symbol (no recent trades), so a stop-loss or target cannot be placed yet." : "There is no price for this symbol yet. Try again in a moment.";
       const ignore = [old?.id, ...(old ? pairPeers(open, old).map((p) => p.id) : [])].filter((x): x is number => x != null);
       const held = holdingsRef.current[symbol]?.qty ?? 0;
       // the other leg: one already open on these shares (same quantity, not yet in a pair) is paired with the one placed now, and the two count once

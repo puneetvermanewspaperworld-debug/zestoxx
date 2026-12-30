@@ -14,8 +14,13 @@ import { typeOf } from "@/lib/symbols";
 import { displayName } from "@/lib/contract";
 import type { OpenOrder, OrderLogEntry } from "@/lib/types";
 import PhoneTabs from "./PhoneTabs";
+import SwipeArea from "./SwipeArea";
+import { useUrlTab } from "@/lib/useUrlTab";
 
 type Tab = "open" | "executed" | "gtt" | "baskets" | "sips" | "alerts";
+/** the tabs that hold a list (Alerts leads on to its own page), in the order a swipe goes through them */
+const CONTENT_TABS = ["open", "executed", "gtt", "baskets", "sips"] as const;
+type ContentTab = (typeof CONTENT_TABS)[number];
 
 const Empty = ({ id, title, children }: { id: string; title: string; children?: React.ReactNode }) => (
   <div data-testid={id} className="rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-8 text-center">
@@ -124,7 +129,8 @@ export default function PhoneOrders() {
   const router = useRouter();
   // a link from an action screen's result can name the tab (?tab=executed). Alerts are not kept here any more: the tab, and an old link to it, lead to the one list.
   const named = useSearchParams().get("tab");
-  const [tab, setTab] = useState<Tab>(() => (["open", "executed", "gtt", "baskets", "sips"] as const).find((x) => x === named) ?? "open");
+  const [tab, setTab] = useUrlTab<ContentTab>(CONTENT_TABS, "open");
+  const [previewTab, setPreviewTab] = useState<ContentTab | null>(null);
   useEffect(() => {
     if (named === "alerts") router.replace("/app/my-alerts");
   }, [named, router]);
@@ -138,10 +144,10 @@ export default function PhoneOrders() {
     <div className="space-y-2.5" data-testid="phone-orders">
       <h1 className="font-display text-[20px] font-semibold text-slate-900">Orders</h1>
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface">
-        <PhoneTabs
+        <PhoneTabs<Tab>
           label="Order sections"
           testId="orders-tab"
-          value={tab}
+          value={previewTab ?? tab}
           onChange={(t) => (t === "alerts" ? router.push("/app/my-alerts") : setTab(t))}
           tabs={[
             { id: "open", label: "Open", count: resting.length },
@@ -153,6 +159,7 @@ export default function PhoneOrders() {
           ]}
         />
       </div>
+      <SwipeArea tabs={CONTENT_TABS} active={tab} onGo={setTab} onPreview={setPreviewTab} testId="orders-swipe">
       <div role="tabpanel" className="space-y-2">
         {tab === "open" &&
           (resting.length === 0 ? (
@@ -193,6 +200,7 @@ export default function PhoneOrders() {
         )}
         {tab === "sips" && <SipTab />}
       </div>
+      </SwipeArea>
     </div>
   );
 }

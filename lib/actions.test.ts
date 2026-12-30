@@ -14,6 +14,10 @@ describe("an action screen is named by the address", () => {
       { kind: "order", symbol: "RELIANCE", side: "sell", qty: 10, pos: true },
       { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "CE", side: "sell", pos: true },
       { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "CE", side: "buy" },
+      { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "CE", side: "sell", mode: "stoploss", pos: true },
+      { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "PE", side: "sell", mode: "target", pos: true },
+      { kind: "gtt", symbol: "NIFTY 26 NOV 25500 CE#NSE_FO|12345" },
+      { kind: "gtt", symbol: "NIFTY 26 NOV 25500 CE#NSE_FO|12345", editId: "9" },
       { kind: "ochart", underlying: "RELIANCE", expiry: "2026-11-23", strike: 1380, type: "PE" },
       { kind: "gtt", symbol: "TCS" },
       { kind: "gtt", symbol: "TCS", editId: "17.5" },
@@ -26,6 +30,22 @@ describe("an action screen is named by the address", () => {
     const p = (q: string) => paramsToAction(new URLSearchParams(q));
     assert.deepEqual(p("act=order&s=ITC&side=buy&m=stoploss"), { kind: "order", symbol: "ITC", side: "buy" });
     assert.deepEqual(p("act=order&s=ITC&side=sell&m=sideways"), { kind: "order", symbol: "ITC", side: "sell" });
+  });
+  it("a contract's stop-loss or target mode is only for a sale", () => {
+    const p = (q: string) => paramsToAction(new URLSearchParams(q));
+    const base = "act=option&u=NIFTY50&x=2026-11-26&k=25500&t=CE";
+    assert.deepEqual(p(base + "&side=buy&m=stoploss"), { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "CE", side: "buy" });
+    assert.deepEqual(p(base + "&side=sell&m=sideways&p=1"), { kind: "option", underlying: "NIFTY50", expiry: "2026-11-26", strike: 25500, type: "CE", side: "sell", pos: true });
+  });
+  it("a GTT can name an option contract that is held, an alert cannot, and a made-up id opens nothing", () => {
+    const p = (q: string) => paramsToAction(new URLSearchParams(q));
+    const id = "NIFTY 26 NOV 25500 CE#NSE_FO|12345";
+    assert.deepEqual(p("act=gtt&s=" + encodeURIComponent(id)), { kind: "gtt", symbol: id });
+    assert.equal(p("act=alert&s=" + encodeURIComponent(id)), null);
+    assert.equal(p("act=note&s=" + encodeURIComponent(id)), null);
+    assert.equal(p("act=order&side=buy&s=" + encodeURIComponent(id)), null); // an order on a contract is the option screen's, never the share ticket
+    assert.equal(p("act=gtt&s=%23nothing"), null);
+    assert.equal(p("act=gtt&s=NOT%20A%20SYMBOL"), null);
   });
   it("a made-up or damaged address opens nothing", () => {
     const p = (q: string) => paramsToAction(new URLSearchParams(q));

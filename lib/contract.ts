@@ -154,6 +154,9 @@ export function parseContractId(id: string): ParsedContractId | null {
   return { label, key, sim: null };
 }
 
+/** Whether an id is an option contract's (a holding or an order of the paper account is under it), as opposed to a share's symbol. */
+export const isContractId = (id: string): boolean => parseContractId(id) !== null;
+
 /** What to show for any holding/order id — the plain symbol, or the contract's label. */
 export function displayName(id: string): string {
   return parseContractId(id)?.label ?? id;

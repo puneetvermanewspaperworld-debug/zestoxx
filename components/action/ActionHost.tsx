@@ -57,7 +57,7 @@ export default function ActionHost() {
     case "note":
       return <NoteScreen key={`note-${current.symbol}`} symbol={current.symbol} onClose={closeAction} />;
     case "option":
-      return <OptionScreen key={`option-${current.underlying}-${current.expiry}-${current.strike}-${current.type}-${current.side}-${current.pos ? "p" : ""}`} underlying={current.underlying} expiry={current.expiry} strike={current.strike} type={current.type} side={current.side} pos={current.pos} onClose={closeAction} onLeave={leaveTo} />;
+      return <OptionScreen key={`option-${current.underlying}-${current.expiry}-${current.strike}-${current.type}-${current.side}-${current.mode ?? ""}-${current.pos ? "p" : ""}`} underlying={current.underlying} expiry={current.expiry} strike={current.strike} type={current.type} side={current.side} startMode={current.mode} pos={current.pos} onClose={closeAction} onLeave={leaveTo} />;
     case "ochart":
       return <ContractChartScreen key={`ochart-${current.underlying}-${current.expiry}-${current.strike}-${current.type}`} underlying={current.underlying} expiry={current.expiry} strike={current.strike} type={current.type} onClose={closeAction} />;
     case "sip":
