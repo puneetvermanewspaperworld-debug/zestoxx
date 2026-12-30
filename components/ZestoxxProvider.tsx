@@ -741,7 +741,7 @@ export function ZestoxxProvider({ children }: { children: React.ReactNode }) {
     };
 
     refresh();
-    // (only while the page is in view; an order on a contract is checked only while Zestoxx is open, and the missed candles of a contract are not read)
+    // the marks of held options, and of options with an order waiting (only while the page is in view; an order on a contract is checked only while Zestoxx is open, and the missed candles of a contract are not read)
     const stop = pollWhileVisible(() => void refresh(), watchingContracts ? 10_000 : 30_000);
     return () => {
       cancelled = true;

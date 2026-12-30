@@ -380,13 +380,13 @@ test.describe("the portfolio rows", () => {
     await expect(page.getByTestId("pf-exits-RELIANCE")).toContainText("a pair: one cancels the other");
   });
 
-  test("a contract's ticket has Exit and Add but no stop-loss or target (a contract has no price to watch)", async ({ page }) => {
+  test("a contract's ticket has Exit, Add, Stop-loss and Target (the trigger is the premium)", async ({ page }) => {
     await openApp(page, "/app/portfolio?tab=positions", account({ holdings: { [makeContractId({ underlying: "NIFTY50", expiry: "2026-11-17", strike: 25250, type: "CE" })]: { qty: 65, avgPrice: 120 } } }));
     await expect(page.locator('[data-testid^="pf-row-"]').first()).toBeVisible();
     await page.locator('[data-testid^="pf-open-"]').first().click();
     await expect(page.getByTestId("pos-exit")).toBeVisible(); // the ticket is open, with Exit and Add
     await expect(page.getByTestId("pos-add")).toBeVisible();
-    await expect(page.getByTestId("pos-stoploss")).toHaveCount(0);
-    await expect(page.getByTestId("pos-target")).toHaveCount(0);
+    await expect(page.getByTestId("pos-stoploss")).toBeVisible();
+    await expect(page.getByTestId("pos-target")).toBeVisible();
   });
 });

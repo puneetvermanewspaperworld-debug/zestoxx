@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { simulateChain } from "../lib/options";
 import { makeContractId } from "../lib/contract";
 import { account, lastPut, openApp, phone } from "./action-helpers";
+import { gotoHydrated } from "./hydrate";
 
 /**
  * The position screens, and the Portfolio and Orders pages:
@@ -173,7 +174,7 @@ test.describe("the option position screen", () => {
   test("the contract's chart screen leads to Stop-loss and Target once a lot is held, and not before", async ({ page }) => {
     await open(page, `/app/options?act=ochart&u=NIFTY50&x=${EXPIRY}&k=25250&t=CE`, account());
     await expect(page.getByTestId("contract-chart-exits")).toBeDisabled();
-    await page.goto(`/app/options?act=ochart&u=NIFTY50&x=${EXPIRY}&k=25250&t=CE`);
+    await gotoHydrated(page, `/app/options?act=ochart&u=NIFTY50&x=${EXPIRY}&k=25250&t=CE`);
     await open(page, `/app/options?act=ochart&u=NIFTY50&x=${EXPIRY}&k=25250&t=CE`, HELD());
     await expect(page.getByTestId("contract-chart-exits")).toBeEnabled();
     await page.getByTestId("contract-chart-exits").click();
@@ -207,9 +208,9 @@ test.describe("the open tab is in the address", () => {
     await page.goBack();
     await expect(page.getByTestId("pf-tab-positions")).toHaveAttribute("aria-selected", "true");
     // a shared link opens on the tab it names, and an unknown name opens the first
-    await page.goto("/app/portfolio?tab=holdings");
+    await gotoHydrated(page, "/app/portfolio?tab=holdings");
     await expect(page.getByTestId("pf-tab-holdings")).toHaveAttribute("aria-selected", "true");
-    await page.goto("/app/portfolio?tab=nonsense");
+    await gotoHydrated(page, "/app/portfolio?tab=nonsense");
     await expect(page.getByTestId("pf-tab-holdings")).toHaveAttribute("aria-selected", "true");
   });
 
@@ -220,7 +221,7 @@ test.describe("the open tab is in the address", () => {
     await expect(page).toHaveURL(/[?&]tab=gtt/);
     await page.reload();
     await expect(page.getByTestId("orders-tab-gtt")).toHaveAttribute("aria-selected", "true");
-    await page.goto("/app/orders?tab=executed");
+    await gotoHydrated(page, "/app/orders?tab=executed");
     await expect(page.getByTestId("orders-tab-executed")).toHaveAttribute("aria-selected", "true");
     await page.getByTestId("orders-tab-alerts").click();
     await expect(page).toHaveURL(/\/app\/my-alerts/);

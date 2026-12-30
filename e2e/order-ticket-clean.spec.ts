@@ -273,7 +273,7 @@ for (const [w, h] of SIZES) {
         await expect(page.getByTestId("action-screen")).toBeVisible();
       });
 
-      test("an option position: the same ticket, in lots, with Exit and Add and no stop-loss or target", async ({ page }, testInfo) => {
+      test("an option position: the same ticket, in lots, with Exit, Add, Stop-loss and Target", async ({ page }, testInfo) => {
         const EXPIRY = "2026-11-26";
         const chain = { ...simulateChain("NIFTY50", 25250, EXPIRY, new Date("2026-11-11T08:20:00Z")), source: "live", expiry: EXPIRY, expiries: [EXPIRY] };
         const row = chain.rows.find((r) => r.strike === 25250)!;
@@ -295,8 +295,8 @@ for (const [w, h] of SIZES) {
         await expect(page.getByTestId("qty-max")).toHaveText("all 2");
         await expect(page.getByTestId("order-qty-units")).toHaveText(String(chain.lotSize * 2));
         await expect(page.getByTestId("action-submit")).toHaveText("Exit NIFTY 26 NOV 25250 CE · 2 lots");
-        await expect(page.getByTestId("pos-stoploss")).toHaveCount(0);
-        await expect(page.getByTestId("pos-target")).toHaveCount(0);
+        await expect(page.getByTestId("pos-stoploss")).toBeVisible();
+        await expect(page.getByTestId("pos-target")).toBeVisible();
         await expectButtonInView(page, w, h);
         await page.getByTestId("qty-minus").click();
         await expect(page.getByTestId("order-lots")).toHaveValue("1"); // a lot at a time
