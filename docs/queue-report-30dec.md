@@ -50,3 +50,11 @@ Nothing here is merged. Every job ends at "branch pushed". Each entry: branch, t
 - Decisions: stale after 10 minutes; card placed on Buildup (the four-tile screen), not on the Option chain page (six tiles).
 - Screenshots: `docs/futures-card/after/` (360, 390, desktop; light, dark, colour-blind; closed and open).
 - Open questions: none.
+
+## Job G: shorting-and-futures-scoping (docs only, no gate)
+
+- Branch: `shorting-futures-scoping`, tip `d8dc83d`, cut from main `99455ba`. File: `docs/scoping/shorting-and-futures.md`.
+- Contents: what exists today (facts from the code), what option writing, index/stock futures and share short selling each need (Upstox data, rules with sources, code touchpoints, database changes as additive nullable columns, none applied), the shared engine (signed positions, margin ledger, daily mark-to-market, expiry settlement, forced closing), honest limits of paper margin, a phased plan (smallest useful first phase: index option writing, 18 to 22 coding hours, 3 gate runs), and 6 decisions for you.
+- Rules were taken from web searches (broker explainers and NSE circular links); items I could not confirm in a primary circular are marked **[verify]** in the document (delivery short selling vs SLB, exact single-stock calendar-spread date 4 or 5 May 2026, Upstox's square-off time and penalty percentages, the daily MTM rule text, index option exercise style).
+- Check on GitHub: just read the file.
+- Open questions: the 6 decisions in section 7.
