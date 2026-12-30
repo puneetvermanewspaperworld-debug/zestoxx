@@ -6,6 +6,8 @@ import { CircleHelp, X } from "lucide-react";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import LearnMore from "@/components/LearnMore";
 import OptionsStatsStrip from "@/components/OptionsStatsStrip";
+import FuturesCard from "@/components/FuturesCard";
+import { hasFuturesCard } from "@/lib/futures";
 import OiChangeChart, { OiFigures, OiStatesBlock } from "@/components/OiChangeChart";
 import UnderlyingPicker from "@/components/UnderlyingPicker";
 import { optionName, useVisitUnderlying } from "@/lib/visit-underlying";
@@ -350,6 +352,8 @@ export default function BuildupView() {
         ) : (
           <div className="space-y-6 p-4">
             <OptionsStatsStrip chain={chain} readAt={readAt} hideLevels />
+
+            {hasFuturesCard(index) && <FuturesCard underlying={index} />}
 
             {shown && !(windowed && win?.source === "unavailable") && <OiFigures rows={shown.rows} spot={chain.spot} levelRule={levelRule} sourceTag={sourceTag} wholeChain={wholeChain} />}
 
