@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import LearnMore from "@/components/LearnMore";
-import { chainStats, type OptionChain } from "@/lib/options";
+import { chainStats, pcrWords, type OptionChain } from "@/lib/options";
 import { chainSourceTag } from "@/lib/chain-source";
 import { fmtOi } from "@/lib/helpers";
 import { LEVELS_NOTE, NO_LEVEL_REASON, daysToExpiryAt, distanceText, oiLevels, windowText, type OiLevelRead, type OiSide } from "@/lib/oi-levels";
@@ -103,7 +103,7 @@ export default function OptionsStatsStrip({ chain, readAt: readAtProp, hideLevel
       <Stat
         label="PCR (OI)"
         value={stats.pcr != null ? stats.pcr.toFixed(2) : "--"}
-        sub={stats.pcr != null ? (stats.pcr >= 1 ? "more puts than calls" : "more calls than puts") : (unavailableNote(open, stats.pcr) ?? undefined)}
+        sub={stats.pcr != null ? pcrWords(stats.pcr) : (unavailableNote(open, stats.pcr) ?? undefined)}
         hint="Put-Call Ratio: total put open interest ÷ total call open interest across the chain (all strikes, this expiry)"
       />
       <Stat

@@ -60,6 +60,20 @@ for (const [w, h] of [[360, 780], [390, 844]] as const) {
       await expect(page.getByTestId("pivot-P")).toContainText("1,017.00");
     });
 
+    test("during the session, before today's daily candle has arrived: the levels come from the newest candle (the day before today), not the one before it", async ({ page }) => {
+      await openApp(page, "/app/technicals/RELIANCE", undefined, async (p) => {
+        await candlesFor(p, () => dailyScenario("2026-11-16")); // the newest candle is yesterday's: today's (17 Nov) is not in the feed yet
+        await p.clock.setSystemTime(new Date("2026-11-17T10:20:00+05:30"));
+      });
+      await expect(page.getByTestId("pivot-label")).toHaveText("Levels for today's session, from 16 Nov 2026");
+      await expect(page.getByTestId("pivot-source")).toContainText("From 16 Nov 2026: high 1,041.00, low 1,017.00, close 1,040.00");
+      await expect(page.getByTestId("pivot-method")).toContainText("Method: Classic");
+      await expect(page.getByTestId("pivot-gap")).toHaveCount(0);
+      // the newest close in the candles is yesterday's: it is not drawn as the price now
+      await expect(page.getByTestId("pivot-price")).toHaveCount(0);
+      await expect(page.getByTestId("pivot-price-note")).toContainText("Price is not drawn");
+    });
+
     test("market shut at the weekend: the levels come from the latest whole day, for the next session", async ({ page }) => {
       await openApp(page, "/app/technicals/RELIANCE", undefined, async (p) => {
         await candlesFor(p, () => dailyScenario("2026-11-13"));

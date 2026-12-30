@@ -456,3 +456,95 @@ test("analyze: the pivot crossings among the events still use the levels of the 
   assert.ok(cross);
   assert.match(cross.how, /high, low and close of 2026-11-10/);
 });
+
+/* ------------------------------------------------ the pivot day, by the NSE calendar (30 Dec 2026 bug) ------------------------------------------------ */
+
+/** A daily bar for an Indian date, stamped like the feed: 00:00 IST of that day. */
+const dayBar = (date: string, o: number, h: number, l: number, c: number) => ({ t: Date.parse(`${date}T00:00:00+05:30`), o, h, l, c, v: 1 });
+const ist = (date: string, hhmm: string) => Date.parse(`${date}T${hhmm}:00+05:30`);
+const OPENM = { open: true, label: "Market Open" };
+const SHUTM = { open: false, label: "Market Closed" };
+// 24 to 29 Dec 2026 (Thursday 24 .. Tuesday 29; 25 Dec is a market holiday, the 26th and 27th are the weekend, 28 and 29 trade); the real 29 Dec figures for NIFTY
+const NIFTY = [dayBar("2026-12-23", 25100, 25300, 25000, 25200), dayBar("2026-12-24", 25200, 25350, 25150, 25300), dayBar("2026-12-28", 25300, 25400, 25100, 25250), dayBar("2026-12-29", 25250, 25428.95, 25141.8, 25274.85)];
+
+test("pivot day, during the session before today's daily candle exists: the levels come from the newest candle (29 Dec), not the one before it (28 Dec)", () => {
+  const a = analyze(NIFTY, frameOf("1D"), ist("2026-12-30", "10:20"), OPENM);
+  assert.equal(a.pivots?.basis, "today");
+  assert.equal(a.pivots?.period.date, "2026-12-29");
+  assert.equal(a.pivots?.label, "Levels for today's session, from 29 Dec 2026");
+  assert.deepEqual(a.pivots?.levels, classicPivots(25428.95, 25141.8, 25274.85));
+  assert.equal(a.pivots?.expected, "2026-12-29");
+  assert.equal(a.pivots?.gap, false);
+  // the newest close is yesterday's, so it is not the price now
+  assert.equal(a.pivots?.priceStale, true);
+});
+test("pivot day: the classic pivot of the 29 Dec NIFTY and BANKNIFTY candles matches the published figures", () => {
+  const n = classicPivots(25428.95, 25141.8, 25274.85);
+  assert.equal(n && Math.round(n.p * 100) / 100, 25281.87);
+  const b = classicPivots(63522.9, 62541.5, 62849.75);
+  assert.equal(b && Math.round(b.p * 100) / 100, 62971.38);
+});
+test("pivot day, during the session with today's candle already in: the levels come from the day before it", () => {
+  const withToday = [...NIFTY, dayBar("2026-12-30", 25300, 25440, 25290, 25423)];
+  const a = analyze(withToday, frameOf("1D"), ist("2026-12-30", "11:00"), OPENM);
+  assert.equal(a.pivots?.period.date, "2026-12-29");
+  assert.equal(a.pivots?.gap, false);
+  assert.equal(a.pivots?.priceStale, false);
+});
+test("pivot day, before the open: the market is shut, the levels are from the last session and are for the next one", () => {
+  const a = analyze(NIFTY, frameOf("1D"), ist("2026-12-30", "08:30"), SHUTM);
+  assert.equal(a.pivots?.basis, "next-session");
+  assert.equal(a.pivots?.period.date, "2026-12-29");
+  assert.equal(a.pivots?.expected, "2026-12-29");
+  assert.equal(a.pivots?.gap, false);
+});
+test("pivot day, after the close: today's daily bar comes later, until then the card says the candles do not hold today", () => {
+  const waiting = analyze(NIFTY, frameOf("1D"), ist("2026-12-30", "15:40"), SHUTM);
+  assert.equal(waiting.pivots?.period.date, "2026-12-29");
+  assert.equal(waiting.pivots?.expected, "2026-12-30");
+  assert.equal(waiting.pivots?.gap, true);
+  const inNow = analyze([...NIFTY, dayBar("2026-12-30", 25300, 25440, 25290, 25410)], frameOf("1D"), ist("2026-12-30", "16:00"), SHUTM);
+  assert.equal(inNow.pivots?.period.date, "2026-12-30");
+  assert.equal(inNow.pivots?.gap, false);
+});
+test("pivot day, Monday after a weekend: the levels are from Friday, the last trading day, by the calendar", () => {
+  const bars = [dayBar("2027-01-14", 100, 110, 90, 105), dayBar("2027-01-15", 105, 118, 100, 112)]; // Thursday and Friday
+  const a = analyze(bars, frameOf("1D"), ist("2027-01-18", "09:45"), OPENM); // Monday, today's candle not in yet
+  assert.equal(a.pivots?.period.date, "2027-01-15");
+  assert.equal(a.pivots?.expected, "2027-01-15");
+  assert.equal(a.pivots?.gap, false);
+  // Monday with the weekend the last "day" in the calendar: the same from Saturday
+  const sat = analyze(bars, frameOf("1D"), ist("2027-01-16", "12:00"), SHUTM);
+  assert.equal(sat.pivots?.period.date, "2027-01-15");
+  assert.equal(sat.pivots?.gap, false);
+});
+test("pivot day, the day after a holiday: the levels are from the last trading day before the holiday", () => {
+  // 25 Dec 2026 (Friday) is a market holiday; Thursday 24 Dec is the last trading day before it, and Monday 28 Dec the next
+  const bars = [dayBar("2026-12-23", 1, 110, 90, 100), dayBar("2026-12-24", 100, 120, 95, 110)];
+  const a = analyze(bars, frameOf("1D"), ist("2026-12-28", "09:40"), OPENM);
+  assert.equal(a.pivots?.period.date, "2026-12-24");
+  assert.equal(a.pivots?.expected, "2026-12-24"); // from the calendar: 25 Dec is a holiday, the weekend follows
+  assert.equal(a.pivots?.gap, false);
+  // the feed missing the day it should hold is said, not hidden
+  const missing = analyze([dayBar("2026-12-23", 1, 110, 90, 100)], frameOf("1D"), ist("2026-12-28", "09:40"), OPENM);
+  assert.equal(missing.pivots?.period.date, "2026-12-23");
+  assert.equal(missing.pivots?.gap, true);
+});
+test("pivot day, intraday candles: today's partial candles are never the source while it is open", () => {
+  const d1 = [{ t: ist("2026-12-29", "09:15"), o: 1, h: 120, l: 80, c: 100, v: 1 }, { t: ist("2026-12-29", "15:25"), o: 100, h: 125, l: 95, c: 110, v: 1 }];
+  const today = [{ t: ist("2026-12-30", "09:15"), o: 111, h: 112, l: 109, c: 110, v: 1 }];
+  const a = analyze([...d1, ...today], frameOf("5m"), ist("2026-12-30", "09:25"), OPENM);
+  assert.equal(a.pivots?.period.date, "2026-12-29");
+  assert.deepEqual(a.pivots?.levels, classicPivots(125, 80, 110));
+  assert.equal(a.pivots?.priceStale, false);
+});
+
+test("PCR words follow the number on the tile (two decimals): 1.00 is about equal, never more calls than puts", async () => {
+  const { pcrWords } = await import("../options");
+  assert.equal(pcrWords(0.996), "about equal puts and calls"); // shows as 1.00
+  assert.equal(pcrWords(1), "about equal puts and calls");
+  assert.equal(pcrWords(1.004), "about equal puts and calls");
+  assert.equal(pcrWords(1.01), "more puts than calls");
+  assert.equal(pcrWords(0.99), "more calls than puts");
+  assert.equal(pcrWords(0.42), "more calls than puts");
+});

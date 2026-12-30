@@ -231,6 +231,15 @@ export interface OiLevel {
   oi: number;
 }
 
+/**
+ * The words under the PCR tile. The number on the tile is shown to two decimals, so the words follow THAT number: a ratio of 0.996 shows as 1.00 and says the two
+ * are about equal, never "more calls than puts" beside a 1.00. Above 1.00 put open interest is the larger, below it the call open interest is.
+ */
+export function pcrWords(pcr: number): string {
+  const shown = Number(pcr.toFixed(2));
+  return shown === 1 ? "about equal puts and calls" : shown > 1 ? "more puts than calls" : "more calls than puts";
+}
+
 export interface ChainStats {
   atmStrike: number;
   atmIv: number | null;

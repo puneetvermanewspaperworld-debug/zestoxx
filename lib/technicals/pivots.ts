@@ -77,6 +77,27 @@ export function previousPeriod(bars: readonly TBar[]): Period | null {
   return { date: prev.date, high, low, close: prev.bars[prev.bars.length - 1].c };
 }
 
+/** One day's highest high, lowest low and last close. */
+export function periodOfDay(d: { date: string; bars: readonly TBar[] }): Period {
+  let high = -Infinity;
+  let low = Infinity;
+  for (const b of d.bars) {
+    if (b.h > high) high = b.h;
+    if (b.l < low) low = b.l;
+  }
+  return { date: d.date, high, low, close: d.bars[d.bars.length - 1].c };
+}
+
+/**
+ * The newest whole day in the bars that is BEFORE the given Indian date (today, while the market is open). Unlike previousPeriod this does not assume the newest
+ * candle is today's: before today's daily candle has arrived, the newest candle is yesterday's and is the one to use. Null when no day is before `date`.
+ */
+export function periodBefore(bars: readonly TBar[], date: string): Period | null {
+  const days = sessionsOf(bars).filter((d) => d.date < date);
+  const d = days[days.length - 1];
+  return d ? periodOfDay(d) : null;
+}
+
 /** The latest day in the bars, whole: its highest high, lowest low and last close. Null for no bars. */
 export function lastPeriod(bars: readonly TBar[]): Period | null {
   const days = sessionsOf(bars);

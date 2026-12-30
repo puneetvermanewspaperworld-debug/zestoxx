@@ -155,8 +155,23 @@ function Pivots({ a }: { a: Analysis }) {
           <p data-testid="pivot-source" className="mb-1 text-[12px] text-slate-600">
             From {fmtDay(a.pivots.period.date)}: high {px(a.pivots.period.high)}, low {px(a.pivots.period.low)}, close {px(a.pivots.period.close)}.
           </p>
-          <PivotLine levels={a.pivots.levels} price={a.price} />
-          <p className="text-[11.5px] text-slate-500">R1 to R3 are the levels above the pivot, S1 to S3 below it. Price is the latest in the candles.</p>
+          <p data-testid="pivot-method" className="mb-1 text-[12px] text-slate-600">
+            Method: Classic. The Trade chart can also draw Fibonacci or Camarilla levels, which are different numbers from the same day.
+          </p>
+          {a.pivots.gap && (
+            <p data-testid="pivot-gap" className="mb-1 text-[12px] text-slate-600">
+              The candles do not hold {fmtDay(a.pivots.expected)} yet, so these levels come from {fmtDay(a.pivots.period.date)}, the newest day in them.
+            </p>
+          )}
+          <PivotLine levels={a.pivots.levels} price={a.pivots.priceStale ? null : a.price} />
+          <p className="text-[11.5px] text-slate-500">
+            R1 to R3 are the levels above the pivot, S1 to S3 below it.{" "}
+            {a.pivots.priceStale ? (
+              <span data-testid="pivot-price-note">Price is not drawn: today&apos;s candle has not arrived, and the newest close in the candles is from an earlier day.</span>
+            ) : (
+              "Price is the latest in the candles."
+            )}
+          </p>
         </>
       ) : (
         <p data-testid="pivot-none" className="text-[13px] text-slate-600">
