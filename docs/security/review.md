@@ -51,7 +51,7 @@ Three uses. `app/layout.tsx:41` injects a constant script (safe). `components/fn
 
 ## 5. `clientIp` (Low)
 
-`lib/guest.ts:63` takes the first `x-forwarded-for` value, else `x-real-ip`. On Vercel the platform sets the header, so a client cannot choose it. On any other host or proxy it can be forged, which would defeat the guest-creation limit (30 per address per day) and the two limiters. Fix: document the Vercel assumption, and prefer Vercel's own `x-vercel-forwarded-for`/`request.ip` where available.
+`lib/guest.ts:63` takes the first `x-forwarded-for` value, else `x-real-ip`. On Vercel the platform sets the header, so a client cannot choose it. On any other host or proxy it can be forged, which would defeat the guest-creation limit (30 per address per day) and the two limiters. Fix: document the Vercel assumption, and prefer the platform's own header (`x-vercel-forwarded-for` on Vercel).
 
 ## 6. Cron secret comparison (Low)
 
